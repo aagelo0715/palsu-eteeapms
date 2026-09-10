@@ -75,6 +75,7 @@ export const INITIAL_USERS: User[] = [
     phone: "+63 918 555 1234",
     enrollmentStatus: "ENROLLED",
     programId: "prog_hrm",
+    studentIdNumber: "2024-01-0842",
     corReceiptNo: "OR-2025-88912",
     corPaidAmount: 18500.0,
     corPaidDate: "2025-08-10T14:30:00.000Z",
@@ -90,6 +91,7 @@ export const INITIAL_USERS: User[] = [
     phone: "+63 919 666 4321",
     enrollmentStatus: "DOCUMENT_VERIFICATION",
     programId: "prog_mm",
+    studentIdNumber: "2024-02-1109",
     avatar: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150&auto=format&fit=crop&q=80",
     createdAt: "2024-07-01T10:00:00.000Z",
   },
@@ -606,5 +608,15 @@ export const INITIAL_STUDENT_SCHEDULES: StudentSchedule[] = [
     grade: "1.75",
     passed: true,
     createdAt: "2024-08-01T08:35:00.000Z",
+  },
+  {
+    id: "ssch_3",
+    studentId: "usr_student_2",
+    scheduleId: "sch_2", // HRM 322 - Wed 19:00-21:00
+    directorApproved: true,
+    teacherAdmitted: true, // Notice: Both Keys active = CONFIRMED & ENROLLED!
+    grade: "1.50",
+    passed: true,
+    createdAt: "2024-08-02T09:00:00.000Z",
   },
 ];

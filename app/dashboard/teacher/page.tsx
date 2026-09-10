@@ -956,6 +956,11 @@ export default function TeacherDashboardPage() {
                           <div className="text-xs text-slate-500">
                             {student?.email}
                           </div>
+                          {student?.studentIdNumber && (
+                            <div className="text-[11px] font-mono text-blue-900 font-bold">
+                              ID: {student.studentIdNumber}
+                            </div>
+                          )}
                         </td>
 
                         <td className="px-4 py-3">

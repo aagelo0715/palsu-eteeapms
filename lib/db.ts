@@ -135,6 +135,11 @@ export const db = {
       phone: userData.phone || null,
       enrollmentStatus: userData.enrollmentStatus || (userData.role === "STUDENT" ? "APPLICANT" : null),
       programId: userData.programId || null,
+      studentIdNumber:
+        userData.studentIdNumber ||
+        (userData.role === "STUDENT" || !userData.role
+          ? `${new Date().getFullYear()}-${userData.programId === "prog_mm" ? "02" : userData.programId === "prog_pe" ? "03" : "01"}-${String(Math.floor(1000 + Math.random() * 9000))}`
+          : null),
       avatar: userData.avatar || `https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80`,
       createdAt: new Date().toISOString(),
     };

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { Schedule, StudentSchedule, User } from "@/lib/types";
+import { Schedule, StudentSchedule, User, Program } from "@/lib/types";
 import { evaluateAdmissionStatus } from "@/lib/business-logic";
 import {
   Printer,
@@ -24,6 +24,58 @@ export interface PrintableSectionModalProps {
   schedule: Schedule | null;
   enrolledStudents: (StudentSchedule & { student?: User })[];
   initialFormType?: PrintableFormType;
+  programs?: Program[];
+}
+
+export function formatStudentIdNumber(
+  student?: User | null,
+  index: number = 0
+): string {
+  if (
+    student?.studentIdNumber &&
+    /^\d{4}-\d{2}-\d{4}$/.test(student.studentIdNumber)
+  ) {
+    return student.studentIdNumber;
+  }
+
+  // Deterministic fallback matching format YYYY-##-####
+  const year = student?.createdAt
+    ? new Date(student.createdAt).getFullYear()
+    : 2024;
+  let trackCode = "01";
+  if (student?.programId === "prog_mm") trackCode = "02";
+  else if (student?.programId === "prog_pe") trackCode = "03";
+
+  // Deterministic 4-digit serial based on student ID string or index
+  let hash = 0;
+  const seedStr = student?.id || `student_${index + 1}`;
+  for (let i = 0; i < seedStr.length; i++) {
+    hash = (hash * 31 + seedStr.charCodeAt(i)) % 9000;
+  }
+  const serial = String(1000 + Math.abs(hash)).padStart(4, "0");
+
+  return `${year}-${trackCode}-${serial}`;
+}
+
+export function getProgramDisplay(
+  programId?: string | null,
+  programsList?: Program[]
+): string {
+  if (programId && programsList && programsList.length > 0) {
+    const found = programsList.find((p) => p.id === programId);
+    if (found) {
+      if (found.code === "BSBA-HRM") return "BSBA - Human Resource Management";
+      if (found.code === "BSBA-MM") return "BSBA - Marketing Management";
+      if (found.code === "BSPE")
+        return "Bachelor of Science in Physical Education";
+      return found.title || found.code;
+    }
+  }
+  if (programId === "prog_hrm") return "BSBA - Human Resource Management";
+  if (programId === "prog_mm") return "BSBA - Marketing Management";
+  if (programId === "prog_pe")
+    return "Bachelor of Science in Physical Education";
+  return "BSBA - Human Resource Management";
 }
 
 function getGradeEquivalent(grade?: string | null): {
@@ -65,8 +117,23 @@ export default function PrintableSectionModal({
   schedule,
   enrolledStudents,
   initialFormType = "ROSTER",
+  programs: propPrograms,
 }: PrintableSectionModalProps) {
   const [formType, setFormType] = useState<PrintableFormType>(initialFormType);
+  const [programs, setPrograms] = useState<Program[]>(propPrograms || []);
+
+  useEffect(() => {
+    if (propPrograms && propPrograms.length > 0) {
+      setPrograms(propPrograms);
+    } else {
+      fetch("/api/programs")
+        .then((r) => r.json())
+        .then((data) => {
+          if (data.programs) setPrograms(data.programs);
+        })
+        .catch(() => {});
+    }
+  }, [propPrograms]);
 
   useEffect(() => {
     if (initialFormType) {
@@ -108,9 +175,9 @@ export default function PrintableSectionModal({
       ? Math.round((passedList.length / enrolledStudents.length) * 100)
       : 0;
 
-  const admittedCount = enrolledStudents.filter(
-    (ss) => ss.directorApproved && ss.teacherAdmitted
-  ).length;
+  // Admitted in class section (Faculty Key granted)
+  const admittedStudents = enrolledStudents.filter((ss) => ss.teacherAdmitted === true);
+  const admittedCount = admittedStudents.length;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-2 sm:p-4 overflow-y-auto">
@@ -266,96 +333,57 @@ export default function PrintableSectionModal({
                     </span>
                   </div>
                   <div>
-                    <span className="text-slate-500 block font-medium">Registered / Capacity:</span>
+                    <span className="text-slate-500 block font-medium">Admitted / Capacity:</span>
                     <span className="font-bold text-slate-900">
-                      {enrolledStudents.length} / {schedule.maxCapacity} Candidates Enrolled
+                      {admittedStudents.length} / {schedule.maxCapacity} Admitted Students
                     </span>
                   </div>
                 </div>
 
-                {/* Candidates Roster Table (No Grades) */}
+                {/* Candidates Roster Table (Admitted Only, 4 Columns) */}
                 <div className="mb-6">
                   <div className="flex items-center justify-between mb-2">
                     <h4 className="text-xs font-bold uppercase tracking-wider text-slate-800">
-                      Certified Candidate Enrollment List
+                      Official Class Section Admitted Roster
                     </h4>
                     <span className="text-[11px] text-slate-600 font-medium">
-                      Two-Key Admitted: <strong>{admittedCount}</strong> / {enrolledStudents.length}
+                      Admitted in Class: <strong className="text-emerald-700 font-bold">{admittedStudents.length}</strong> / {schedule.maxCapacity}
                     </span>
                   </div>
 
                   <table className="w-full text-left text-xs border-collapse border border-slate-300">
                     <thead className="bg-slate-100 text-slate-800 font-bold uppercase tracking-wider text-[11px]">
                       <tr>
-                        <th className="border border-slate-300 px-2.5 py-2 w-10 text-center">#</th>
-                        <th className="border border-slate-300 px-3 py-2">Student ID</th>
-                        <th className="border border-slate-300 px-3 py-2">COR Receipt #</th>
-                        <th className="border border-slate-300 px-3 py-2">Candidate Full Name</th>
-                        <th className="border border-slate-300 px-3 py-2">Degree Track</th>
-                        <th className="border border-slate-300 px-2.5 py-2 text-center">Key 1 (Director)</th>
-                        <th className="border border-slate-300 px-2.5 py-2 text-center">Key 2 (Faculty)</th>
-                        <th className="border border-slate-300 px-3 py-2 text-center">Admission Status</th>
+                        <th className="border border-slate-300 px-3 py-2 w-12 text-center">No.</th>
+                        <th className="border border-slate-300 px-3 py-2 w-56 font-mono">Student ID No. (YYYY-##-####)</th>
+                        <th className="border border-slate-300 px-4 py-2">Full Name</th>
+                        <th className="border border-slate-300 px-4 py-2">Program</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {enrolledStudents.length === 0 ? (
+                      {admittedStudents.length === 0 ? (
                         <tr>
-                          <td colSpan={8} className="border border-slate-300 px-3 py-6 text-center text-slate-400 italic">
-                            No candidate students currently registered in this class section.
+                          <td colSpan={4} className="border border-slate-300 px-3 py-8 text-center text-slate-400 italic">
+                            No students are currently admitted in this class section.
                           </td>
                         </tr>
                       ) : (
-                        enrolledStudents.map((ss, idx) => {
-                          const isConfirmed = ss.directorApproved && ss.teacherAdmitted;
-                          return (
-                            <tr key={ss.id} className="odd:bg-white even:bg-slate-50/50">
-                              <td className="border border-slate-300 px-2.5 py-2 text-center font-bold text-slate-600">
-                                {idx + 1}
-                              </td>
-                              <td className="border border-slate-300 px-3 py-2 font-mono text-[11px] text-slate-700">
-                                {ss.student?.id || `usr_std_${idx + 1}`}
-                              </td>
-                              <td className="border border-slate-300 px-3 py-2 font-mono text-slate-800">
-                                {ss.student?.corReceiptNo || "OR-2025-99411"}
-                              </td>
-                              <td className="border border-slate-300 px-3 py-2 font-bold text-slate-900">
-                                {ss.student?.name || "Juan Dela Cruz"}
-                              </td>
-                              <td className="border border-slate-300 px-3 py-2">
-                                {ss.student?.programId === "prog_hrm"
-                                  ? "BSBA-HRM"
-                                  : ss.student?.programId === "prog_mm"
-                                  ? "BSBA-MM"
-                                  : "BSBA"}
-                              </td>
-                              <td className="border border-slate-300 px-2.5 py-2 text-center font-semibold">
-                                {ss.directorApproved ? (
-                                  <span className="text-emerald-700 font-bold">APPROVED</span>
-                                ) : (
-                                  <span className="text-amber-700">PENDING</span>
-                                )}
-                              </td>
-                              <td className="border border-slate-300 px-2.5 py-2 text-center font-semibold">
-                                {ss.teacherAdmitted ? (
-                                  <span className="text-purple-700 font-bold">ADMITTED</span>
-                                ) : (
-                                  <span className="text-amber-700">PENDING</span>
-                                )}
-                              </td>
-                              <td className="border border-slate-300 px-3 py-2 text-center">
-                                {isConfirmed ? (
-                                  <span className="inline-block px-2 py-0.5 rounded text-[10px] font-black bg-emerald-100 text-emerald-800 border border-emerald-300">
-                                    OFFICIALLY ENROLLED
-                                  </span>
-                                ) : (
-                                  <span className="inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300">
-                                    PENDING ADMISSION
-                                  </span>
-                                )}
-                              </td>
-                            </tr>
-                          );
-                        })
+                        admittedStudents.map((ss, idx) => (
+                          <tr key={ss.id} className="odd:bg-white even:bg-slate-50/50">
+                            <td className="border border-slate-300 px-3 py-2.5 text-center font-bold text-slate-700">
+                              {idx + 1}
+                            </td>
+                            <td className="border border-slate-300 px-3 py-2.5 font-mono text-[11px] font-semibold text-blue-950">
+                              {formatStudentIdNumber(ss.student, idx)}
+                            </td>
+                            <td className="border border-slate-300 px-4 py-2.5 font-bold text-slate-900">
+                              {ss.student?.name || "Candidate Student"}
+                            </td>
+                            <td className="border border-slate-300 px-4 py-2.5 text-slate-800 font-medium">
+                              {getProgramDisplay(ss.student?.programId, programs)}
+                            </td>
+                          </tr>
+                        ))
                       )}
                     </tbody>
                   </table>
@@ -539,17 +567,13 @@ export default function PrintableSectionModal({
                                 {idx + 1}
                               </td>
                               <td className="border border-slate-300 px-3 py-2 font-mono text-[11px] text-slate-700">
-                                {ss.student?.id || `usr_std_${idx + 1}`}
+                                {formatStudentIdNumber(ss.student, idx)}
                               </td>
                               <td className="border border-slate-300 px-3 py-2 font-bold text-slate-900">
                                 {ss.student?.name || "Juan Dela Cruz"}
                               </td>
                               <td className="border border-slate-300 px-3 py-2">
-                                {ss.student?.programId === "prog_hrm"
-                                  ? "BSBA-HRM"
-                                  : ss.student?.programId === "prog_mm"
-                                  ? "BSBA-MM"
-                                  : "BSBA"}
+                                {getProgramDisplay(ss.student?.programId, programs)}
                               </td>
                               <td className="border border-slate-300 px-3 py-2 text-center font-mono font-black text-sm text-blue-950">
                                 {ss.grade || "—"}

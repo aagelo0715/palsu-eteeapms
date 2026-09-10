@@ -30,6 +30,7 @@ export interface User {
   corPaidAmount?: number | null;
   corPaidDate?: string | null;
   programId?: string | null;
+  studentIdNumber?: string | null;
   createdAt?: string;
   updatedAt?: string;
 }
