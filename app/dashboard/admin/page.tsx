@@ -88,6 +88,9 @@ export default function AdminDashboardPage() {
         setNewUserDept("");
         setNewUserPhone("");
         setFeedback({ type: "success", msg: `User ${data.user.name} created successfully!` });
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(new CustomEvent("users-updated", { detail: { user: data.user } }));
+        }
       } else {
         setFeedback({ type: "error", msg: data.error || "Failed to create user." });
       }

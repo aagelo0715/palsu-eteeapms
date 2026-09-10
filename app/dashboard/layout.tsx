@@ -29,16 +29,18 @@ export default function DashboardLayout({
 
   const handleUserSwitch = (newUser: User) => {
     setCurrentUser(newUser);
-    // Automatically route to appropriate dashboard if at root dashboard
-    if (window.location.pathname === "/dashboard") {
-      const roleMap: Record<string, string> = {
-        SYSTEM_ADMIN: "/dashboard/admin",
-        ETEEAP_DIRECTOR: "/dashboard/director",
-        OFFICE_STAFF: "/dashboard/staff",
-        TEACHER: "/dashboard/teacher",
-        STUDENT: "/dashboard/student",
-      };
-      window.location.href = roleMap[newUser.role] || "/dashboard/student";
+    const roleMap: Record<string, string> = {
+      SYSTEM_ADMIN: "/dashboard/admin",
+      ETEEAP_DIRECTOR: "/dashboard/director",
+      OFFICE_STAFF: "/dashboard/staff",
+      TEACHER: "/dashboard/teacher",
+      STUDENT: "/dashboard/student",
+    };
+    const targetPath = roleMap[newUser.role] || "/dashboard/student";
+    if (!window.location.pathname.startsWith(targetPath)) {
+      window.location.href = targetPath;
+    } else {
+      window.location.reload();
     }
   };
 

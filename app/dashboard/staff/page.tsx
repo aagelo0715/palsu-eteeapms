@@ -202,6 +202,9 @@ export default function StaffDashboardPage() {
           type: "success",
           msg: `Candidate "${data.user.name}" registered successfully with 10 application checklist items initialized!`,
         });
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(new CustomEvent("users-updated", { detail: { user: data.user } }));
+        }
       } else {
         setFeedback({
           type: "error",
