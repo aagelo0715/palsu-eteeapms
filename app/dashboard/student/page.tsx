@@ -51,6 +51,7 @@ export default function StudentDashboardPage() {
   // Registering schedule state
   const [registeringId, setRegisteringId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; msg: string } | null>(null);
+  const [confirmingSchedule, setConfirmingSchedule] = useState<Schedule | null>(null);
 
   const fetchData = async () => {
     try {
@@ -510,7 +511,7 @@ export default function StudentDashboardPage() {
                     </div>
                   ) : (
                     <button
-                      onClick={() => handleRegisterSchedule(sched.id)}
+                      onClick={() => setConfirmingSchedule(sched)}
                       disabled={isDisabled || registeringId === sched.id}
                       className={`w-full py-2 rounded-lg text-xs font-bold transition-all shadow-sm ${
                         isDisabled
@@ -524,7 +525,7 @@ export default function StudentDashboardPage() {
                         ? "Cannot Select (Time Collision)"
                         : !prereqResult.isSatisfied
                         ? "Cannot Select (Prereq Missing)"
-                        : "Register Schedule Slot"}
+                        : "Choose Schedule Slot"}
                     </button>
                   )}
                 </div>
@@ -767,6 +768,151 @@ export default function StudentDashboardPage() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Schedule Selection Confirmation Prompt Modal */}
+      {confirmingSchedule && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 animate-in fade-in duration-200">
+          <div className="relative w-full max-w-lg rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
+            {/* Header */}
+            <div className="p-5 border-b border-slate-100 bg-gradient-to-r from-blue-950 to-slate-900 text-white flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 rounded-xl bg-amber-400/20 text-amber-300 border border-amber-400/30">
+                  <Calendar className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-base text-white leading-tight">
+                    Confirm Class Schedule
+                  </h3>
+                  <p className="text-xs text-blue-200/80">
+                    Please review your schedule details before confirming
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setConfirmingSchedule(null)}
+                className="p-1.5 text-slate-300 hover:text-white rounded-lg hover:bg-white/10 transition-colors"
+              >
+                <XCircle className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Schedule Info Body */}
+            <div className="p-5 space-y-4">
+              {/* Course Identity */}
+              <div className="rounded-xl border border-blue-200 bg-blue-50/60 p-4 space-y-1">
+                <div className="flex items-center justify-between">
+                  <span className="font-mono text-sm font-black text-blue-950 bg-blue-100/80 px-2.5 py-0.5 rounded border border-blue-200">
+                    {confirmingSchedule.course?.code ||
+                      courses.find((c) => c.id === confirmingSchedule.courseId)?.code}
+                  </span>
+                  <span className="text-xs font-bold text-amber-900 bg-amber-100 px-2.5 py-0.5 rounded-full border border-amber-300">
+                    {confirmingSchedule.section || "Section A"}
+                  </span>
+                </div>
+                <h4 className="text-sm font-bold text-slate-900 pt-1">
+                  {confirmingSchedule.course?.title ||
+                    courses.find((c) => c.id === confirmingSchedule.courseId)?.title}
+                </h4>
+                <p className="text-xs text-slate-600 font-medium">
+                  {confirmingSchedule.course?.units ||
+                    courses.find((c) => c.id === confirmingSchedule.courseId)?.units ||
+                    3}.0 Academic Credit Units
+                </p>
+              </div>
+
+              {/* Schedule Matrix */}
+              <div className="grid grid-cols-2 gap-3 text-xs">
+                <div className="p-3 rounded-lg border border-slate-200 bg-slate-50 space-y-1">
+                  <span className="text-slate-500 font-medium block flex items-center gap-1.5">
+                    <Clock className="w-3.5 h-3.5 text-blue-600" />
+                    <span>Day &amp; Timeslot:</span>
+                  </span>
+                  <span className="font-bold text-slate-900 block">
+                    {confirmingSchedule.dayOfWeek}
+                  </span>
+                  <span className="text-slate-600 block">
+                    {confirmingSchedule.startTime} – {confirmingSchedule.endTime}
+                  </span>
+                </div>
+
+                <div className="p-3 rounded-lg border border-slate-200 bg-slate-50 space-y-1">
+                  <span className="text-slate-500 font-medium block flex items-center gap-1.5">
+                    <Building className="w-3.5 h-3.5 text-purple-600" />
+                    <span>Classroom / Room:</span>
+                  </span>
+                  <span className="font-bold text-slate-900 block">
+                    {confirmingSchedule.room || "AVR Center / Online LMS"}
+                  </span>
+                  <span className="text-slate-600 block">
+                    ETEEAP Modular Room
+                  </span>
+                </div>
+
+                <div className="p-3 rounded-lg border border-slate-200 bg-slate-50 space-y-1">
+                  <span className="text-slate-500 font-medium block flex items-center gap-1.5">
+                    <GraduationCap className="w-3.5 h-3.5 text-emerald-600" />
+                    <span>Faculty In-Charge:</span>
+                  </span>
+                  <span className="font-bold text-slate-900 block truncate">
+                    {confirmingSchedule.teacher?.name || "Prof. Roberto Cruz, MBA"}
+                  </span>
+                  <span className="text-slate-600 block">
+                    Assigned Professor
+                  </span>
+                </div>
+
+                <div className="p-3 rounded-lg border border-slate-200 bg-slate-50 space-y-1">
+                  <span className="text-slate-500 font-medium block flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+                    <span>Academic Block:</span>
+                  </span>
+                  <span className="font-bold text-slate-900 block">
+                    AY 2025-2026 • Block {confirmingSchedule.block?.blockNumber || 2}
+                  </span>
+                  <span className="text-slate-600 block">
+                    Capacity: {confirmingSchedule.maxCapacity} Seats
+                  </span>
+                </div>
+              </div>
+
+              {/* Two-Key Notice */}
+              <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-start gap-2.5">
+                <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                <div>
+                  <span className="font-bold block">Two-Key Admission Requirement:</span>
+                  <span className="text-[11px] text-amber-800 leading-relaxed block mt-0.5">
+                    Registering this schedule will reserve your slot and queue it for official validation. Both the ETEEAP Director (Key 1) and Teaching Faculty (Key 2) must endorse your registration to confirm your class admission.
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Action Buttons */}
+            <div className="p-4 border-t border-slate-100 bg-slate-50 flex items-center justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={() => setConfirmingSchedule(null)}
+                className="px-4 py-2 text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-200/60 rounded-xl transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  const id = confirmingSchedule.id;
+                  setConfirmingSchedule(null);
+                  await handleRegisterSchedule(id);
+                }}
+                disabled={registeringId === confirmingSchedule.id}
+                className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold shadow-md transition-all hover:scale-105"
+              >
+                <CheckCircle2 className="w-4 h-4 text-amber-400" />
+                <span>Confirm &amp; Register Schedule</span>
+              </button>
+            </div>
           </div>
         </div>
       )}
