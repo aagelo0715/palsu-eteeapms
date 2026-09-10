@@ -7,7 +7,45 @@ export const dynamic = "force-dynamic";
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    const { studentScheduleId, grade, bypassDeadline } = body;
+    const { studentScheduleId, grade, bypassDeadline, grades } = body;
+
+    // Batch grading support
+    if (Array.isArray(grades) && grades.length > 0) {
+      const allEnrollments = await db.getStudentSchedules();
+      const updatedList = [];
+
+      for (const item of grades) {
+        if (!item.studentScheduleId || item.grade === undefined) continue;
+        const enrollment = allEnrollments.find((e) => e.id === item.studentScheduleId);
+        if (!enrollment) continue;
+
+        if (enrollment.schedule?.block?.gradingDeadline && !bypassDeadline) {
+          const deadlineCheck = canTeacherSubmitGrades(
+            enrollment.schedule.block.gradingDeadline
+          );
+          if (!deadlineCheck.allowed) {
+            return NextResponse.json(
+              {
+                error: `Grading deadline expired for ${enrollment.schedule.course?.code || "subject"}`,
+                code: "GRADING_DEADLINE_EXPIRED",
+                details: deadlineCheck,
+              },
+              { status: 403 }
+            );
+          }
+        }
+
+        const updated = await db.submitGrade(item.studentScheduleId, item.grade);
+        updatedList.push(updated);
+      }
+
+      return NextResponse.json({
+        success: true,
+        count: updatedList.length,
+        enrollments: updatedList,
+        message: `Successfully saved ${updatedList.length} candidate grades!`,
+      });
+    }
 
     if (!studentScheduleId || grade === undefined) {
       return NextResponse.json(

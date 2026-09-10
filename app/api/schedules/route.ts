@@ -32,6 +32,19 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: true, schedule: updated });
     }
 
+    // Teacher releases claimed schedule slot
+    if (action === "release_bidding") {
+      const { scheduleId } = body;
+      if (!scheduleId) {
+        return NextResponse.json(
+          { error: "scheduleId is required" },
+          { status: 400 }
+        );
+      }
+      const updated = await db.claimScheduleTeacher(scheduleId, null);
+      return NextResponse.json({ success: true, schedule: updated });
+    }
+
     // Director creates new schedule slot
     const {
       courseId,

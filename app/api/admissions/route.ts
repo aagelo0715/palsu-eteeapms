@@ -7,11 +7,33 @@ export const dynamic = "force-dynamic";
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    const { studentScheduleId, keyType, value } = body;
+    const { studentScheduleId, studentScheduleIds, keyType, value } = body;
 
-    if (!studentScheduleId || !keyType || typeof value !== "boolean") {
+    if (!keyType || typeof value !== "boolean") {
       return NextResponse.json(
-        { error: "studentScheduleId, keyType ('DIRECTOR' | 'TEACHER'), and boolean value are required" },
+        { error: "keyType ('DIRECTOR' | 'TEACHER') and boolean value are required" },
+        { status: 400 }
+      );
+    }
+
+    // Batch admission support
+    if (Array.isArray(studentScheduleIds) && studentScheduleIds.length > 0) {
+      const results = [];
+      for (const id of studentScheduleIds) {
+        const updated = await db.updateAdmissionKey(id, keyType, value);
+        results.push(updated);
+      }
+      return NextResponse.json({
+        success: true,
+        count: results.length,
+        enrollments: results,
+        message: `${results.length} candidate(s) successfully ${value ? "admitted to roster" : "updated"}!`,
+      });
+    }
+
+    if (!studentScheduleId) {
+      return NextResponse.json(
+        { error: "studentScheduleId or studentScheduleIds is required" },
         { status: 400 }
       );
     }

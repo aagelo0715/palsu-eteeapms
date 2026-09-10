@@ -283,11 +283,11 @@ export const db = {
 
   claimScheduleTeacher: async (
     scheduleId: string,
-    teacherId: string
+    teacherId: string | null
   ): Promise<Schedule> => {
     const sched = store.schedules.find((s) => s.id === scheduleId);
     if (!sched) throw new Error("Schedule not found");
-    sched.teacherId = teacherId;
+    sched.teacherId = teacherId || null;
     return sched;
   },
 
