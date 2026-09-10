@@ -33,6 +33,7 @@ import {
   Layers,
   UserPlus,
   FileText,
+  Briefcase,
 } from "lucide-react";
 import PrintableSectionModal from "@/components/PrintableSectionModal";
 
@@ -110,6 +111,7 @@ export default function DirectorDashboardPage() {
   // Assessment modal / inline form
   const [assessingCourseId, setAssessingCourseId] = useState("");
   const [assessmentStatus, setAssessmentStatus] = useState<"CREDITED" | "TO_TAKE">("CREDITED");
+  const [assessmentCreditSource, setAssessmentCreditSource] = useState<"WORK_PORTFOLIO" | "PREVIOUS_TOR">("WORK_PORTFOLIO");
   const [assessmentGrade, setAssessmentGrade] = useState("1.25");
   const [assessmentBasis, setAssessmentBasis] = useState("");
 
@@ -402,6 +404,7 @@ export default function DirectorDashboardPage() {
           studentId: selectedStudentId,
           courseId: assessingCourseId,
           status: assessmentStatus,
+          creditSource: assessmentStatus === "CREDITED" ? assessmentCreditSource : null,
           grade: assessmentStatus === "CREDITED" ? assessmentGrade : null,
           basisExperience: assessmentBasis,
         }),
@@ -952,10 +955,27 @@ export default function DirectorDashboardPage() {
                           <td className="px-4 py-3">
                             {asm ? (
                               asm.status === "CREDITED" ? (
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
-                                  <BadgeCheck className="w-3.5 h-3.5 text-emerald-600" />
-                                  <span>CREDITED (Grade: {asm.grade || "1.25"})</span>
-                                </span>
+                                <div className="space-y-1">
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
+                                    <BadgeCheck className="w-3.5 h-3.5 text-emerald-600" />
+                                    <span>CREDITED ({asm.grade || "1.25"})</span>
+                                  </span>
+                                  <div>
+                                    {asm.creditSource === "PREVIOUS_TOR" ||
+                                    ((asm.basisExperience || "") + " " + c.code).toLowerCase().includes("tor") ||
+                                    ((asm.basisExperience || "") + " " + c.code).toLowerCase().includes("transcript") ? (
+                                      <span className="inline-flex items-center gap-1 text-[10px] font-bold text-indigo-800 bg-indigo-50 px-2 py-0.5 rounded-full border border-indigo-200">
+                                        <FileText className="w-3 h-3 text-indigo-600 shrink-0" />
+                                        <span>Previous TOR</span>
+                                      </span>
+                                    ) : (
+                                      <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                                        <Briefcase className="w-3 h-3 text-emerald-600 shrink-0" />
+                                        <span>Work Portfolio</span>
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
                               ) : (
                                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-bold bg-blue-100 text-blue-800 border border-blue-300">
                                   <span>TO TAKE (Module)</span>
@@ -975,6 +995,10 @@ export default function DirectorDashboardPage() {
                               onClick={() => {
                                 setAssessingCourseId(c.id);
                                 setAssessmentStatus(asm?.status === "CREDITED" ? "CREDITED" : "CREDITED");
+                                setAssessmentCreditSource(
+                                  (asm?.creditSource as any) ||
+                                  (asm?.basisExperience?.toLowerCase().includes("tor") ? "PREVIOUS_TOR" : "WORK_PORTFOLIO")
+                                );
                                 setAssessmentBasis(asm?.basisExperience || "");
                                 setAssessmentGrade(asm?.grade || "1.25");
                               }}
@@ -998,7 +1022,7 @@ export default function DirectorDashboardPage() {
                 <div className="flex items-center justify-between pb-3 border-b border-slate-100">
                   <h3 className="font-bold text-base text-slate-900 flex items-center gap-2">
                     <Award className="w-5 h-5 text-amber-500" />
-                    <span>Equivalency & Prior Learning Decision</span>
+                    <span>Equivalency &amp; Prior Learning Decision</span>
                   </h3>
                   <button
                     onClick={() => setAssessingCourseId("")}
@@ -1018,10 +1042,26 @@ export default function DirectorDashboardPage() {
                       onChange={(e) => setAssessmentStatus(e.target.value as any)}
                       className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm font-semibold bg-white"
                     >
-                      <option value="CREDITED">CREDITED (Accredit via Work Experience)</option>
+                      <option value="CREDITED">CREDITED (Accredit Equivalent Units)</option>
                       <option value="TO_TAKE">TO_TAKE (Candidate Must Attend Module)</option>
                     </select>
                   </div>
+
+                  {assessmentStatus === "CREDITED" && (
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        Accreditation Source
+                      </label>
+                      <select
+                        value={assessmentCreditSource}
+                        onChange={(e) => setAssessmentCreditSource(e.target.value as any)}
+                        className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm font-semibold bg-white"
+                      >
+                        <option value="WORK_PORTFOLIO">Prior Work Portfolio (Experiential Learning)</option>
+                        <option value="PREVIOUS_TOR">Previous TOR (Transcript of Records)</option>
+                      </select>
+                    </div>
+                  )}
 
                   {assessmentStatus === "CREDITED" && (
                     <div>

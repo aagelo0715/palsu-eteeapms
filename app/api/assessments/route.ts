@@ -22,6 +22,7 @@ export async function POST(req: Request) {
       courseId,
       assessorId,
       status,
+      creditSource,
       basisExperience,
       grade,
     } = body;
@@ -38,6 +39,7 @@ export async function POST(req: Request) {
       courseId,
       assessorId: assessorId || null,
       status,
+      creditSource: creditSource || (status === "CREDITED" ? "WORK_PORTFOLIO" : null),
       basisExperience: basisExperience || null,
       grade: grade || null,
     });

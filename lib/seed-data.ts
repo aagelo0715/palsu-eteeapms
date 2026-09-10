@@ -509,30 +509,33 @@ export const INITIAL_SUBJECT_ASSESSMENTS: SubjectAssessment[] = [
   {
     id: "asm_1",
     studentId: "usr_student",
-    courseId: "crs_hrm_101", // HRM 101 - Credited!
+    courseId: "crs_hrm_101", // HRM 101 - Credited via Work Portfolio!
     assessorId: "usr_director",
     status: "CREDITED",
-    basisExperience: "Accredited via 8 years senior HR management and generalist recruitment practice.",
+    creditSource: "WORK_PORTFOLIO",
+    basisExperience: "Accredited via Prior Work Portfolio — 8 years senior HR management and generalist recruitment practice.",
     grade: "1.25",
     assessedAt: "2024-07-10T14:00:00.000Z",
   },
   {
     id: "asm_2",
     studentId: "usr_student",
-    courseId: "crs_mgt_101", // MGT 101 - Credited!
+    courseId: "crs_mgt_101", // MGT 101 - Credited via Previous TOR!
     assessorId: "usr_director",
     status: "CREDITED",
-    basisExperience: "Accredited via supervisory organizational leadership portfolio and direct reports history.",
+    creditSource: "PREVIOUS_TOR",
+    basisExperience: "Accredited via Previous TOR (Transcript of Records) — Transferred credited units for Principles of Management.",
     grade: "1.50",
     assessedAt: "2024-07-10T14:15:00.000Z",
   },
   {
     id: "asm_3",
     studentId: "usr_student",
-    courseId: "crs_hrm_211", // HRM 211 - Credited!
+    courseId: "crs_hrm_211", // HRM 211 - Credited via Work Portfolio!
     assessorId: "usr_teacher",
     status: "CREDITED",
-    basisExperience: "Certified Payroll & Compensation Specialist credentials mapped against CHED syllabus.",
+    creditSource: "WORK_PORTFOLIO",
+    basisExperience: "Accredited via Prior Work Portfolio — Certified Payroll & Compensation Specialist industry portfolio.",
     grade: "1.50",
     assessedAt: "2024-07-10T14:30:00.000Z",
   },

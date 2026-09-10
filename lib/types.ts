@@ -98,6 +98,8 @@ export interface ApplicationRequirement {
   verifiedAt?: string | null;
 }
 
+export type CreditSource = "WORK_PORTFOLIO" | "PREVIOUS_TOR";
+
 export interface SubjectAssessment {
   id: string;
   studentId: string;
@@ -106,6 +108,7 @@ export interface SubjectAssessment {
   assessorId?: string | null;
   assessor?: User | null;
   status: AssessmentStatus;
+  creditSource?: CreditSource | string | null;
   basisExperience?: string | null;
   grade?: string | null;
   assessedAt?: string | null;

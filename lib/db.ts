@@ -356,7 +356,19 @@ export const db = {
       const assessor = a.assessorId
         ? store.users.find((u) => u.id === a.assessorId) || null
         : null;
-      return { ...a, course, assessor };
+
+      // Ensure creditSource is set for credited items
+      let creditSource = a.creditSource;
+      if (!creditSource && a.status === "CREDITED") {
+        const text = ((a.basisExperience || "") + " " + (course?.code || "")).toLowerCase();
+        if (text.includes("tor") || text.includes("transcript") || text.includes("transfer")) {
+          creditSource = "PREVIOUS_TOR";
+        } else {
+          creditSource = "WORK_PORTFOLIO";
+        }
+      }
+
+      return { ...a, creditSource, course, assessor };
     });
   },
 
@@ -373,6 +385,7 @@ export const db = {
       courseId: data.courseId,
       assessorId: data.assessorId || null,
       status: data.status,
+      creditSource: data.creditSource || (data.status === "CREDITED" ? "WORK_PORTFOLIO" : null),
       basisExperience: data.basisExperience || null,
       grade: data.grade || null,
       assessedAt: new Date().toISOString(),

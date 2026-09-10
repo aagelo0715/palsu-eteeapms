@@ -30,6 +30,8 @@ import {
   BadgeCheck,
   AlertCircle,
   XCircle,
+  Briefcase,
+  ArrowRight,
 } from "lucide-react";
 
 export default function StudentDashboardPage() {
@@ -42,6 +44,7 @@ export default function StudentDashboardPage() {
     (StudentSchedule & { schedule?: Schedule })[]
   >([]);
   const [loading, setLoading] = useState(true);
+  const [showAccreditedModal, setShowAccreditedModal] = useState(false);
 
   // Upload simulation modal
   const [uploadingDocType, setUploadingDocType] = useState<string | null>(null);
@@ -195,10 +198,33 @@ export default function StudentDashboardPage() {
     studentRequirements.filter((r) => r.status === "APPROVED").length,
     10
   );
+  // Accredited Courses & Units Calculation
   const creditedAssessments = assessments.filter(
     (a) => a.status === "CREDITED" && (!currentUser || a.studentId === currentUser.id)
   );
-  const creditedUnits = creditedAssessments.length * 3; // 3 units per course
+
+  const creditedAssessmentsWithCourse = creditedAssessments.map((a) => {
+    const course = courses.find((c) => c.id === a.courseId) || a.course;
+    const units = course?.units || 3;
+    const isTor =
+      a.creditSource === "PREVIOUS_TOR" ||
+      ((a.basisExperience || "") + " " + (course?.code || "")).toLowerCase().includes("tor") ||
+      ((a.basisExperience || "") + " " + (course?.code || "")).toLowerCase().includes("transcript");
+    const creditType: "PREVIOUS_TOR" | "WORK_PORTFOLIO" = isTor ? "PREVIOUS_TOR" : "WORK_PORTFOLIO";
+    return {
+      ...a,
+      course,
+      units,
+      creditType,
+    };
+  });
+
+  const totalCreditedUnits = creditedAssessmentsWithCourse.reduce((sum, item) => sum + item.units, 0);
+  const workPortfolioItems = creditedAssessmentsWithCourse.filter((item) => item.creditType === "WORK_PORTFOLIO");
+  const torItems = creditedAssessmentsWithCourse.filter((item) => item.creditType === "PREVIOUS_TOR");
+  const workPortfolioUnits = workPortfolioItems.reduce((sum, item) => sum + item.units, 0);
+  const torUnits = torItems.reduce((sum, item) => sum + item.units, 0);
+  const creditedUnits = totalCreditedUnits;
 
   return (
     <div className="space-y-6">
@@ -280,15 +306,39 @@ export default function StudentDashboardPage() {
           </div>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="text-xs font-bold uppercase tracking-wider text-slate-500">
-            Accredited Credits
+        <div
+          onClick={() => setShowAccreditedModal(true)}
+          className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm hover:border-blue-400 hover:shadow-md transition-all cursor-pointer group flex flex-col justify-between"
+          title="Click to view full accredited courses breakdown"
+        >
+          <div>
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                Accredited Credits
+              </span>
+              <span className="text-[11px] font-bold text-blue-900 group-hover:text-blue-950 flex items-center gap-0.5">
+                <span>View Courses</span>
+                <ArrowRight className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" />
+              </span>
+            </div>
+            <div className="text-2xl font-black text-blue-900 mt-1 flex items-baseline gap-1.5">
+              <span>{totalCreditedUnits}</span>
+              <span className="text-sm font-semibold text-slate-500">Earned Units</span>
+              <span className="text-xs font-bold text-slate-400">
+                • {creditedAssessmentsWithCourse.length} Courses
+              </span>
+            </div>
           </div>
-          <div className="text-2xl font-black text-blue-900 mt-1">
-            {creditedUnits} <span className="text-sm font-medium text-slate-400">Units</span>
-          </div>
-          <div className="text-xs text-slate-500 mt-1">
-            Credited via Prior Work Portfolio
+
+          <div className="mt-3 pt-2 border-t border-slate-100 flex flex-wrap items-center gap-1.5 text-[11px]">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
+              <Briefcase className="w-3 h-3 text-emerald-600 shrink-0" />
+              <span>{workPortfolioUnits} Units Work Portfolio</span>
+            </span>
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-bold bg-indigo-50 text-indigo-800 border border-indigo-200">
+              <FileText className="w-3 h-3 text-indigo-600 shrink-0" />
+              <span>{torUnits} Units Previous TOR</span>
+            </span>
           </div>
         </div>
 
@@ -311,6 +361,105 @@ export default function StudentDashboardPage() {
             <span>Active Admissions</span>
           </div>
           <div className="text-xs text-slate-500 mt-1">Director + Faculty Keys</div>
+        </div>
+      </div>
+
+      {/* SECTION: Accredited Courses (Official Recognized Prior Learning & TOR Credits) */}
+      <div className="rounded-xl border border-emerald-200 bg-white shadow-sm overflow-hidden" id="accredited-courses">
+        <div className="p-5 border-b border-emerald-100 bg-emerald-50/40 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <div className="flex items-center gap-2">
+              <div className="p-1.5 rounded-lg bg-emerald-600 text-white shadow-sm">
+                <BadgeCheck className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="font-extrabold text-slate-900 text-base flex items-center gap-2">
+                  <span>Accredited Courses &amp; Earned Units</span>
+                  <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300">
+                    {creditedAssessmentsWithCourse.length} Accredited Courses • {totalCreditedUnits} Earned Units
+                  </span>
+                </h3>
+                <p className="text-xs text-slate-600 mt-0.5">
+                  Academic courses credited towards your degree through Prior Work Experience Portfolio and Previous Transcript of Records (TOR).
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold bg-emerald-100/90 text-emerald-900 border border-emerald-200">
+              <Briefcase className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+              <span>{workPortfolioUnits} Units ({workPortfolioItems.length} {workPortfolioItems.length === 1 ? "Course" : "Courses"}) via Work Portfolio</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold bg-indigo-100/90 text-indigo-900 border border-indigo-200">
+              <FileText className="w-3.5 h-3.5 text-indigo-700 shrink-0" />
+              <span>{torUnits} Units ({torItems.length} {torItems.length === 1 ? "Course" : "Courses"}) via Previous TOR</span>
+            </span>
+          </div>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="bg-slate-50 text-slate-600 uppercase tracking-wider font-bold border-b border-slate-200">
+              <tr>
+                <th className="px-5 py-3">Course Code</th>
+                <th className="px-5 py-3">Course Description</th>
+                <th className="px-5 py-3 text-center">Earned Units</th>
+                <th className="px-5 py-3 text-center">Equivalent Grade</th>
+                <th className="px-5 py-3">Credit Source</th>
+                <th className="px-5 py-3">Accreditation Basis &amp; Evaluation Remarks</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {creditedAssessmentsWithCourse.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="px-5 py-8 text-center text-slate-400">
+                    No accredited courses recorded yet for this candidate.
+                  </td>
+                </tr>
+              ) : (
+                creditedAssessmentsWithCourse.map((item) => {
+                  const c = item.course;
+                  return (
+                    <tr key={item.id} className="hover:bg-slate-50/70 transition-colors">
+                      <td className="px-5 py-3.5 font-black text-slate-900 text-sm">
+                        {c?.code || item.courseId}
+                      </td>
+                      <td className="px-5 py-3.5 font-bold text-slate-800">
+                        {c?.title || "Degree Curriculum Subject"}
+                      </td>
+                      <td className="px-5 py-3.5 text-center">
+                        <span className="inline-block px-2.5 py-1 rounded-md font-black bg-blue-50 text-blue-900 border border-blue-200">
+                          {item.units} Units
+                        </span>
+                      </td>
+                      <td className="px-5 py-3.5 text-center font-black text-emerald-700 text-sm">
+                        {item.grade || "1.25"}
+                      </td>
+                      <td className="px-5 py-3.5">
+                        {item.creditType === "PREVIOUS_TOR" ? (
+                          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-indigo-100 text-indigo-900 border border-indigo-300">
+                            <FileText className="w-3.5 h-3.5 text-indigo-700 shrink-0" />
+                            <span>Credited via Previous TOR</span>
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-900 border border-emerald-300">
+                            <Briefcase className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+                            <span>Credited via Work Portfolio</span>
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-5 py-3.5 text-slate-600 max-w-sm">
+                        <p className="italic leading-relaxed text-[11px]">
+                          "{item.basisExperience || "Accredited based on recognized prior learning credentials."}"
+                        </p>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
         </div>
       </div>
 
@@ -364,10 +513,32 @@ export default function StudentDashboardPage() {
 
                 <div>
                   {isCredited ? (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
-                      <BadgeCheck className="w-3.5 h-3.5 text-emerald-600" />
-                      CREDITED ({asm?.grade || "1.25"})
-                    </span>
+                    <div className="space-y-1.5">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
+                          <BadgeCheck className="w-3.5 h-3.5 text-emerald-600" />
+                          CREDITED ({asm?.grade || "1.25"})
+                        </span>
+                        <span className="text-[10px] font-bold text-slate-700 bg-white/90 px-1.5 py-0.5 rounded border border-slate-200">
+                          {c.units} Units Earned
+                        </span>
+                      </div>
+                      <div>
+                        {asm?.creditSource === "PREVIOUS_TOR" ||
+                        ((asm?.basisExperience || "") + " " + c.code).toLowerCase().includes("tor") ||
+                        ((asm?.basisExperience || "") + " " + c.code).toLowerCase().includes("transcript") ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-900 border border-indigo-200">
+                            <FileText className="w-3 h-3 text-indigo-600 shrink-0" />
+                            <span>Previous TOR Credit</span>
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-900 border border-emerald-200">
+                            <Briefcase className="w-3 h-3 text-emerald-600 shrink-0" />
+                            <span>Work Portfolio Credit</span>
+                          </span>
+                        )}
+                      </div>
+                    </div>
                   ) : isPassed ? (
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-bold bg-blue-100 text-blue-800 border border-blue-300">
                       <CheckCircle2 className="w-3.5 h-3.5 text-blue-600" />
@@ -911,6 +1082,157 @@ export default function StudentDashboardPage() {
               >
                 <CheckCircle2 className="w-4 h-4 text-amber-400" />
                 <span>Confirm &amp; Register Schedule</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Accredited Courses Modal */}
+      {showAccreditedModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 animate-in fade-in duration-200">
+          <div className="w-full max-w-3xl rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[90vh]">
+            {/* Modal Header */}
+            <div className="p-5 border-b border-slate-200 bg-gradient-to-r from-blue-900 to-slate-900 text-white flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="p-2 rounded-xl bg-white/10 border border-white/20">
+                  <BadgeCheck className="w-6 h-6 text-emerald-400" />
+                </div>
+                <div>
+                  <h3 className="font-extrabold text-lg text-white">
+                    Official Accredited Courses Breakdown
+                  </h3>
+                  <p className="text-xs text-blue-200/80">
+                    PalSU ETEEAP • Prior Learning Equivalency &amp; Academic Credits
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setShowAccreditedModal(false)}
+                className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center font-bold text-sm transition-colors"
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Modal Metrics Bar */}
+            <div className="p-4 bg-slate-50 border-b border-slate-200 grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
+              <div className="p-2.5 rounded-xl bg-white border border-slate-200">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block">
+                  Accredited Courses
+                </span>
+                <span className="text-xl font-black text-slate-900">
+                  {creditedAssessmentsWithCourse.length}
+                </span>
+              </div>
+              <div className="p-2.5 rounded-xl bg-white border border-slate-200">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block">
+                  Total Earned Units
+                </span>
+                <span className="text-xl font-black text-blue-900">
+                  {totalCreditedUnits} Units
+                </span>
+              </div>
+              <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 block flex items-center justify-center gap-1">
+                  <Briefcase className="w-3 h-3 text-emerald-600" />
+                  Work Portfolio
+                </span>
+                <span className="text-xl font-black text-emerald-900">
+                  {workPortfolioUnits} Units
+                </span>
+                <span className="text-[10px] text-emerald-700 block font-semibold">
+                  {workPortfolioItems.length} {workPortfolioItems.length === 1 ? "Course" : "Courses"}
+                </span>
+              </div>
+              <div className="p-2.5 rounded-xl bg-indigo-50 border border-indigo-200">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-800 block flex items-center justify-center gap-1">
+                  <FileText className="w-3 h-3 text-indigo-600" />
+                  Previous TOR
+                </span>
+                <span className="text-xl font-black text-indigo-900">
+                  {torUnits} Units
+                </span>
+                <span className="text-[10px] text-indigo-700 block font-semibold">
+                  {torItems.length} {torItems.length === 1 ? "Course" : "Courses"}
+                </span>
+              </div>
+            </div>
+
+            {/* Modal Body: Table */}
+            <div className="p-5 overflow-y-auto flex-1 space-y-4">
+              <div className="rounded-xl border border-slate-200 overflow-hidden">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 text-slate-600 uppercase tracking-wider font-bold border-b border-slate-200">
+                    <tr>
+                      <th className="px-4 py-3">Course Code</th>
+                      <th className="px-4 py-3">Course Description</th>
+                      <th className="px-4 py-3 text-center">Units</th>
+                      <th className="px-4 py-3 text-center">Grade</th>
+                      <th className="px-4 py-3">Credit Source</th>
+                      <th className="px-4 py-3">Basis / Justification Remarks</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {creditedAssessmentsWithCourse.map((item) => {
+                      const c = item.course;
+                      return (
+                        <tr key={item.id} className="hover:bg-slate-50/80 transition-colors">
+                          <td className="px-4 py-3.5 font-extrabold text-slate-900 text-sm">
+                            {c?.code || item.courseId}
+                          </td>
+                          <td className="px-4 py-3.5 font-bold text-slate-800">
+                            {c?.title || "Degree Course Subject"}
+                          </td>
+                          <td className="px-4 py-3.5 text-center">
+                            <span className="inline-block px-2 py-0.5 rounded font-extrabold bg-blue-50 text-blue-900 border border-blue-200">
+                              {item.units} Units
+                            </span>
+                          </td>
+                          <td className="px-4 py-3.5 text-center font-extrabold text-emerald-700 text-sm">
+                            {item.grade || "1.25"}
+                          </td>
+                          <td className="px-4 py-3.5">
+                            {item.creditType === "PREVIOUS_TOR" ? (
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-indigo-100 text-indigo-900 border border-indigo-300">
+                                <FileText className="w-3.5 h-3.5 text-indigo-700 shrink-0" />
+                                <span>Previous TOR</span>
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-900 border border-emerald-300">
+                                <Briefcase className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+                                <span>Work Portfolio</span>
+                              </span>
+                            )}
+                          </td>
+                          <td className="px-4 py-3.5 text-slate-600 max-w-xs">
+                            <p className="italic text-[11px] leading-relaxed">
+                              "{item.basisExperience || "Accredited according to ETEEAP competency assessment."}"
+                            </p>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="p-3.5 rounded-xl bg-blue-50/80 border border-blue-200 text-xs text-blue-900 flex items-start gap-2.5">
+                <Sparkles className="w-4 h-4 text-blue-700 shrink-0 mt-0.5" />
+                <p className="leading-relaxed">
+                  <strong>ETEEAP Policy Reference:</strong> Accredited courses are officially recognized towards graduation requirements in accordance with CHED ETEEAP guidelines. These units are exempted from classroom attendance and credited towards your accelerated bachelor's degree program.
+                </p>
+              </div>
+            </div>
+
+            {/* Modal Footer */}
+            <div className="p-4 border-t border-slate-200 bg-slate-50 flex items-center justify-end">
+              <button
+                type="button"
+                onClick={() => setShowAccreditedModal(false)}
+                className="px-5 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold shadow-sm transition-colors"
+              >
+                Close
               </button>
             </div>
           </div>
