@@ -1,0 +1,209 @@
+// Prisma Schema for PalSU ETEEAP Management System
+// Database: PostgreSQL (Neon / Supabase / Pool ready)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum Role {
+  SYSTEM_ADMIN
+  ETEEAP_DIRECTOR
+  OFFICE_STAFF
+  TEACHER
+  STUDENT
+}
+
+enum RequirementStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum AssessmentStatus {
+  CREDITED
+  TO_TAKE
+  PENDING
+}
+
+enum EnrollmentStatus {
+  APPLICANT
+  DOCUMENT_VERIFICATION
+  ASSESSMENT
+  COR_PAYMENT_PENDING
+  ENROLLED
+  GRADUATED
+}
+
+model User {
+  id               String                   @id @default(cuid())
+  name             String
+  email            String                   @unique
+  role             Role                     @default(STUDENT)
+  avatar           String?
+  phone            String?
+  department       String?
+  enrollmentStatus EnrollmentStatus?        @default(APPLICANT)
+  corReceiptNo     String?
+  corPaidAmount    Float?
+  corPaidDate      DateTime?
+  programId        String?
+  program          Program?                 @relation(fields: [programId], references: [id])
+  createdAt        DateTime                 @default(now())
+  updatedAt        DateTime                 @updatedAt
+
+  // Student relations
+  requirements     ApplicationRequirement[] @relation("StudentRequirements")
+  assessments      SubjectAssessment[]      @relation("StudentAssessments")
+  studentSchedules StudentSchedule[]        @relation("StudentSchedules")
+
+  // Teacher / Assessor relations
+  taughtSchedules  Schedule[]               @relation("TeacherSchedules")
+  evaluatedAssessments SubjectAssessment[]  @relation("AssessorAssessments")
+
+  @@index([role])
+  @@index([email])
+}
+
+model Program {
+  id          String   @id @default(cuid())
+  code        String   @unique // e.g. "BSBA-HRM", "BSBA-MM", "BSPE"
+  title       String   // e.g. "Bachelor of Science in Business Administration major in Human Resource Management"
+  description String?
+  totalUnits  Int      // e.g. 120
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  courses  Course[]
+  students User[]
+}
+
+model Course {
+  id                   String   @id @default(cuid())
+  programId            String
+  program              Program  @relation(fields: [programId], references: [id], onDelete: Cascade)
+  code                 String   // e.g. "HRM 311"
+  title                String   // e.g. "Human Behavior in Organization"
+  units                Int      @default(3)
+  prerequisiteCourseId String?
+  prerequisiteCourse   Course?  @relation("CoursePrerequisites", fields: [prerequisiteCourseId], references: [id])
+  dependentCourses     Course[] @relation("CoursePrerequisites")
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  schedules   Schedule[]
+  assessments SubjectAssessment[]
+
+  @@unique([programId, code])
+  @@index([programId])
+}
+
+model AcademicYear {
+  id        String   @id @default(cuid())
+  label     String   // e.g. "AY 2025-2026"
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  subjectBlocks SubjectBlock[]
+}
+
+model SubjectBlock {
+  id              String       @id @default(cuid())
+  academicYearId  String
+  academicYear    AcademicYear @relation(fields: [academicYearId], references: [id], onDelete: Cascade)
+  blockNumber     Int          // 1, 2
+  startDate       DateTime
+  endDate         DateTime
+  maxSubjects     Int          @default(5)
+  gradingDeadline DateTime
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  schedules Schedule[]
+
+  @@unique([academicYearId, blockNumber])
+  @@index([academicYearId])
+}
+
+model Schedule {
+  id          String       @id @default(cuid())
+  courseId    String
+  course      Course       @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  blockId     String
+  block       SubjectBlock @relation(fields: [blockId], references: [id], onDelete: Cascade)
+  dayOfWeek   String       // "Monday", "Saturday", "M-F"
+  startTime   String       // "19:00" or "07:00 PM"
+  endTime     String       // "21:00" or "09:00 PM"
+  teacherId   String?
+  teacher     User?        @relation("TeacherSchedules", fields: [teacherId], references: [id])
+  maxCapacity Int          @default(25)
+  room        String?      // e.g. "AVR 2 / Zoom Room A"
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  studentSchedules StudentSchedule[]
+
+  @@index([courseId])
+  @@index([blockId])
+  @@index([teacherId])
+}
+
+model ApplicationRequirement {
+  id           String            @id @default(cuid())
+  studentId    String
+  student      User              @relation("StudentRequirements", fields: [studentId], references: [id], onDelete: Cascade)
+  documentType String            // e.g. "RESUME_CV", "COE_SERVICE_RECORD", "TOR", etc.
+  documentName String?
+  fileUrl      String
+  status       RequirementStatus @default(PENDING)
+  remarks      String?
+  uploadedAt   DateTime          @default(now())
+  verifiedAt   DateTime?
+
+  @@index([studentId])
+  @@index([documentType])
+}
+
+model SubjectAssessment {
+  id              String           @id @default(cuid())
+  studentId       String
+  student         User             @relation("StudentAssessments", fields: [studentId], references: [id], onDelete: Cascade)
+  courseId        String
+  course          Course           @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  assessorId      String?
+  assessor        User?            @relation("AssessorAssessments", fields: [assessorId], references: [id])
+  status          AssessmentStatus @default(PENDING) // CREDITED, TO_TAKE, PENDING
+  basisExperience String?          // e.g. "7 years of HR Supervisory experience directly maps to course outcomes"
+  grade           String?          // e.g. "1.25" or "P"
+  assessedAt      DateTime?        @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  @@unique([studentId, courseId])
+  @@index([studentId])
+  @@index([courseId])
+  @@index([assessorId])
+}
+
+model StudentSchedule {
+  id               String   @id @default(cuid())
+  studentId        String
+  student          User     @relation("StudentSchedules", fields: [studentId], references: [id], onDelete: Cascade)
+  scheduleId       String
+  schedule         Schedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  directorApproved Boolean  @default(false)
+  teacherAdmitted  Boolean  @default(false)
+  grade            String?  // e.g. "1.50", "2.00", "INC", "DRP"
+  passed           Boolean  @default(false)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@unique([studentId, scheduleId])
+  @@index([studentId])
+  @@index([scheduleId])
+}

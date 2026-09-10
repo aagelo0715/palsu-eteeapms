@@ -1,0 +1,159 @@
+import { NextResponse } from "next/server";
+import { db } from "@/lib/db";
+import {
+  detectScheduleConflict,
+  checkPrerequisites,
+} from "@/lib/business-logic";
+
+export const dynamic = "force-dynamic";
+
+export async function GET(req: Request) {
+  try {
+    const { searchParams } = new URL(req.url);
+    const studentId = searchParams.get("studentId") || undefined;
+    const enrollments = await db.getStudentSchedules(studentId);
+    return NextResponse.json({ enrollments });
+  } catch (error: any) {
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+}
+
+export async function POST(req: Request) {
+  try {
+    const body = await req.json();
+    const { studentId, scheduleId } = body;
+
+    if (!studentId || !scheduleId) {
+      return NextResponse.json(
+        { error: "studentId and scheduleId are required" },
+        { status: 400 }
+      );
+    }
+
+    // 1. Fetch candidate schedule
+    const allSchedules = await db.getSchedules();
+    const candidateSchedule = allSchedules.find((s) => s.id === scheduleId);
+    if (!candidateSchedule) {
+      return NextResponse.json({ error: "Schedule not found" }, { status: 404 });
+    }
+
+    // 2. Fetch courses, assessments, and existing student schedules
+    const allCourses = await db.getCourses();
+    const targetCourse = allCourses.find((c) => c.id === candidateSchedule.courseId);
+    if (!targetCourse) {
+      return NextResponse.json({ error: "Associated course not found" }, { status: 404 });
+    }
+
+    const studentAssessments = await db.getAssessments(studentId);
+    const existingEnrollments = await db.getStudentSchedules(studentId);
+
+    // Check if already registered
+    const alreadyEnrolled = existingEnrollments.some(
+      (e) => e.scheduleId === scheduleId
+    );
+    if (alreadyEnrolled) {
+      return NextResponse.json(
+        { error: "You are already registered for this schedule slot." },
+        { status: 400 }
+      );
+    }
+
+    // Check if already enrolled in the SAME course in another schedule slot
+    const sameCourseEnrolled = existingEnrollments.some(
+      (e) => e.schedule?.courseId === targetCourse.id
+    );
+    if (sameCourseEnrolled) {
+      return NextResponse.json(
+        { error: `You are already enrolled in ${targetCourse.code} in another section.` },
+        { status: 400 }
+      );
+    }
+
+    // 3. PREREQUISITE GUARD: Check if course prerequisite is satisfied
+    const prereqCheck = checkPrerequisites(
+      targetCourse,
+      allCourses,
+      studentAssessments,
+      existingEnrollments
+    );
+
+    if (!prereqCheck.isSatisfied) {
+      return NextResponse.json(
+        {
+          error: prereqCheck.reason,
+          code: "PREREQUISITE_UNSATISFIED",
+          details: prereqCheck,
+        },
+        { status: 400 }
+      );
+    }
+
+    // 4. CONFLICT DETECTOR: Server-side validation rejecting schedule collisions
+    // (Start_A < End_B AND Start_B < End_A) on matching day
+    const existingEnrolledSchedules = existingEnrollments
+      .map((e) => e.schedule)
+      .filter((s): s is NonNullable<typeof s> => !!s);
+
+    const conflictCheck = detectScheduleConflict(
+      candidateSchedule,
+      existingEnrolledSchedules
+    );
+
+    if (conflictCheck.hasConflict) {
+      return NextResponse.json(
+        {
+          error: conflictCheck.reason,
+          code: "SCHEDULE_COLLISION",
+          details: conflictCheck,
+        },
+        { status: 409 } // 409 Conflict
+      );
+    }
+
+    // 5. Check Block Max Subjects limit
+    const blockEnrollments = existingEnrollments.filter(
+      (e) => e.schedule?.blockId === candidateSchedule.blockId
+    );
+    const maxAllowed = candidateSchedule.block?.maxSubjects || 5;
+    if (blockEnrollments.length >= maxAllowed) {
+      return NextResponse.json(
+        {
+          error: `Maximum subject limit reached for this block (${maxAllowed} subjects max).`,
+          code: "BLOCK_LIMIT_REACHED",
+        },
+        { status: 400 }
+      );
+    }
+
+    // 6. Create StudentSchedule in PENDING status (Two-Key admission engine)
+    const newEnrollment = await db.enrollStudentSchedule(studentId, scheduleId);
+
+    return NextResponse.json({
+      success: true,
+      enrollment: newEnrollment,
+      message: "Schedule slot reserved! Awaiting Director Approval and Faculty Admission.",
+    });
+  } catch (error: any) {
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+}
+
+export async function DELETE(req: Request) {
+  try {
+    const { searchParams } = new URL(req.url);
+    const studentId = searchParams.get("studentId");
+    const scheduleId = searchParams.get("scheduleId");
+
+    if (!studentId || !scheduleId) {
+      return NextResponse.json(
+        { error: "studentId and scheduleId are required" },
+        { status: 400 }
+      );
+    }
+
+    await db.removeStudentSchedule(studentId, scheduleId);
+    return NextResponse.json({ success: true, message: "Course schedule dropped." });
+  } catch (error: any) {
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+}
