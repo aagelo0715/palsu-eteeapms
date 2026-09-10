@@ -374,7 +374,7 @@ export default function StudentDashboardPage() {
           <div>
             <h3 className="font-bold text-slate-900 text-base flex items-center gap-2">
               <Calendar className="w-5 h-5 text-amber-500" />
-              <span>Interactive Schedule Selector (Block 2 Working-Adult Offerings)</span>
+              <span>Interactive Schedule Selector (Block 2 Class Schedules)</span>
             </h3>
             <p className="text-xs text-slate-500">
               Equipped with <strong>Server-Side Conflict Detector</strong> (time collisions) &amp; <strong>Prerequisite Guard</strong>.

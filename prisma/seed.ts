@@ -254,7 +254,7 @@ async function main() {
 
   console.log("✅ Seeded Academic Year and 2 Subject Blocks");
 
-  // 6. Seed Working-Adult Schedules
+  // 6. Seed Class Schedules
   const sched1 = await prisma.schedule.create({
     data: {
       id: "sch_1",

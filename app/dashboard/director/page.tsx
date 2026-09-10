@@ -436,7 +436,7 @@ export default function DirectorDashboardPage() {
               ETEEAP Academic & Accreditation Directorate
             </h1>
             <p className="text-blue-100/80 text-sm mt-1 max-w-2xl">
-              Curriculum configuration, prerequisite chains, working-adult schedule management, prior-learning assessment evaluations, two-key schedule approvals, and graduation clearance audits.
+              Curriculum configuration, prerequisite chains, class schedule management, prior-learning assessment evaluations, two-key schedule approvals, and graduation clearance audits.
             </p>
           </div>
 
@@ -514,7 +514,7 @@ export default function DirectorDashboardPage() {
         {[
           { id: "curriculum", label: "Programs & Prerequisites", icon: BookOpen },
           { id: "blocks", label: "Academic Blocks", icon: Calendar },
-          { id: "schedules", label: "Working-Adult Schedules", icon: Clock },
+          { id: "schedules", label: "Class Schedules", icon: Clock },
           { id: "assessments", label: "Accreditation & Assessments", icon: Award },
           { id: "approvals", label: "Two-Key Approvals", icon: KeyRound },
           { id: "audit", label: "Graduation Audit Tool", icon: ClipboardList },
@@ -761,13 +761,13 @@ export default function DirectorDashboardPage() {
         </div>
       )}
 
-      {/* TAB 3: Working-Adult Schedules */}
+      {/* TAB 3: Class Schedules */}
       {activeTab === "schedules" && (
         <div className="space-y-4">
           <div className="flex items-center justify-between bg-white p-4 rounded-xl border border-slate-200">
             <div>
               <h3 className="font-bold text-slate-900 text-sm">
-                Working-Adult Class Timeslots (Block 2)
+                Class Schedules & Timeslots (Block 2)
               </h3>
               <p className="text-xs text-slate-500">
                 Evening (M-F 7:00–9:00 PM) & Saturday Intensive Slots (1–3 PM, 3–5 PM, 7–9 PM)
@@ -1671,7 +1671,7 @@ export default function DirectorDashboardPage() {
           <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl border border-slate-200">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <h3 className="font-bold text-base text-slate-900">
-                Open Working-Adult Schedule Slot
+                Open Class Schedule Slot
               </h3>
               <button
                 onClick={() => setShowAddScheduleModal(false)}

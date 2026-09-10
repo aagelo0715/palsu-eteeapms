@@ -35,7 +35,7 @@ The platform provides dedicated, role-filtered dashboards for all five instituti
 ### 2. 🎓 ETEEAP Director (`/dashboard/director`)
 - **Curriculum & Prerequisite Builder**: Manage degree programs and define course prerequisite chains (e.g., `HRM 101` $\to$ `HRM 211` $\to$ `HRM 311`).
 - **Academic Term & Blocks**: Configure Subject Blocks (start/end dates, max subject caps, and grading deadlines).
-- **Working-Adult Schedule Manager**: Open modular schedules for working professionals (M-F 7–9 PM, Sat 1–3 PM, 3–5 PM, 7–9 PM).
+- **Class Schedule Manager**: Open modular class schedules for working professionals (M-F 7–9 PM, Sat 1–3 PM, 3–5 PM, 7–9 PM).
 - **Equivalency & Prior Learning Evaluation**: Evaluate candidate work experience and issue `CREDITED` (with equivalent grade) or `TO_TAKE` modular decisions.
 - **Two-Key Schedule Approvals**: Review student registrations and grant the **Director Key**.
 - **Graduation Audit Engine**: Run automated graduation clearance audits computing earned units vs. required units with course-by-course status.
