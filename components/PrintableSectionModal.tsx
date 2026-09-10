@@ -291,15 +291,15 @@ export default function PrintableSectionModal({
                 {/* Section Information Matrix */}
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 p-4 rounded-lg bg-slate-50 print:bg-slate-100/50 border border-slate-200 text-xs mb-5">
                   <div>
-                    <span className="text-slate-500 block font-medium">Subject Code:</span>
+                    <span className="text-slate-500 block font-medium">Course Code:</span>
                     <span className="font-bold text-sm text-blue-900 font-mono">
                       {schedule.course?.code || "COURSE"}
                     </span>
                   </div>
                   <div className="sm:col-span-2">
-                    <span className="text-slate-500 block font-medium">Subject Description:</span>
+                    <span className="text-slate-500 block font-medium">Course Description:</span>
                     <span className="font-bold text-slate-900">
-                      {schedule.course?.title || "Subject Title"} ({schedule.course?.units || 3} Credit Units)
+                      {schedule.course?.title || "Course Description"} ({schedule.course?.units || 3} Credit Units)
                     </span>
                   </div>
                   <div>
@@ -481,9 +481,9 @@ export default function PrintableSectionModal({
                     </span>
                   </div>
                   <div className="sm:col-span-2">
-                    <span className="text-slate-500 block font-medium">Course Title:</span>
+                    <span className="text-slate-500 block font-medium">Course Description:</span>
                     <span className="font-bold text-slate-900 truncate block">
-                      {schedule.course?.title || "Course Title"}
+                      {schedule.course?.title || "Course Description"}
                     </span>
                   </div>
                   <div>
