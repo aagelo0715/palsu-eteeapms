@@ -16,12 +16,40 @@ export async function GET() {
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    const { userId } = body;
-    if (!userId) {
-      return NextResponse.json({ error: "userId is required" }, { status: 400 });
+    const { userId, email, password } = body;
+
+    // Direct switch by userId
+    if (userId) {
+      const user = await db.setCurrentUser(userId);
+      return NextResponse.json({ success: true, user });
     }
-    const user = await db.setCurrentUser(userId);
-    return NextResponse.json({ success: true, user });
+
+    // Login by email
+    if (email) {
+      const users = await db.getUsers();
+      const targetUser = users.find(
+        (u) => u.email.toLowerCase().trim() === email.toLowerCase().trim()
+      );
+
+      if (!targetUser) {
+        return NextResponse.json(
+          { error: "No account found matching this institutional email." },
+          { status: 401 }
+        );
+      }
+
+      await db.setCurrentUser(targetUser.id);
+      return NextResponse.json({
+        success: true,
+        user: targetUser,
+        message: `Welcome back, ${targetUser.name}!`,
+      });
+    }
+
+    return NextResponse.json(
+      { error: "Please provide either email or userId to authenticate." },
+      { status: 400 }
+    );
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }

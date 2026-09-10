@@ -69,7 +69,14 @@ export default function Navbar({
       </div>
 
       {/* Right side: Quick Persona Switcher & Portal launcher */}
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-2">
+        <Link
+          href="/login"
+          title="Go to Login Page"
+          className="hidden sm:inline-flex items-center px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-xs font-semibold text-slate-700 transition-colors"
+        >
+          Sign In
+        </Link>
         <PersonaSwitcher
           currentUser={currentUser}
           onUserSwitch={onUserSwitch}

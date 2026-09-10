@@ -134,6 +134,13 @@ export default function HomePage() {
             </div>
 
             <Link
+              href="/login"
+              className="px-3.5 py-2 rounded-xl border border-slate-300 hover:border-slate-400 text-slate-700 hover:text-slate-900 text-xs font-semibold transition-all"
+            >
+              Sign In
+            </Link>
+
+            <Link
               href="/dashboard/director"
               className="px-4 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold shadow-md transition-all hover:scale-105 flex items-center gap-1.5"
             >
