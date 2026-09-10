@@ -19,7 +19,6 @@ import {
   CheckCircle2,
   FolderLock,
   Layers,
-  Sparkles,
   Shield,
   KeyRound,
   FileText,
@@ -276,35 +275,6 @@ export default function Sidebar({
                 </Link>
               );
             })}
-          </div>
-
-          {/* Switch Role Quick Links */}
-          <div className="mt-6 pt-4 border-t border-slate-200">
-            <div className="px-2 py-1 text-[11px] font-bold text-slate-400 uppercase tracking-wider flex items-center justify-between">
-              <span>All Role Portals</span>
-              <Sparkles className="w-3 h-3 text-amber-500" />
-            </div>
-            <div className="space-y-0.5 mt-1">
-              {[
-                { name: "System Admin", path: "/dashboard/admin", role: "SYSTEM_ADMIN" },
-                { name: "Director Portal", path: "/dashboard/director", role: "ETEEAP_DIRECTOR" },
-                { name: "Office Staff Portal", path: "/dashboard/staff", role: "OFFICE_STAFF" },
-                { name: "Teacher Portal", path: "/dashboard/teacher", role: "TEACHER" },
-                { name: "Student Portal", path: "/dashboard/student", role: "STUDENT" },
-              ].map((p) => (
-                <Link
-                  key={p.path}
-                  href={p.path}
-                  onClick={onClose}
-                  className="flex items-center justify-between px-3 py-1.5 rounded text-xs text-slate-600 hover:text-blue-900 hover:bg-blue-50 transition-colors"
-                >
-                  <span>{p.name}</span>
-                  {currentUser.role === p.role && (
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                  )}
-                </Link>
-              ))}
-            </div>
           </div>
         </div>
 

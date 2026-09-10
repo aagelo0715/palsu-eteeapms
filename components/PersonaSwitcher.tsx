@@ -128,8 +128,21 @@ export default function PersonaSwitcher({
       });
       const data = await res.json();
       if (data.user) {
-        onUserSwitch(data.user);
         setIsOpen(false);
+        const rolePortalMap: Record<Role, string> = {
+          SYSTEM_ADMIN: "/dashboard/admin",
+          ETEEAP_DIRECTOR: "/dashboard/director",
+          OFFICE_STAFF: "/dashboard/staff",
+          TEACHER: "/dashboard/teacher",
+          STUDENT: "/dashboard/student",
+        };
+        const targetPortal = rolePortalMap[data.user.role as Role] || "/dashboard/student";
+
+        if (onUserSwitch) {
+          onUserSwitch(data.user);
+        } else {
+          window.location.href = targetPortal;
+        }
       }
     } catch (err) {
       console.error(err);
