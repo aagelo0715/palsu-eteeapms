@@ -133,10 +133,10 @@ export default function AdminDashboardPage() {
               <span>System Administrator Control Center</span>
             </div>
             <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight">
-              Enterprise System Administration
+              Institutional System Administration
             </h1>
             <p className="text-blue-100/80 text-sm mt-1 max-w-2xl">
-              Manage multi-role institutional users, degree programs, academic blocks, role-based permission tiers, and database connectivity.
+              Manage institutional user accounts, degree programs, academic blocks, role permissions, and academic records.
             </p>
           </div>
 
@@ -231,16 +231,16 @@ export default function AdminDashboardPage() {
         <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
-              Architecture
+              System Status
             </span>
-            <div className="p-2 rounded-lg bg-purple-50 text-purple-700">
-              <Server className="w-5 h-5" />
+            <div className="p-2 rounded-lg bg-emerald-50 text-emerald-700">
+              <ShieldCheck className="w-5 h-5" />
             </div>
           </div>
           <div className="text-base font-black text-slate-900 mt-2">
-            Vercel Edge Ready
+            Active &amp; Operational
           </div>
-          <div className="text-xs text-slate-500 mt-1">Dual-Mode Prisma & Serverless</div>
+          <div className="text-xs text-slate-500 mt-1">PalSU ETEEAP Services Online</div>
         </div>
       </div>
 
@@ -383,45 +383,45 @@ export default function AdminDashboardPage() {
           </div>
         </div>
 
-        {/* Database & Deployment Utilities */}
+        {/* Institutional Records Management */}
         <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-4" id="config">
           <div className="flex items-center justify-between">
             <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
               <Database className="w-5 h-5 text-emerald-700" />
-              <span>Database & System Architecture</span>
+              <span>ETEEAP Academic Records Storage</span>
             </h3>
             <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-              Operational
+              Synchronized
             </span>
           </div>
 
           <p className="text-xs text-slate-600 leading-relaxed">
-            This deployment leverages a <strong>dual-mode resilient data layer</strong> designed for zero build-time database dependency errors on Vercel serverless containers. When <code>DATABASE_URL</code> is connected, Prisma ORM runs directly against PostgreSQL.
+            Secure institutional data storage for degree curricula, candidate accreditation documents, equivalency evaluations, and official class rosters.
           </p>
 
           <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 space-y-2 text-xs">
             <div className="flex justify-between">
-              <span className="text-slate-500">ORM Framework:</span>
-              <span className="font-semibold text-slate-800">Prisma ORM v5.22</span>
+              <span className="text-slate-500">Records Service:</span>
+              <span className="font-semibold text-slate-800">PalSU Institutional Database</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-slate-500">Target Database:</span>
-              <span className="font-semibold text-slate-800">PostgreSQL (Supabase / Neon Ready)</span>
+              <span className="text-slate-500">Security Tier:</span>
+              <span className="font-semibold text-slate-800">Role-Based Access Control</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-slate-500">Authentication:</span>
-              <span className="font-semibold text-slate-800">5-Role Session Simulation</span>
+              <span className="text-slate-500">Academic Term:</span>
+              <span className="font-semibold text-slate-800">AY 2025-2026 (Block 2 Active)</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-slate-500">Deployment Target:</span>
-              <span className="font-semibold text-slate-800">Vercel Serverless / Edge</span>
+              <span className="text-slate-500">System Status:</span>
+              <span className="font-semibold text-slate-800">Online &amp; Operational</span>
             </div>
           </div>
 
           <div className="pt-2">
             <button
               onClick={async () => {
-                if (confirm("Reset database store to default seed state?")) {
+                if (confirm("Restore default institutional records and reset state?")) {
                   await fetch("/api/reset", { method: "POST" });
                   window.location.reload();
                 }
@@ -429,7 +429,7 @@ export default function AdminDashboardPage() {
               className="w-full flex items-center justify-center gap-2 px-4 py-2 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-100 text-xs font-semibold transition-colors"
             >
               <RotateCcw className="w-4 h-4" />
-              <span>Reset & Re-populate Seed Data</span>
+              <span>Reset &amp; Restore Default Records</span>
             </button>
           </div>
         </div>

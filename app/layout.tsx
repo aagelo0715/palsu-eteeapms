@@ -4,7 +4,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "PalSU-ETEEAPMS | ETEEAP Management System",
   description:
-    "Production-Ready Full-Stack SaaS Dashboard for Expanded Tertiary Education Equivalency and Accreditation Program (ETEEAP) at Palawan State University.",
+    "Official Management System for the Expanded Tertiary Education Equivalency and Accreditation Program (ETEEAP) at Palawan State University.",
 };
 
 export default function RootLayout({

@@ -150,7 +150,7 @@ export default function StudentDashboardPage() {
       } else {
         setFeedback({
           type: "error",
-          msg: data.error || "Enrollment rejected by Validation Engine.",
+          msg: data.error || "Registration could not be completed. Please verify schedule and prerequisites.",
         });
       }
     } catch (err: any) {
@@ -405,7 +405,7 @@ export default function StudentDashboardPage() {
               <span>Interactive Schedule Selector (Block 2 Class Schedules)</span>
             </h3>
             <p className="text-xs text-slate-500">
-              Equipped with <strong>Server-Side Conflict Detector</strong> (time collisions) &amp; <strong>Prerequisite Guard</strong>.
+              Select class schedules for your accredited degree track. Schedule conflicts and prerequisite requirements are automatically checked.
             </p>
           </div>
           <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-700">

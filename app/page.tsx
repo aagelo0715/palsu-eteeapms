@@ -129,8 +129,8 @@ export default function HomePage() {
                   <span className="font-extrabold text-slate-900 text-lg leading-none">
                     PalSU-ETEEAPMS
                   </span>
-                  <span className="bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-black px-1.5 py-0.5 rounded">
-                    SaaS Enterprise
+                  <span className="bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-bold px-2 py-0.5 rounded">
+                    Official Academic Portal
                   </span>
                 </div>
                 <p className="text-[11px] text-slate-500 font-medium">
@@ -196,22 +196,22 @@ export default function HomePage() {
           </h1>
 
           <p className="text-base sm:text-lg text-blue-100/80 max-w-3xl mx-auto font-normal leading-relaxed">
-            A production-ready SaaS dashboard for the <strong>Expanded Tertiary Education Equivalency and Accreditation Program</strong>. Featuring role-based portals for all 5 university stakeholders, an intelligent Conflict Detector, Prerequisite Guard, Two-Key Admission engine, and zero build-time database dependency errors on Vercel.
+            The official management portal for the <strong>Expanded Tertiary Education Equivalency and Accreditation Program (ETEEAP)</strong> at Palawan State University. Streamlining admissions, modular credit accreditation, class scheduling, and academic progress for working professionals.
           </p>
 
           {/* Quick Stats Badges */}
           <div className="pt-4 flex flex-wrap justify-center gap-3 text-xs font-semibold">
             <div className="px-3.5 py-1.5 rounded-xl bg-white/10 border border-white/10 flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-              <span>PostgreSQL / Prisma ORM</span>
+              <span>CHED Recognized Center of Excellence</span>
             </div>
             <div className="px-3.5 py-1.5 rounded-xl bg-white/10 border border-white/10 flex items-center gap-2">
               <KeyRound className="w-4 h-4 text-amber-400" />
-              <span>Two-Key Admission Engine</span>
+              <span>Two-Key Academic Admission</span>
             </div>
             <div className="px-3.5 py-1.5 rounded-xl bg-white/10 border border-white/10 flex items-center gap-2">
-              <Server className="w-4 h-4 text-blue-400" />
-              <span>Vercel Edge / Serverless Ready</span>
+              <GraduationCap className="w-4 h-4 text-blue-400" />
+              <span>Accelerated Degree Programs</span>
             </div>
           </div>
         </div>
@@ -226,13 +226,13 @@ export default function HomePage() {
       <section className="py-12 md:py-16 max-w-7xl mx-auto px-4 sm:px-6 flex-1">
         <div className="text-center space-y-2 mb-10">
           <span className="text-xs font-bold uppercase tracking-wider text-blue-900">
-            Interactive Multi-Role Experience
+            University Stakeholder Portals
           </span>
           <h2 className="text-2xl md:text-3xl font-extrabold text-slate-900">
-            Launch Any of the 5 Role Portals Instantly
+            Access Your Institutional Portal
           </h2>
           <p className="text-sm text-slate-500 max-w-xl mx-auto">
-            Click any persona below to simulate their exact credentials, permissions, workflows, and dashboards.
+            Select your assigned university role below to access your dedicated workspace, records, and services.
           </p>
         </div>
 
@@ -276,7 +276,7 @@ export default function HomePage() {
 
                 <div className="pt-4 mt-4 border-t border-slate-100 flex items-center justify-between">
                   <span className="text-xs font-bold text-blue-900 flex items-center gap-1 group-hover:underline">
-                    {isSelected ? "Switching session..." : "Enter as " + p.role.replace("_", " ")}
+                    {isSelected ? "Signing in..." : "Enter Portal"}
                   </span>
                   <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-blue-900 group-hover:translate-x-1 transition-all" />
                 </div>
@@ -286,52 +286,52 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Architecture Highlights */}
+      {/* Academic Governance & Quality Standards */}
       <section className="bg-slate-100/70 border-t border-slate-200 py-12">
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <div className="text-center space-y-2 mb-8">
             <h3 className="text-xl font-bold text-slate-900">
-              Key Business Logic &amp; Architecture Pillars
+              Academic Standards &amp; Institutional Governance
             </h3>
             <p className="text-xs text-slate-500">
-              Built rigorously to institutional CHED ETEEAP specifications.
+              Aligned with CHED ETEEAP policies and university academic guidelines.
             </p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 text-xs">
             <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-2">
               <div className="p-2 rounded-lg bg-blue-50 text-blue-900 w-fit font-bold">
-                Conflict Detector
+                Schedule Coordination
               </div>
               <h4 className="font-bold text-sm text-slate-900">
-                Overlap Validation Algorithm
+                Automated Timeslot Conflict Checking
               </h4>
               <p className="text-slate-600 leading-relaxed">
-                Prevents schedule collisions by checking Day matching and mathematical overlap: <code>Start_A &lt; End_B AND Start_B &lt; End_A</code>.
+                Prevents class schedule collisions by verifying day and timeslot availability across working-adult modular blocks.
               </p>
             </div>
 
             <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-2">
               <div className="p-2 rounded-lg bg-amber-50 text-amber-900 w-fit font-bold">
-                Prerequisite Guard
+                Prerequisite Verification
               </div>
               <h4 className="font-bold text-sm text-slate-900">
-                Automated Prerequisite Verification
+                Modular Progression &amp; Equivalency
               </h4>
               <p className="text-slate-600 leading-relaxed">
-                Guards enrollment in higher-level courses (e.g. HRM 311) unless prerequisite courses are either accredited as CREDITED or passed.
+                Ensures candidates fulfill required prerequisite competencies or credited prior learning before enrolling in advanced modules.
               </p>
             </div>
 
             <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-2">
               <div className="p-2 rounded-lg bg-emerald-50 text-emerald-900 w-fit font-bold">
-                Two-Key Admission Engine
+                Two-Key Admission
               </div>
               <h4 className="font-bold text-sm text-slate-900">
                 Dual Institutional Approval Flow
               </h4>
               <p className="text-slate-600 leading-relaxed">
-                Enrollment remains PENDING until both the ETEEAP Director (Key 1) and Teaching Faculty (Key 2) approve the student.
+                Class admissions require formal dual endorsement from both the ETEEAP Director (Key 1) and Teaching Faculty (Key 2).
               </p>
             </div>
           </div>
@@ -344,7 +344,7 @@ export default function HomePage() {
           Palawan State University • Expanded Tertiary Education Equivalency and Accreditation Program (ETEEAP)
         </p>
         <p className="text-[11px] text-slate-400 mt-1">
-          Production-Ready Full-Stack SaaS • Zero Build-Time Database Dependency Errors on Vercel
+          Tiniguiban Heights, Puerto Princesa City, Palawan 5300 • Official University Portal
         </p>
       </footer>
       </div>

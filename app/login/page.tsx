@@ -239,15 +239,15 @@ export default function LoginPage() {
               <div className="pt-2 space-y-2.5 text-xs text-blue-100/90">
                 <div className="flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <span>Two-Key Admission Engine</span>
+                  <span>Dual Director &amp; Faculty Endorsement</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <span>Real-Time Conflict Detector</span>
+                  <span>Automated Schedule Conflict Checks</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <span>Prerequisite Validation Guard</span>
+                  <span>Prerequisite &amp; Prior Learning Verification</span>
                 </div>
               </div>
             </div>
@@ -285,7 +285,7 @@ export default function LoginPage() {
                   }`}
                 >
                   <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-                  <span>1-Click Demo Accounts</span>
+                  <span>Quick Role Sign-In</span>
                 </button>
               </div>
 
@@ -324,7 +324,7 @@ export default function LoginPage() {
                       </label>
                       <button
                         type="button"
-                        onClick={() => alert("For this demonstration, passwords are pre-verified for all institutional @palsu.edu.ph accounts.")}
+                        onClick={() => alert("Please contact the PalSU ICTO Helpdesk or use the Quick Role Sign-In tab.")}
                         className="text-[11px] text-blue-700 hover:underline"
                       >
                         Forgot password?
@@ -385,17 +385,17 @@ export default function LoginPage() {
 
                   <div className="pt-2 text-center">
                     <p className="text-[11px] text-slate-400">
-                      Quick tip: Switch to the <strong>1-Click Demo Accounts</strong> tab above to log in instantly as any role.
+                      Quick tip: Switch to the <strong>Quick Role Sign-In</strong> tab above to sign in as any institutional role.
                     </p>
                   </div>
                 </form>
               )}
 
-              {/* TAB 2: Quick Role Demo Accounts */}
+              {/* TAB 2: Quick Role Institutional Accounts */}
               {activeTab === "quick" && (
                 <div className="space-y-2.5">
                   <p className="text-xs text-slate-500 mb-3">
-                    Click any institutional account below to sign in instantly with simulated permissions:
+                    Click any institutional account below to sign in directly to your assigned role portal:
                   </p>
 
                   <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
@@ -442,7 +442,7 @@ export default function LoginPage() {
 
             {/* Bottom Security Footer */}
             <div className="pt-6 border-t border-slate-100 text-[11px] text-slate-400 text-center">
-              Secured by PalSU ICTO • Role-Based Session Simulation v1.0
+              Secured by PalSU Information &amp; Communications Technology Office • ETEEAP Desk
             </div>
           </div>
         </div>

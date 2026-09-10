@@ -49,8 +49,8 @@ export default function Navbar({
               <span className="font-bold text-slate-900 text-base leading-tight tracking-tight">
                 PalSU-ETEEAPMS
               </span>
-              <span className="bg-blue-100 text-blue-900 text-[10px] font-extrabold px-1.5 py-0.5 rounded border border-blue-200 uppercase tracking-wide hidden sm:inline-block">
-                SaaS
+              <span className="bg-blue-100 text-blue-900 text-[10px] font-bold px-1.5 py-0.5 rounded border border-blue-200 uppercase tracking-wide hidden sm:inline-block">
+                Portal
               </span>
             </div>
             <p className="text-[11px] text-slate-500 font-medium leading-none hidden sm:block">

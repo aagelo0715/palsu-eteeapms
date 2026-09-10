@@ -152,7 +152,7 @@ export default function PersonaSwitcher({
   };
 
   const handleResetData = async () => {
-    if (!confirm("Reset database store to default seed records?")) return;
+    if (!confirm("Restore default institutional records and reset demo state?")) return;
     setResetting(true);
     try {
       const res = await fetch("/api/reset", { method: "POST" });
@@ -423,7 +423,7 @@ export default function PersonaSwitcher({
               className="text-blue-600 hover:underline flex items-center gap-1"
             >
               <RotateCcw className="w-3 h-3" />
-              Reset All
+              Reset Demo
             </button>
           </div>
         </div>

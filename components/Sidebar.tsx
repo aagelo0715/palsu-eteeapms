@@ -281,10 +281,10 @@ export default function Sidebar({
         {/* Footer info */}
         <div className="p-3 border-t border-slate-200 bg-slate-50/50">
           <div className="text-[11px] text-slate-500 flex items-center justify-between">
-            <span>Vercel Edge Ready</span>
+            <span>Palawan State University</span>
             <span className="font-semibold text-emerald-600 flex items-center gap-1">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-              v1.0.0
+              ETEEAP Center
             </span>
           </div>
         </div>
