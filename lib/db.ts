@@ -148,10 +148,10 @@ export const db = {
         "PSA_BIRTH_CERT",
         "NBI_CLEARANCE",
         "TRAININGS_SEMINARS",
-        "RECOMMENDATION_LETTER",
-        "PORTFOLIO_WORKS",
-        "ESSAY_GOALS",
-        "HONOR_AWARDS",
+        "GOV_VALID_ID",
+        "LETTER_OF_INTENT",
+        "EMPLOYER_ENDORSEMENT",
+        "PORTFOLIO_OF_EVIDENCE",
       ];
       docTypes.forEach((docType) => {
         store.requirements.push({

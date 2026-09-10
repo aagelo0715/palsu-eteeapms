@@ -7,7 +7,13 @@ export const dynamic = "force-dynamic";
 export async function GET(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
-    const studentId = searchParams.get("studentId") || undefined;
+    let studentId = searchParams.get("studentId") || undefined;
+    if (!studentId) {
+      const currentUser = await db.getCurrentUser();
+      if (currentUser && currentUser.role === "STUDENT") {
+        studentId = currentUser.id;
+      }
+    }
     const requirements = await db.getRequirements(studentId);
     return NextResponse.json({ requirements });
   } catch (error: any) {

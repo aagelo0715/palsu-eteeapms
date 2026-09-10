@@ -219,7 +219,13 @@ export default function StaffDashboardPage() {
   };
 
   const selectedStudent = students.find((s) => s.id === selectedStudentId);
-  const approvedCount = requirements.filter((r) => r.status === "APPROVED").length;
+  const studentRequirements = selectedStudentId
+    ? requirements.filter((r) => r.studentId === selectedStudentId)
+    : [];
+  const approvedCount = Math.min(
+    studentRequirements.filter((r) => r.status === "APPROVED").length,
+    10
+  );
   const isAllApproved = approvedCount >= 10;
 
   return (
@@ -385,7 +391,7 @@ export default function StaffDashboardPage() {
 
         <div className="divide-y divide-slate-100">
           {ETEEAP_10_REQUIREMENTS.map((item, idx) => {
-            const req = requirements.find((r) => r.documentType === item.type);
+            const req = studentRequirements.find((r) => r.documentType === item.type);
             const isApproved = req?.status === "APPROVED";
             const isRejected = req?.status === "REJECTED";
             const isPending = !req || req.status === "PENDING";

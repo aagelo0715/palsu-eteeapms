@@ -54,17 +54,21 @@ export default function StudentDashboardPage() {
 
   const fetchData = async () => {
     try {
-      const [uRes, cRes, sRes, rRes, aRes, ssRes] = await Promise.all([
-        fetch("/api/auth/session"),
-        fetch("/api/courses?programId=prog_hrm"),
+      const uRes = await fetch("/api/auth/session");
+      const uData = await uRes.json();
+      const student = uData.user;
+      if (student) setCurrentUser(student);
+
+      const studentId = student?.id;
+      const [cRes, sRes, rRes, aRes, ssRes] = await Promise.all([
+        fetch("/api/courses?programId=" + (student?.programId || "prog_hrm")),
         fetch("/api/schedules"),
-        fetch("/api/requirements"),
-        fetch("/api/assessments"),
-        fetch("/api/enrollments"),
+        fetch(studentId ? `/api/requirements?studentId=${studentId}` : "/api/requirements"),
+        fetch(studentId ? `/api/assessments?studentId=${studentId}` : "/api/assessments"),
+        fetch(studentId ? `/api/enrollments?studentId=${studentId}` : "/api/enrollments"),
       ]);
 
-      const [uData, cData, sData, rData, aData, ssData] = await Promise.all([
-        uRes.json(),
+      const [cData, sData, rData, aData, ssData] = await Promise.all([
         cRes.json(),
         sRes.json(),
         rRes.json(),
@@ -72,7 +76,6 @@ export default function StudentDashboardPage() {
         ssRes.json(),
       ]);
 
-      if (uData.user) setCurrentUser(uData.user);
       if (cData.courses) setCourses(cData.courses);
       if (sData.schedules) setSchedules(sData.schedules);
       if (rData.requirements) setRequirements(rData.requirements);
@@ -181,9 +184,19 @@ export default function StudentDashboardPage() {
     .map((ss) => ss.schedule)
     .filter((s): s is Schedule => !!s);
 
-  // Stats calculation
-  const approvedDocs = requirements.filter((r) => r.status === "APPROVED").length;
-  const creditedAssessments = assessments.filter((a) => a.status === "CREDITED");
+  // Filter requirements strictly for current student
+  const studentRequirements = requirements.filter(
+    (r) => !currentUser || r.studentId === currentUser.id
+  );
+
+  // Stats calculation - capped strictly at 10 max
+  const approvedDocs = Math.min(
+    studentRequirements.filter((r) => r.status === "APPROVED").length,
+    10
+  );
+  const creditedAssessments = assessments.filter(
+    (a) => a.status === "CREDITED" && (!currentUser || a.studentId === currentUser.id)
+  );
   const creditedUnits = creditedAssessments.length * 3; // 3 units per course
 
   return (
@@ -200,13 +213,27 @@ export default function StudentDashboardPage() {
               {currentUser?.name || "Juan Dela Cruz"}
             </h1>
             <p className="text-blue-100/80 text-sm mt-1 max-w-2xl">
-              BSBA major in Human Resource Management (120 Units) • Accelerated Working-Adult Program
+              {currentUser?.enrollmentStatus === "APPLICANT"
+                ? "Candidate Application Record • 10-Point CHED Document Checklist"
+                : "BSBA major in Human Resource Management (120 Units) • Accelerated Modular Program"}
             </p>
           </div>
 
           <div className="flex items-center gap-2">
-            <span className="px-3 py-1 rounded-full text-xs font-black bg-emerald-500 text-slate-950 shadow-md">
-              OFFICIALLY ENROLLED
+            <span
+              className={`px-3 py-1 rounded-full text-xs font-black shadow-md ${
+                currentUser?.enrollmentStatus === "ENROLLED"
+                  ? "bg-emerald-500 text-slate-950"
+                  : currentUser?.enrollmentStatus === "APPLICANT"
+                  ? "bg-amber-400 text-slate-950"
+                  : "bg-blue-400 text-slate-950"
+              }`}
+            >
+              {currentUser?.enrollmentStatus === "ENROLLED"
+                ? "OFFICIALLY ENROLLED"
+                : currentUser?.enrollmentStatus === "APPLICANT"
+                ? "CANDIDATE APPLICANT"
+                : currentUser?.enrollmentStatus || "ETEEAP CANDIDATE"}
             </span>
           </div>
         </div>
@@ -628,7 +655,7 @@ export default function StudentDashboardPage() {
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           {ETEEAP_10_REQUIREMENTS.map((item) => {
-            const req = requirements.find((r) => r.documentType === item.type);
+            const req = studentRequirements.find((r) => r.documentType === item.type);
             const isApproved = req?.status === "APPROVED";
             const isRejected = req?.status === "REJECTED";
             const isPending = req && req.status === "PENDING";
