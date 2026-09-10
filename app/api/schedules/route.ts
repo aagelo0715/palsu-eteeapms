@@ -42,6 +42,7 @@ export async function POST(req: Request) {
       teacherId,
       maxCapacity,
       room,
+      section,
     } = body;
 
     if (!courseId || !blockId || !dayOfWeek || !startTime || !endTime) {
@@ -60,6 +61,7 @@ export async function POST(req: Request) {
       teacherId: teacherId || null,
       maxCapacity: maxCapacity ? parseInt(maxCapacity, 10) : 25,
       room: room || "Online Room",
+      section: section || "Section A",
     });
 
     return NextResponse.json({ success: true, schedule });

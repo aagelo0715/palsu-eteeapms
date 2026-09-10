@@ -273,6 +273,7 @@ export const INITIAL_SCHEDULES: Schedule[] = [
     teacherId: "usr_teacher",
     maxCapacity: 25,
     room: "Virtual Executive Room A",
+    section: "Section A",
     enrolledCount: 1,
   },
   {
@@ -285,6 +286,7 @@ export const INITIAL_SCHEDULES: Schedule[] = [
     teacherId: "usr_teacher",
     maxCapacity: 25,
     room: "Virtual Executive Room B",
+    section: "Section A",
     enrolledCount: 1,
   },
   {
@@ -297,6 +299,7 @@ export const INITIAL_SCHEDULES: Schedule[] = [
     teacherId: "usr_teacher_2",
     maxCapacity: 30,
     room: "AVR Audio-Visual Center",
+    section: "Section B",
     enrolledCount: 0,
   },
   {
@@ -309,6 +312,7 @@ export const INITIAL_SCHEDULES: Schedule[] = [
     teacherId: "usr_teacher_2",
     maxCapacity: 25,
     room: "AVR Audio-Visual Center",
+    section: "Section A",
     enrolledCount: 0,
   },
   {
@@ -321,6 +325,7 @@ export const INITIAL_SCHEDULES: Schedule[] = [
     teacherId: "usr_teacher",
     maxCapacity: 20,
     room: "Executive Boardroom",
+    section: "Section A",
     enrolledCount: 0,
   },
   {
@@ -333,6 +338,7 @@ export const INITIAL_SCHEDULES: Schedule[] = [
     teacherId: null,     // Unassigned: Available for Faculty Bidding!
     maxCapacity: 20,
     room: "Seminar Room 3",
+    section: "Section B",
     enrolledCount: 0,
   },
   {
@@ -345,6 +351,7 @@ export const INITIAL_SCHEDULES: Schedule[] = [
     teacherId: "usr_teacher",
     maxCapacity: 25,
     room: "Virtual Room D",
+    section: "Section A",
     enrolledCount: 0,
   },
 ];

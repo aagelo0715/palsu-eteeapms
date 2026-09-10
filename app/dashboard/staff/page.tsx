@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { User, ApplicationRequirement } from "@/lib/types";
+import { User, ApplicationRequirement, Schedule, StudentSchedule } from "@/lib/types";
 import { ETEEAP_10_REQUIREMENTS } from "@/lib/business-logic";
 import {
   FileCheck,
@@ -15,12 +15,21 @@ import {
   Receipt,
   FileText,
   BadgeCheck,
+  Printer,
+  Calendar,
+  Building,
 } from "lucide-react";
+import PrintableSectionModal from "@/components/PrintableSectionModal";
 
 export default function StaffDashboardPage() {
   const [students, setStudents] = useState<User[]>([]);
   const [selectedStudentId, setSelectedStudentId] = useState<string>("");
   const [requirements, setRequirements] = useState<ApplicationRequirement[]>([]);
+  const [schedules, setSchedules] = useState<Schedule[]>([]);
+  const [studentSchedules, setStudentSchedules] = useState<
+    (StudentSchedule & { schedule?: Schedule; student?: User })[]
+  >([]);
+  const [printableSchedule, setPrintableSchedule] = useState<Schedule | null>(null);
   const [loading, setLoading] = useState(true);
 
   // COR Payment Form state
@@ -35,16 +44,26 @@ export default function StaffDashboardPage() {
 
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; msg: string } | null>(null);
 
-  const fetchStudents = async () => {
+  const fetchData = async () => {
     try {
-      const res = await fetch("/api/users?role=STUDENT");
-      const data = await res.json();
-      if (data.users) {
-        setStudents(data.users);
-        if (data.users[0] && !selectedStudentId) {
-          setSelectedStudentId(data.users[0].id);
+      const [uRes, sRes, ssRes] = await Promise.all([
+        fetch("/api/users?role=STUDENT"),
+        fetch("/api/schedules"),
+        fetch("/api/enrollments"),
+      ]);
+      const [uData, sData, ssData] = await Promise.all([
+        uRes.json(),
+        sRes.json(),
+        ssRes.json(),
+      ]);
+      if (uData.users) {
+        setStudents(uData.users);
+        if (uData.users[0] && !selectedStudentId) {
+          setSelectedStudentId(uData.users[0].id);
         }
       }
+      if (sData.schedules) setSchedules(sData.schedules);
+      if (ssData.enrollments) setStudentSchedules(ssData.enrollments);
     } catch (err) {
       console.error(err);
     } finally {
@@ -66,7 +85,7 @@ export default function StaffDashboardPage() {
   };
 
   useEffect(() => {
-    fetchStudents();
+    fetchData();
   }, []);
 
   useEffect(() => {
@@ -185,6 +204,28 @@ export default function StaffDashboardPage() {
           </button>
         </div>
       )}
+
+      {/* Staff Portal Navigation Tabs */}
+      <div className="flex border-b border-slate-200 gap-2 overflow-x-auto pb-1">
+        {[
+          { id: "#documents", label: "10-Point Checklist", icon: FileCheck },
+          { id: "#cor", label: "COR Payment & Enrollment", icon: CreditCard },
+          { id: "#sections", label: "Class Sections & Rosters", icon: Building },
+          { id: "#students", label: "Master Student Directory", icon: Users },
+        ].map((tab) => {
+          const Icon = tab.icon;
+          return (
+            <a
+              key={tab.id}
+              href={tab.id}
+              className="flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg bg-white border border-slate-200 hover:bg-slate-50 hover:border-blue-300 text-slate-700 transition-all shadow-xs whitespace-nowrap"
+            >
+              <Icon className="w-4 h-4 text-blue-900" />
+              <span>{tab.label}</span>
+            </a>
+          );
+        })}
+      </div>
 
       {/* Candidate Selector Card */}
       <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -504,7 +545,89 @@ export default function StaffDashboardPage() {
         </form>
       </div>
 
-      {/* SECTION 3: Student Roster Directory */}
+      {/* SECTION 3: Class Sections & Official Rosters */}
+      <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden" id="sections">
+        <div className="p-5 border-b border-slate-200 bg-slate-50/70 flex flex-col md:flex-row md:items-center justify-between gap-2">
+          <div>
+            <h3 className="font-bold text-slate-900 text-base flex items-center gap-2">
+              <Building className="w-5 h-5 text-blue-900" />
+              <span>ETEEAP Class Sections &amp; Printable Rosters</span>
+            </h3>
+            <p className="text-xs text-slate-500">
+              Monitor active class sections, student enrollment loads, and generate official signed class forms.
+            </p>
+          </div>
+          <span className="text-xs font-bold px-3 py-1 rounded-full bg-blue-100 text-blue-900 border border-blue-300">
+            {schedules.length} Class Sections Configured
+          </span>
+        </div>
+
+        <div className="p-5 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {schedules.map((s) => {
+            const sectionEnrolled = studentSchedules.filter((ss) => ss.scheduleId === s.id);
+            return (
+              <div
+                key={s.id}
+                className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm space-y-3 hover:border-blue-400 transition-all flex flex-col justify-between"
+              >
+                <div>
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="font-black text-blue-900 text-base">
+                          {s.course?.code || "Subject"}
+                        </span>
+                        <span className="px-2 py-0.5 rounded-full text-[11px] font-black bg-amber-100 text-amber-900 border border-amber-300">
+                          {s.section || "Section A"}
+                        </span>
+                      </div>
+                      <p className="text-xs font-medium text-slate-700 line-clamp-1 mt-0.5">
+                        {s.course?.title}
+                      </p>
+                    </div>
+                    <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-slate-100 text-slate-700 border border-slate-200 shrink-0">
+                      {sectionEnrolled.length}/{s.maxCapacity} Enrolled
+                    </span>
+                  </div>
+
+                  <div className="rounded-lg bg-slate-50 p-2.5 text-xs space-y-1.5 mt-3">
+                    <div className="flex items-center gap-2 text-slate-700">
+                      <Calendar className="w-3.5 h-3.5 text-blue-600" />
+                      <span className="font-semibold">{s.dayOfWeek}</span>
+                      <span className="text-slate-400">•</span>
+                      <span>
+                        {s.startTime} – {s.endTime}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2 text-slate-600">
+                      <Building className="w-3.5 h-3.5 text-slate-400" />
+                      <span>{s.room || "AVR Room"}</span>
+                    </div>
+                    <div className="text-slate-600 pt-1 border-t border-slate-200/60 flex items-center justify-between">
+                      <span className="text-slate-400">Faculty:</span>
+                      <span className="font-semibold text-slate-800">
+                        {s.teacher?.name || "Open for Bidding"}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="pt-2 border-t border-slate-100">
+                  <button
+                    onClick={() => setPrintableSchedule(s)}
+                    className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold transition-all shadow-sm"
+                  >
+                    <Printer className="w-3.5 h-3.5 text-amber-400" />
+                    <span>Print Official Section Form</span>
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* SECTION 4: Student Roster Directory */}
       <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden" id="students">
         <div className="p-4 border-b border-slate-200 bg-slate-50 font-bold text-sm text-slate-900">
           Admissions Master Student Roster
@@ -558,6 +681,18 @@ export default function StaffDashboardPage() {
           </table>
         </div>
       </div>
+
+      {/* Printable Section Roster Modal */}
+      <PrintableSectionModal
+        isOpen={!!printableSchedule}
+        onClose={() => setPrintableSchedule(null)}
+        schedule={printableSchedule}
+        enrolledStudents={
+          printableSchedule
+            ? studentSchedules.filter((ss) => ss.scheduleId === printableSchedule.id)
+            : []
+        }
+      />
     </div>
   );
 }

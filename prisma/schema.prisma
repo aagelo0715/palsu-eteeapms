@@ -144,6 +144,7 @@ model Schedule {
   teacher     User?        @relation("TeacherSchedules", fields: [teacherId], references: [id])
   maxCapacity Int          @default(25)
   room        String?      // e.g. "AVR 2 / Zoom Room A"
+  section     String       @default("Section A") // e.g. "Section A", "Section B"
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
 

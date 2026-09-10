@@ -15,7 +15,9 @@ import {
   ShieldAlert,
   Sparkles,
   Building,
+  Printer,
 } from "lucide-react";
+import PrintableSectionModal from "@/components/PrintableSectionModal";
 
 export default function TeacherDashboardPage() {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
@@ -29,6 +31,9 @@ export default function TeacherDashboardPage() {
 
   // Selected schedule for roster view
   const [selectedScheduleId, setSelectedScheduleId] = useState<string>("");
+
+  // Printable section modal state
+  const [showPrintModal, setShowPrintModal] = useState(false);
 
   // Grade entry inputs: map of studentScheduleId -> grade string
   const [gradeInputs, setGradeInputs] = useState<Record<string, string>>({});
@@ -285,10 +290,15 @@ export default function TeacherDashboardPage() {
                 className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3 hover:border-blue-400 transition-all"
               >
                 <div>
-                  <span className="font-black text-blue-900 text-base">
-                    {s.course?.code}
-                  </span>
-                  <p className="text-xs font-semibold text-slate-800 line-clamp-1">
+                  <div className="flex items-center gap-2">
+                    <span className="font-black text-blue-900 text-base">
+                      {s.course?.code}
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-900 border border-amber-300">
+                      {s.section || "Section A"}
+                    </span>
+                  </div>
+                  <p className="text-xs font-semibold text-slate-800 line-clamp-1 mt-0.5">
                     {s.course?.title}
                   </p>
                 </div>
@@ -322,43 +332,63 @@ export default function TeacherDashboardPage() {
       <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden" id="rosters">
         {/* Section Header & Class Selector */}
         <div className="p-5 border-b border-slate-200 bg-slate-50/80 flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <label className="text-xs font-bold uppercase tracking-wider text-slate-500 block mb-1">
+          <div className="space-y-1.5">
+            <label className="text-xs font-bold uppercase tracking-wider text-slate-500 block">
               Select Teaching Class Section
             </label>
-            <select
-              value={selectedScheduleId}
-              onChange={(e) => setSelectedScheduleId(e.target.value)}
-              className="px-3 py-2 rounded-lg border border-slate-300 font-bold text-sm text-slate-900 bg-white min-w-64"
-            >
-              {schedules.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.course?.code} — {s.dayOfWeek} ({s.startTime}–{s.endTime}) {s.teacherId === currentUser?.id ? "⭐ (Your Class)" : ""}
-                </option>
-              ))}
-            </select>
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                value={selectedScheduleId}
+                onChange={(e) => setSelectedScheduleId(e.target.value)}
+                className="px-3 py-2 rounded-lg border border-slate-300 font-bold text-sm text-slate-900 bg-white min-w-64 focus:ring-2 focus:ring-blue-500"
+              >
+                {schedules.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.course?.code} ({s.section || "Section A"}) — {s.dayOfWeek} ({s.startTime}–{s.endTime}) {s.teacherId === currentUser?.id ? "⭐ (Your Class)" : ""}
+                  </option>
+                ))}
+              </select>
+
+              {activeSchedule && (
+                <span className="px-3 py-1.5 rounded-lg bg-amber-100 text-amber-900 border border-amber-300 font-black text-xs">
+                  {activeSchedule.section || "Section A"}
+                </span>
+              )}
+            </div>
           </div>
 
-          {/* Grading Deadline Indicator */}
-          <div
-            className={`px-4 py-2.5 rounded-xl border text-xs font-medium flex items-center gap-2.5 ${
-              deadlineStatus.allowed
-                ? "bg-emerald-50 text-emerald-950 border-emerald-300"
-                : "bg-rose-50 text-rose-950 border-rose-300"
-            }`}
-          >
-            <Clock
-              className={`w-4 h-4 ${
-                deadlineStatus.allowed ? "text-emerald-600" : "text-rose-600"
+          <div className="flex flex-wrap items-center gap-3">
+            {/* Print Official Class Roster Button */}
+            <button
+              onClick={() => setShowPrintModal(true)}
+              disabled={!activeSchedule}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold shadow-md transition-all hover:scale-105"
+            >
+              <Printer className="w-4 h-4 text-amber-400" />
+              <span>Print Official Class Roster</span>
+            </button>
+
+            {/* Grading Deadline Indicator */}
+            <div
+              className={`px-4 py-2.5 rounded-xl border text-xs font-medium flex items-center gap-2.5 ${
+                deadlineStatus.allowed
+                  ? "bg-emerald-50 text-emerald-950 border-emerald-300"
+                  : "bg-rose-50 text-rose-950 border-rose-300"
               }`}
-            />
-            <div>
-              <span className="font-bold block">
-                {deadlineStatus.allowed ? "Grading Window Active" : "Grading Window Locked"}
-              </span>
-              <span className="text-[11px] text-slate-600">
-                {deadlineStatus.message}
-              </span>
+            >
+              <Clock
+                className={`w-4 h-4 ${
+                  deadlineStatus.allowed ? "text-emerald-600" : "text-rose-600"
+                }`}
+              />
+              <div>
+                <span className="font-bold block">
+                  {deadlineStatus.allowed ? "Grading Window Active" : "Grading Window Locked"}
+                </span>
+                <span className="text-[11px] text-slate-600">
+                  {deadlineStatus.message}
+                </span>
+              </div>
             </div>
           </div>
         </div>
@@ -503,6 +533,14 @@ export default function TeacherDashboardPage() {
           </table>
         </div>
       </div>
+
+      {/* Official Class Roster Printable Form Modal */}
+      <PrintableSectionModal
+        isOpen={showPrintModal}
+        onClose={() => setShowPrintModal(false)}
+        schedule={activeSchedule || null}
+        enrolledStudents={roster}
+      />
     </div>
   );
 }

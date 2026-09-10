@@ -246,6 +246,7 @@ export const db = {
     const newSchedule: Schedule = {
       id: "sch_" + Math.random().toString(36).substring(2, 9),
       ...schedData,
+      section: schedData.section || "Section A",
     };
     store.schedules.push(newSchedule);
     return newSchedule;
@@ -366,9 +367,11 @@ export const db = {
         ? store.users.find((u) => u.id === sched.teacherId) || null
         : null;
       const block = sched ? store.subjectBlocks.find((b) => b.id === sched.blockId) : undefined;
+      const student = store.users.find((u) => u.id === ss.studentId);
 
       return {
         ...ss,
+        student,
         schedule: sched ? { ...sched, course, teacher, block } : undefined,
       };
     });

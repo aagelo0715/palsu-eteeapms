@@ -81,6 +81,7 @@ export interface Schedule {
   teacher?: User | null;
   maxCapacity: number;
   room?: string | null;
+  section?: string;
   enrolledCount?: number;
 }
 
@@ -112,6 +113,7 @@ export interface SubjectAssessment {
 export interface StudentSchedule {
   id: string;
   studentId: string;
+  student?: User;
   scheduleId: string;
   schedule?: Schedule;
   directorApproved: boolean;
