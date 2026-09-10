@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { User, ApplicationRequirement, Schedule, StudentSchedule } from "@/lib/types";
+import { User, ApplicationRequirement, Schedule, StudentSchedule, Program } from "@/lib/types";
 import { ETEEAP_10_REQUIREMENTS } from "@/lib/business-logic";
 import {
   FileCheck,
@@ -18,11 +18,13 @@ import {
   Printer,
   Calendar,
   Building,
+  UserPlus,
 } from "lucide-react";
 import PrintableSectionModal from "@/components/PrintableSectionModal";
 
 export default function StaffDashboardPage() {
   const [students, setStudents] = useState<User[]>([]);
+  const [programs, setPrograms] = useState<Program[]>([]);
   const [selectedStudentId, setSelectedStudentId] = useState<string>("");
   const [requirements, setRequirements] = useState<ApplicationRequirement[]>([]);
   const [schedules, setSchedules] = useState<Schedule[]>([]);
@@ -31,6 +33,14 @@ export default function StaffDashboardPage() {
   >([]);
   const [printableSchedule, setPrintableSchedule] = useState<Schedule | null>(null);
   const [loading, setLoading] = useState(true);
+
+  // New Applicant Registration Modal state
+  const [showAddApplicantModal, setShowAddApplicantModal] = useState(false);
+  const [newApplicantName, setNewApplicantName] = useState("");
+  const [newApplicantEmail, setNewApplicantEmail] = useState("");
+  const [newApplicantProgramId, setNewApplicantProgramId] = useState("");
+  const [newApplicantPhone, setNewApplicantPhone] = useState("");
+  const [submittingApplicant, setSubmittingApplicant] = useState(false);
 
   // COR Payment Form state
   const [corReceiptNo, setCorReceiptNo] = useState("OR-2025-99411");
@@ -46,20 +56,28 @@ export default function StaffDashboardPage() {
 
   const fetchData = async () => {
     try {
-      const [uRes, sRes, ssRes] = await Promise.all([
+      const [uRes, sRes, ssRes, pRes] = await Promise.all([
         fetch("/api/users?role=STUDENT"),
         fetch("/api/schedules"),
         fetch("/api/enrollments"),
+        fetch("/api/programs"),
       ]);
-      const [uData, sData, ssData] = await Promise.all([
+      const [uData, sData, ssData, pData] = await Promise.all([
         uRes.json(),
         sRes.json(),
         ssRes.json(),
+        pRes.json(),
       ]);
       if (uData.users) {
         setStudents(uData.users);
         if (uData.users[0] && !selectedStudentId) {
           setSelectedStudentId(uData.users[0].id);
+        }
+      }
+      if (pData.programs) {
+        setPrograms(pData.programs);
+        if (pData.programs[0] && !newApplicantProgramId) {
+          setNewApplicantProgramId(pData.programs[0].id);
         }
       }
       if (sData.schedules) setSchedules(sData.schedules);
@@ -155,6 +173,48 @@ export default function StaffDashboardPage() {
     }
   };
 
+  const handleAddApplicant = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSubmittingApplicant(true);
+    try {
+      const res = await fetch("/api/users", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: newApplicantName,
+          email: newApplicantEmail,
+          programId: newApplicantProgramId || (programs[0]?.id || "prog_hrm"),
+          phone: newApplicantPhone || null,
+          role: "STUDENT",
+          enrollmentStatus: "APPLICANT",
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.user) {
+        setStudents([data.user, ...students]);
+        setSelectedStudentId(data.user.id);
+        setShowAddApplicantModal(false);
+        setNewApplicantName("");
+        setNewApplicantEmail("");
+        setNewApplicantPhone("");
+        fetchRequirements(data.user.id);
+        setFeedback({
+          type: "success",
+          msg: `Candidate "${data.user.name}" registered successfully with 10 application checklist items initialized!`,
+        });
+      } else {
+        setFeedback({
+          type: "error",
+          msg: data.error || "Failed to register candidate applicant",
+        });
+      }
+    } catch (err: any) {
+      setFeedback({ type: "error", msg: err.message });
+    } finally {
+      setSubmittingApplicant(false);
+    }
+  };
+
   const selectedStudent = students.find((s) => s.id === selectedStudentId);
   const approvedCount = requirements.filter((r) => r.status === "APPROVED").length;
   const isAllApproved = approvedCount >= 10;
@@ -175,6 +235,16 @@ export default function StaffDashboardPage() {
             <p className="text-blue-100/80 text-sm mt-1 max-w-2xl">
               Verify CHED-mandated 10-point application checklists, encode official Certificate of Registration (COR) payments, and confirm candidate ENROLLED status.
             </p>
+          </div>
+
+          <div>
+            <button
+              onClick={() => setShowAddApplicantModal(true)}
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-md transition-all hover:scale-105"
+            >
+              <UserPlus className="w-4 h-4 text-amber-300" />
+              <span>Register New Applicant</span>
+            </button>
           </div>
         </div>
       </div>
@@ -237,17 +307,27 @@ export default function StaffDashboardPage() {
             <label className="text-xs font-bold uppercase tracking-wider text-slate-500 block">
               Active Candidate Application
             </label>
-            <select
-              value={selectedStudentId}
-              onChange={(e) => setSelectedStudentId(e.target.value)}
-              className="mt-1 px-3 py-2 rounded-lg border border-slate-300 font-bold text-sm text-slate-900 bg-white"
-            >
-              {students.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name} ({s.email}) — Status: {s.enrollmentStatus || "APPLICANT"}
-                </option>
-              ))}
-            </select>
+            <div className="flex flex-wrap items-center gap-2 mt-1">
+              <select
+                value={selectedStudentId}
+                onChange={(e) => setSelectedStudentId(e.target.value)}
+                className="px-3 py-2 rounded-lg border border-slate-300 font-bold text-sm text-slate-900 bg-white"
+              >
+                {students.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name} ({s.email}) — Status: {s.enrollmentStatus || "APPLICANT"}
+                  </option>
+                ))}
+              </select>
+              <button
+                onClick={() => setShowAddApplicantModal(true)}
+                className="inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shadow-xs transition-colors"
+                title="Register New Student Applicant"
+              >
+                <UserPlus className="w-3.5 h-3.5" />
+                <span>New</span>
+              </button>
+            </div>
           </div>
         </div>
 
@@ -629,8 +709,17 @@ export default function StaffDashboardPage() {
 
       {/* SECTION 4: Student Roster Directory */}
       <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden" id="students">
-        <div className="p-4 border-b border-slate-200 bg-slate-50 font-bold text-sm text-slate-900">
-          Admissions Master Student Roster
+        <div className="p-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
+          <h3 className="font-bold text-sm text-slate-900">
+            Admissions Master Student Roster
+          </h3>
+          <button
+            onClick={() => setShowAddApplicantModal(true)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold shadow-xs transition-colors"
+          >
+            <UserPlus className="w-3.5 h-3.5" />
+            <span>Register Candidate</span>
+          </button>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
@@ -681,6 +770,113 @@ export default function StaffDashboardPage() {
           </table>
         </div>
       </div>
+
+      {/* Register New Student Applicant Modal */}
+      {showAddApplicantModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl border border-slate-200">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <h3 className="font-bold text-base text-slate-900 flex items-center gap-2">
+                <UserPlus className="w-5 h-5 text-emerald-600" />
+                <span>Register New Student Applicant</span>
+              </h3>
+              <button
+                onClick={() => setShowAddApplicantModal(false)}
+                className="text-slate-400 hover:text-slate-600 font-bold"
+              >
+                ✕
+              </button>
+            </div>
+
+            <form onSubmit={handleAddApplicant} className="mt-4 space-y-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Candidate Full Name
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Carlos Mendoza"
+                  value={newApplicantName}
+                  onChange={(e) => setNewApplicantName(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-emerald-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Email Address
+                </label>
+                <input
+                  type="email"
+                  required
+                  placeholder="e.g. carlos.mendoza@palsu.edu.ph"
+                  value={newApplicantEmail}
+                  onChange={(e) => setNewApplicantEmail(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-emerald-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Target ETEEAP Degree Program
+                </label>
+                <select
+                  value={newApplicantProgramId || programs[0]?.id}
+                  onChange={(e) => setNewApplicantProgramId(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white font-semibold"
+                >
+                  {programs.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.code} — {p.title}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Contact Phone Number (Optional)
+                </label>
+                <input
+                  type="tel"
+                  placeholder="e.g. +63 917 123 4567"
+                  value={newApplicantPhone}
+                  onChange={(e) => setNewApplicantPhone(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-emerald-500"
+                />
+              </div>
+
+              <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 space-y-1">
+                <div className="font-bold flex items-center gap-1.5">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>Automatic 10-Point Checklist Initialization</span>
+                </div>
+                <p className="text-[11px] text-emerald-700">
+                  Registering this candidate will automatically prepare their 10 CHED-mandated verification slots (Resume, COE, TOR, PSA, NBI, etc.).
+                </p>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setShowAddApplicantModal(false)}
+                  className="px-4 py-2 text-xs text-slate-600 hover:bg-slate-100 rounded-lg"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={submittingApplicant}
+                  className="px-4 py-2 text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg shadow-sm transition-all"
+                >
+                  {submittingApplicant ? "Registering..." : "Confirm & Register Candidate"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* Printable Section Roster Modal */}
       <PrintableSectionModal

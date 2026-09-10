@@ -133,12 +133,41 @@ export const db = {
       role: userData.role || "STUDENT",
       department: userData.department || null,
       phone: userData.phone || null,
-      enrollmentStatus: userData.role === "STUDENT" ? "APPLICANT" : null,
+      enrollmentStatus: userData.enrollmentStatus || (userData.role === "STUDENT" ? "APPLICANT" : null),
       programId: userData.programId || null,
       avatar: userData.avatar || `https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80`,
       createdAt: new Date().toISOString(),
     };
     store.users.unshift(newUser);
+
+    if (newUser.role === "STUDENT") {
+      const docTypes = [
+        "RESUME_CV",
+        "COE_SERVICE_RECORD",
+        "TOR_DIPLOMA",
+        "PSA_BIRTH_CERT",
+        "NBI_CLEARANCE",
+        "TRAININGS_SEMINARS",
+        "RECOMMENDATION_LETTER",
+        "PORTFOLIO_WORKS",
+        "ESSAY_GOALS",
+        "HONOR_AWARDS",
+      ];
+      docTypes.forEach((docType) => {
+        store.requirements.push({
+          id: "req_" + Math.random().toString(36).substring(2, 9),
+          studentId: newUser.id,
+          documentType: docType,
+          documentName: `${docType.toLowerCase().replace(/_/g, "-")}-document.pdf`,
+          fileUrl: `/uploads/${newUser.id}/${docType.toLowerCase()}.pdf`,
+          status: "PENDING",
+          remarks: "Pending verification by Admissions Secretariat.",
+          uploadedAt: new Date().toISOString(),
+          verifiedAt: null,
+        });
+      });
+    }
+
     return newUser;
   },
 
