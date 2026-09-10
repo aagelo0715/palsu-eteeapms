@@ -56,25 +56,33 @@ export default function DashboardLayout({
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-      <Navbar
-        currentUser={currentUser}
-        onUserSwitch={handleUserSwitch}
-        onToggleSidebar={() => setSidebarOpen(!sidebarOpen)}
+    <div className="min-h-screen bg-transparent text-slate-900 relative">
+      {/* Background Watermark for Dashboard pages */}
+      <div
+        className="fixed inset-0 pointer-events-none z-0 bg-cover bg-center bg-no-repeat opacity-[0.04] mix-blend-multiply print:hidden"
+        style={{ backgroundImage: "url('/palsu-bg.jpg')" }}
+        aria-hidden="true"
       />
-
-      <div className="flex">
-        <Sidebar
+      <div className="relative z-10">
+        <Navbar
           currentUser={currentUser}
-          isOpen={sidebarOpen}
-          onClose={() => setSidebarOpen(false)}
+          onUserSwitch={handleUserSwitch}
+          onToggleSidebar={() => setSidebarOpen(!sidebarOpen)}
         />
 
-        <main className="flex-1 lg:pl-64 min-w-0 transition-all">
-          <div className="p-4 md:p-6 lg:p-8 max-w-7xl mx-auto">
-            {children}
-          </div>
-        </main>
+        <div className="flex">
+          <Sidebar
+            currentUser={currentUser}
+            isOpen={sidebarOpen}
+            onClose={() => setSidebarOpen(false)}
+          />
+
+          <main className="flex-1 lg:pl-64 min-w-0 transition-all">
+            <div className="p-4 md:p-6 lg:p-8 max-w-7xl mx-auto">
+              {children}
+            </div>
+          </main>
+        </div>
       </div>
     </div>
   );

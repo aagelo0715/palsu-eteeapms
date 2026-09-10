@@ -104,60 +104,89 @@ export default function HomePage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
-      {/* Top University Brand Bar */}
-      <header className="border-b border-slate-200 bg-white/90 backdrop-blur sticky top-0 z-30">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-900 text-amber-400 shadow-sm">
-              <GraduationCap className="h-6 w-6" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="font-extrabold text-slate-900 text-lg leading-none">
-                  PalSU-ETEEAPMS
-                </span>
-                <span className="bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-black px-1.5 py-0.5 rounded">
-                  SaaS Enterprise
-                </span>
+    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col relative overflow-hidden">
+      {/* Page-level watermark background */}
+      <div
+        className="fixed inset-0 pointer-events-none z-0 bg-cover bg-center bg-no-repeat opacity-[0.045] mix-blend-multiply print:hidden"
+        style={{ backgroundImage: "url('/palsu-bg.jpg')" }}
+        aria-hidden="true"
+      />
+
+      <div className="relative z-10 min-h-screen flex flex-col justify-between">
+        {/* Top University Brand Bar */}
+        <header className="border-b border-slate-200 bg-white/95 backdrop-blur sticky top-0 z-30">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white p-0.5 border border-slate-200 shadow-sm">
+                <img
+                  src="/palsu-logo.png"
+                  alt="Palawan State University Logo"
+                  className="h-full w-full object-contain"
+                />
               </div>
-              <p className="text-[11px] text-slate-500 font-medium">
-                Palawan State University • CHED-Accredited ETEEAP
-              </p>
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="font-extrabold text-slate-900 text-lg leading-none">
+                    PalSU-ETEEAPMS
+                  </span>
+                  <span className="bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-black px-1.5 py-0.5 rounded">
+                    SaaS Enterprise
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-500 font-medium">
+                  Palawan State University • CHED-Accredited ETEEAP
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3">
+              <div className="hidden md:flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-semibold">
+                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                <span>AY 2025-2026 • Block 2 Active</span>
+              </div>
+
+              <Link
+                href="/login"
+                className="px-3.5 py-2 rounded-xl border border-slate-300 hover:border-slate-400 text-slate-700 hover:text-slate-900 text-xs font-semibold transition-all"
+              >
+                Sign In
+              </Link>
+
+              <Link
+                href="/dashboard/director"
+                className="px-4 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold shadow-md transition-all hover:scale-105 flex items-center gap-1.5"
+              >
+                <span>Enter Dashboard</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
             </div>
           </div>
+        </header>
 
-          <div className="flex items-center gap-3">
-            <div className="hidden md:flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-semibold">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              <span>AY 2025-2026 • Block 2 Active</span>
+        {/* Hero Section */}
+        <section className="relative overflow-hidden py-16 md:py-24 bg-gradient-to-b from-blue-950 via-slate-900 to-slate-900 text-white">
+          {/* Low Opacity Campus Background Texture */}
+          <div
+            className="absolute inset-0 bg-cover bg-center opacity-15 mix-blend-luminosity pointer-events-none"
+            style={{ backgroundImage: "url('/palsu-bg.jpg')" }}
+            aria-hidden="true"
+          />
+
+          <div className="max-w-5xl mx-auto px-4 sm:px-6 text-center space-y-6 relative z-10">
+            <div className="flex justify-center mb-1">
+              <div className="p-2 rounded-2xl bg-white/10 backdrop-blur border border-white/20 shadow-xl inline-block">
+                <img
+                  src="/palsu-logo.png"
+                  alt="Palawan State University Seal"
+                  className="w-20 h-20 sm:w-24 sm:h-24 object-contain drop-shadow-md mx-auto"
+                />
+              </div>
             </div>
 
-            <Link
-              href="/login"
-              className="px-3.5 py-2 rounded-xl border border-slate-300 hover:border-slate-400 text-slate-700 hover:text-slate-900 text-xs font-semibold transition-all"
-            >
-              Sign In
-            </Link>
-
-            <Link
-              href="/dashboard/director"
-              className="px-4 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold shadow-md transition-all hover:scale-105 flex items-center gap-1.5"
-            >
-              <span>Enter Dashboard</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
-          </div>
-        </div>
-      </header>
-
-      {/* Hero Section */}
-      <section className="relative overflow-hidden py-16 md:py-24 bg-gradient-to-b from-blue-950 via-slate-900 to-slate-900 text-white">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 text-center space-y-6 relative z-10">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-500/10 border border-blue-400/30 text-blue-300 text-xs font-semibold">
-            <Sparkles className="w-4 h-4 text-amber-400" />
-            <span>Next-Gen Full-Stack ETEEAP Management Platform</span>
-          </div>
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-500/10 border border-blue-400/30 text-blue-300 text-xs font-semibold">
+              <Sparkles className="w-4 h-4 text-amber-400" />
+              <span>Palawan State University • ETEEAP Degree Platform</span>
+            </div>
 
           <h1 className="text-4xl sm:text-5xl md:text-6xl font-black tracking-tight leading-tight">
             Accrediting Prior Learning. <br />
@@ -318,6 +347,7 @@ export default function HomePage() {
           Production-Ready Full-Stack SaaS • Zero Build-Time Database Dependency Errors on Vercel
         </p>
       </footer>
+      </div>
     </div>
   );
 }

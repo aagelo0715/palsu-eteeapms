@@ -235,7 +235,7 @@ export default function StaffDashboardPage() {
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 text-xs font-semibold mb-2">
-              <FileCheck className="w-4 h-4 text-emerald-400" />
+              <img src="/palsu-logo.png" alt="PalSU" className="w-4 h-4 object-contain" />
               <span>Admissions & Registrar Secretariat</span>
             </div>
             <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight">

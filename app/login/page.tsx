@@ -154,56 +154,87 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col justify-between">
-      {/* Top Header */}
-      <header className="border-b border-slate-200 bg-white px-4 sm:px-6 py-3.5 flex items-center justify-between">
-        <Link href="/" className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-900 text-amber-400 shadow-sm">
-            <GraduationCap className="h-5 w-5" />
-          </div>
-          <div>
-            <div className="flex items-center gap-1.5">
-              <span className="font-extrabold text-slate-900 text-base leading-none">
-                PalSU-ETEEAPMS
-              </span>
-              <span className="bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-black px-1.5 py-0.5 rounded">
-                Portal
-              </span>
+    <div className="min-h-screen bg-slate-50 flex flex-col justify-between relative overflow-hidden">
+      {/* Background Watermark */}
+      <div
+        className="fixed inset-0 pointer-events-none z-0 bg-cover bg-center bg-no-repeat opacity-[0.05] mix-blend-multiply print:hidden"
+        style={{ backgroundImage: "url('/palsu-bg.jpg')" }}
+        aria-hidden="true"
+      />
+
+      <div className="relative z-10 min-h-screen flex flex-col justify-between">
+        {/* Top Header */}
+        <header className="border-b border-slate-200 bg-white/95 backdrop-blur px-4 sm:px-6 py-3.5 flex items-center justify-between">
+          <Link href="/" className="flex items-center gap-2.5">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white p-0.5 border border-slate-200 shadow-sm">
+              <img
+                src="/palsu-logo.png"
+                alt="Palawan State University Logo"
+                className="h-full w-full object-contain"
+              />
             </div>
-            <p className="text-[11px] text-slate-500 font-medium">
-              Palawan State University
-            </p>
-          </div>
-        </Link>
-
-        <Link
-          href="/"
-          className="text-xs font-semibold text-slate-600 hover:text-blue-900 hover:underline"
-        >
-          ← Return to Home
-        </Link>
-      </header>
-
-      {/* Main Container */}
-      <main className="flex-1 flex items-center justify-center p-4 sm:p-6 md:p-8">
-        <div className="w-full max-w-4xl grid grid-cols-1 md:grid-cols-12 rounded-3xl border border-slate-200 bg-white shadow-xl overflow-hidden">
-          
-          {/* Left Hero Column (Institutional Branding) */}
-          <div className="md:col-span-5 psu-gradient p-6 sm:p-8 text-white flex flex-col justify-between relative overflow-hidden">
-            <div className="relative z-10 space-y-4">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/20 text-amber-300 text-xs font-semibold">
-                <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-                <span>CHED Accredited System</span>
+            <div>
+              <div className="flex items-center gap-1.5">
+                <span className="font-extrabold text-slate-900 text-base leading-none">
+                  PalSU-ETEEAPMS
+                </span>
+                <span className="bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-black px-1.5 py-0.5 rounded">
+                  Portal
+                </span>
               </div>
-
-              <h2 className="text-2xl sm:text-3xl font-black tracking-tight leading-tight">
-                Single Sign-On <br />
-                <span className="text-amber-400">Institutional Access</span>
-              </h2>
-
-              <p className="text-xs sm:text-sm text-blue-100/80 leading-relaxed font-normal">
-                Sign in to your PalSU ETEEAP portal to manage equivalency accreditations, modular class schedules, document verifications, and graduation clearance.
+              <p className="text-[11px] text-slate-500 font-medium">
+                Palawan State University
               </p>
+            </div>
+          </Link>
+
+          <Link
+            href="/"
+            className="text-xs font-semibold text-slate-600 hover:text-blue-900 hover:underline"
+          >
+            ← Return to Home
+          </Link>
+        </header>
+
+        {/* Main Container */}
+        <main className="flex-1 flex items-center justify-center p-4 sm:p-6 md:p-8">
+          <div className="w-full max-w-4xl grid grid-cols-1 md:grid-cols-12 rounded-3xl border border-slate-200 bg-white shadow-xl overflow-hidden">
+            
+            {/* Left Hero Column (Institutional Branding) */}
+            <div className="md:col-span-5 psu-gradient p-6 sm:p-8 text-white flex flex-col justify-between relative overflow-hidden">
+              {/* Campus Background with low opacity overlay */}
+              <div
+                className="absolute inset-0 bg-cover bg-center opacity-15 mix-blend-luminosity pointer-events-none"
+                style={{ backgroundImage: "url('/palsu-bg.jpg')" }}
+                aria-hidden="true"
+              />
+
+              <div className="relative z-10 space-y-4">
+                <div className="flex items-center gap-3">
+                  <div className="p-1 rounded-xl bg-white/10 backdrop-blur border border-white/20 shadow-md inline-block shrink-0">
+                    <img
+                      src="/palsu-logo.png"
+                      alt="PalSU Official Seal"
+                      className="w-12 h-12 object-contain"
+                    />
+                  </div>
+                  <div>
+                    <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/10 border border-white/20 text-amber-300 text-[11px] font-semibold">
+                      <Sparkles className="w-3 h-3 text-amber-400" />
+                      <span>CHED Accredited</span>
+                    </div>
+                    <p className="text-[11px] text-blue-200 mt-0.5 font-medium">Palawan State University</p>
+                  </div>
+                </div>
+
+                <h2 className="text-2xl sm:text-3xl font-black tracking-tight leading-tight">
+                  Single Sign-On <br />
+                  <span className="text-amber-400">Institutional Access</span>
+                </h2>
+
+                <p className="text-xs sm:text-sm text-blue-100/80 leading-relaxed font-normal">
+                  Sign in to your PalSU ETEEAP portal to manage equivalency accreditations, modular class schedules, document verifications, and graduation clearance.
+                </p>
 
               <div className="pt-2 space-y-2.5 text-xs text-blue-100/90">
                 <div className="flex items-center gap-2">
@@ -421,6 +452,7 @@ export default function LoginPage() {
       <footer className="py-4 text-center text-xs text-slate-400 border-t border-slate-100">
         © 2025 Palawan State University • Expanded Tertiary Education Equivalency and Accreditation Program
       </footer>
+      </div>
     </div>
   );
 }

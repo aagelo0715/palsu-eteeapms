@@ -432,7 +432,7 @@ export default function DirectorDashboardPage() {
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/30 text-amber-300 text-xs font-semibold mb-2">
-              <GraduationCap className="w-4 h-4 text-amber-400" />
+              <img src="/palsu-logo.png" alt="PalSU" className="w-4 h-4 object-contain" />
               <span>Office of the ETEEAP University Director</span>
             </div>
             <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight">

@@ -37,8 +37,12 @@ export default function Navbar({
         </button>
 
         <Link href="/" className="flex items-center gap-2.5 group">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-900 text-amber-400 shadow-sm transition-transform group-hover:scale-105">
-            <GraduationCap className="h-6 w-6" />
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white p-0.5 border border-slate-200 shadow-sm transition-transform group-hover:scale-105">
+            <img
+              src="/palsu-logo.png"
+              alt="Palawan State University Logo"
+              className="h-full w-full object-contain"
+            />
           </div>
           <div>
             <div className="flex items-center gap-1.5">

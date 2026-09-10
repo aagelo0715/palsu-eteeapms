@@ -76,15 +76,21 @@ export default function PrintableSectionModal({
             
             {/* University Letterhead */}
             <div className="text-center border-b-2 border-slate-900 pb-4 mb-6">
-              <div className="flex items-center justify-center gap-2 text-blue-950 mb-1">
-                <GraduationCap className="w-8 h-8 text-amber-500" />
-                <span className="font-extrabold text-lg sm:text-xl uppercase tracking-wider">
-                  Palawan State University
-                </span>
+              <div className="flex items-center justify-center gap-3 text-blue-950 mb-2">
+                <img
+                  src="/palsu-logo.png"
+                  alt="PalSU Official Seal"
+                  className="w-14 h-14 object-contain shrink-0"
+                />
+                <div className="text-left">
+                  <span className="font-black text-lg sm:text-xl uppercase tracking-wider block text-slate-900 leading-tight">
+                    Palawan State University
+                  </span>
+                  <span className="text-xs font-bold text-slate-700 uppercase tracking-wide block">
+                    Office of the University ETEEAP Director
+                  </span>
+                </div>
               </div>
-              <p className="text-xs font-bold text-slate-700 uppercase tracking-wide">
-                Office of the University ETEEAP Director
-              </p>
               <p className="text-[11px] text-slate-500">
                 Expanded Tertiary Education Equivalency and Accreditation Program (ETEEAP)
               </p>
