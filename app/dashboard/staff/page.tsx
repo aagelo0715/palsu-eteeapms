@@ -19,6 +19,7 @@ import {
   Calendar,
   Building,
   UserPlus,
+  Award,
 } from "lucide-react";
 import PrintableSectionModal from "@/components/PrintableSectionModal";
 
@@ -32,6 +33,7 @@ export default function StaffDashboardPage() {
     (StudentSchedule & { schedule?: Schedule; student?: User })[]
   >([]);
   const [printableSchedule, setPrintableSchedule] = useState<Schedule | null>(null);
+  const [printableFormType, setPrintableFormType] = useState<"ROSTER" | "GRADES">("ROSTER");
   const [loading, setLoading] = useState(true);
 
   // New Applicant Registration Modal state
@@ -701,13 +703,26 @@ export default function StaffDashboardPage() {
                   </div>
                 </div>
 
-                <div className="pt-2 border-t border-slate-100">
+                <div className="pt-2 border-t border-slate-100 flex items-center gap-2">
                   <button
-                    onClick={() => setPrintableSchedule(s)}
-                    className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold transition-all shadow-sm"
+                    onClick={() => {
+                      setPrintableSchedule(s);
+                      setPrintableFormType("ROSTER");
+                    }}
+                    className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold transition-all shadow-sm"
                   >
-                    <Printer className="w-3.5 h-3.5 text-amber-400" />
-                    <span>Print Official Section Form</span>
+                    <FileText className="w-3.5 h-3.5 text-blue-200" />
+                    <span>Print Roster</span>
+                  </button>
+                  <button
+                    onClick={() => {
+                      setPrintableSchedule(s);
+                      setPrintableFormType("GRADES");
+                    }}
+                    className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-purple-900 hover:bg-purple-800 text-white text-xs font-bold transition-all shadow-sm"
+                  >
+                    <Award className="w-3.5 h-3.5 text-purple-200" />
+                    <span>Grade Sheet</span>
                   </button>
                 </div>
               </div>
@@ -887,7 +902,7 @@ export default function StaffDashboardPage() {
         </div>
       )}
 
-      {/* Printable Section Roster Modal */}
+      {/* Printable Section Roster & Grade Sheet Modal */}
       <PrintableSectionModal
         isOpen={!!printableSchedule}
         onClose={() => setPrintableSchedule(null)}
@@ -897,6 +912,7 @@ export default function StaffDashboardPage() {
             ? studentSchedules.filter((ss) => ss.scheduleId === printableSchedule.id)
             : []
         }
+        initialFormType={printableFormType}
       />
     </div>
   );

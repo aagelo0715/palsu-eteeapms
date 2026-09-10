@@ -25,6 +25,7 @@ import {
   GraduationCap,
   RotateCcw,
   ArrowRight,
+  FileText,
 } from "lucide-react";
 import PrintableSectionModal from "@/components/PrintableSectionModal";
 
@@ -61,6 +62,7 @@ export default function TeacherDashboardPage() {
 
   // Printable section modal state
   const [showPrintModal, setShowPrintModal] = useState(false);
+  const [printModalFormType, setPrintModalFormType] = useState<"ROSTER" | "GRADES">("ROSTER");
 
   // Grade entry inputs: map of studentScheduleId -> grade string
   const [gradeInputs, setGradeInputs] = useState<Record<string, string>>({});
@@ -778,12 +780,26 @@ export default function TeacherDashboardPage() {
                         <button
                           onClick={() => {
                             setSelectedScheduleId(s.id);
+                            setPrintModalFormType("ROSTER");
                             setShowPrintModal(true);
                           }}
-                          className="py-1.5 px-2.5 rounded-lg border border-slate-300 hover:bg-white text-slate-700 text-xs font-semibold shadow-xs"
-                          title="Print Official Class Form"
+                          className="py-1.5 px-2.5 rounded-lg border border-slate-300 hover:bg-white text-slate-700 text-xs font-semibold shadow-xs flex items-center gap-1"
+                          title="Print Official Class Roster (Form 101-R)"
                         >
-                          <Printer className="w-3.5 h-3.5 text-slate-600" />
+                          <FileText className="w-3.5 h-3.5 text-blue-700" />
+                          <span className="hidden sm:inline">Roster</span>
+                        </button>
+                        <button
+                          onClick={() => {
+                            setSelectedScheduleId(s.id);
+                            setPrintModalFormType("GRADES");
+                            setShowPrintModal(true);
+                          }}
+                          className="py-1.5 px-2.5 rounded-lg border border-purple-300 bg-purple-50/50 hover:bg-purple-100 text-purple-900 text-xs font-semibold shadow-xs flex items-center gap-1"
+                          title="Print Official Report of Grades (Form 102-G)"
+                        >
+                          <Award className="w-3.5 h-3.5 text-purple-700" />
+                          <span className="hidden sm:inline">Grades</span>
                         </button>
                         <button
                           onClick={() => handleReleaseSchedule(s.id)}
@@ -853,12 +869,15 @@ export default function TeacherDashboardPage() {
 
               {/* Print Official Class Roster Button */}
               <button
-                onClick={() => setShowPrintModal(true)}
+                onClick={() => {
+                  setPrintModalFormType("ROSTER");
+                  setShowPrintModal(true);
+                }}
                 disabled={!activeSchedule}
                 className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold shadow-xs transition-all"
               >
                 <Printer className="w-3.5 h-3.5 text-amber-400" />
-                <span>Print Official Roster</span>
+                <span>Print Official Class Roster</span>
               </button>
 
               {/* Switch to Grade Matrix */}
@@ -1073,13 +1092,16 @@ export default function TeacherDashboardPage() {
                 </span>
               </button>
 
-              {/* Print Official Class Roster */}
+              {/* Print Official Class Grade Sheet */}
               <button
-                onClick={() => setShowPrintModal(true)}
+                onClick={() => {
+                  setPrintModalFormType("GRADES");
+                  setShowPrintModal(true);
+                }}
                 disabled={!activeSchedule}
-                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold shadow-xs transition-all"
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-purple-900 hover:bg-purple-800 text-white text-xs font-bold shadow-xs transition-all"
               >
-                <Printer className="w-3.5 h-3.5 text-amber-400" />
+                <Award className="w-3.5 h-3.5 text-amber-400" />
                 <span>Print Official Grade Sheet</span>
               </button>
             </div>
@@ -1392,12 +1414,13 @@ export default function TeacherDashboardPage() {
         </div>
       )}
 
-      {/* Official Class Roster Printable Form Modal */}
+      {/* Official Class Roster & Grade Sheet Printable Form Modal */}
       <PrintableSectionModal
         isOpen={showPrintModal}
         onClose={() => setShowPrintModal(false)}
         schedule={activeSchedule || null}
         enrolledStudents={roster}
+        initialFormType={printModalFormType}
       />
     </div>
   );

@@ -32,6 +32,7 @@ import {
   FolderPlus,
   Layers,
   UserPlus,
+  FileText,
 } from "lucide-react";
 import PrintableSectionModal from "@/components/PrintableSectionModal";
 
@@ -104,6 +105,7 @@ export default function DirectorDashboardPage() {
 
   // Printable section modal
   const [printableSchedule, setPrintableSchedule] = useState<Schedule | null>(null);
+  const [printableFormType, setPrintableFormType] = useState<"ROSTER" | "GRADES">("ROSTER");
 
   // Assessment modal / inline form
   const [assessingCourseId, setAssessingCourseId] = useState("");
@@ -840,13 +842,28 @@ export default function DirectorDashboardPage() {
                     )}
                   </div>
 
-                  <div className="pt-2 border-t border-slate-100">
+                  <div className="pt-2 border-t border-slate-100 flex items-center gap-2">
                     <button
-                      onClick={() => setPrintableSchedule(s)}
-                      className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-900 border border-blue-200 text-xs font-bold transition-all shadow-xs"
+                      onClick={() => {
+                        setPrintableSchedule(s);
+                        setPrintableFormType("ROSTER");
+                      }}
+                      className="flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-900 border border-blue-200 text-xs font-bold transition-all shadow-xs"
+                      title="Print Official Class Roster (Form 101-R)"
                     >
-                      <Printer className="w-3.5 h-3.5 text-blue-800" />
-                      <span>Print Section Roster</span>
+                      <FileText className="w-3.5 h-3.5 text-blue-800" />
+                      <span>Print Roster</span>
+                    </button>
+                    <button
+                      onClick={() => {
+                        setPrintableSchedule(s);
+                        setPrintableFormType("GRADES");
+                      }}
+                      className="flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-900 border border-purple-200 text-xs font-bold transition-all shadow-xs"
+                      title="Print Official Report of Grades (Form 102-G)"
+                    >
+                      <Award className="w-3.5 h-3.5 text-purple-800" />
+                      <span>Grade Sheet</span>
                     </button>
                   </div>
                 </div>
@@ -1932,7 +1949,7 @@ export default function DirectorDashboardPage() {
         </div>
       )}
 
-      {/* Printable Section Roster Modal */}
+      {/* Printable Section Roster & Grade Sheet Modal */}
       <PrintableSectionModal
         isOpen={!!printableSchedule}
         onClose={() => setPrintableSchedule(null)}
@@ -1942,6 +1959,7 @@ export default function DirectorDashboardPage() {
             ? studentSchedules.filter((ss) => ss.scheduleId === printableSchedule.id)
             : []
         }
+        initialFormType={printableFormType}
       />
     </div>
   );
