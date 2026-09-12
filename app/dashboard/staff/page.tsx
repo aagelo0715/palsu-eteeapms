@@ -816,6 +816,17 @@ export default function StaffDashboardPage() {
                         )}
                       </div>
                       <p className="text-xs text-slate-500 mt-0.5">{item.description}</p>
+                      {req?.documentName && (
+                        <div className="flex items-center gap-1.5 text-xs text-slate-600 font-medium mt-1">
+                          <FileText className="w-3.5 h-3.5 text-blue-700 shrink-0" />
+                          <span className="font-mono text-xs text-slate-800">{req.documentName}</span>
+                          {req.uploadedAt && (
+                            <span className="text-[10px] text-slate-400">
+                              • {new Date(req.uploadedAt).toLocaleDateString()}
+                            </span>
+                          )}
+                        </div>
+                      )}
                       {req?.remarks && (
                         <p className="text-xs text-slate-600 mt-1 italic">
                           Staff Remarks: "{req.remarks}"
@@ -828,6 +839,18 @@ export default function StaffDashboardPage() {
                   <div className="flex items-center gap-2 self-end md:self-auto">
                     {req ? (
                       <>
+                        {req.fileUrl && (
+                          <a
+                            href={req.fileUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 text-xs font-semibold flex items-center gap-1 transition-colors"
+                            title="Open submitted document"
+                          >
+                            <ExternalLink className="w-3.5 h-3.5 text-slate-500" />
+                            <span>View</span>
+                          </a>
+                        )}
                         <button
                           onClick={() => {
                             setReviewingReqId(req.id);

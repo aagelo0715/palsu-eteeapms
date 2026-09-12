@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import {
   User,
   Course,
@@ -57,10 +57,15 @@ export default function StudentDashboardPage() {
   const [showWeeklyScheduleModal, setShowWeeklyScheduleModal] = useState(false);
   const [curriculumViewMode, setCurriculumViewMode] = useState<"TO_TAKE" | "ALL">("TO_TAKE");
 
-  // Upload simulation modal
+  // Upload document modal state
   const [uploadingDocType, setUploadingDocType] = useState<string | null>(null);
   const [uploadFileName, setUploadFileName] = useState("");
   const [uploadSubmitting, setUploadSubmitting] = useState(false);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [fileDataUrl, setFileDataUrl] = useState<string>("");
+  const [isDragging, setIsDragging] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [previewingDoc, setPreviewingDoc] = useState<ApplicationRequirement | null>(null);
 
   // Registering schedule state
   const [registeringId, setRegisteringId] = useState<string | null>(null);
@@ -113,31 +118,74 @@ export default function StudentDashboardPage() {
     fetchData();
   }, []);
 
+  // Handle file selection and read as data URL
+  const handleFileChange = (file: File) => {
+    if (file.size > 25 * 1024 * 1024) {
+      setFeedback({
+        type: "error",
+        msg: "File size exceeds 25MB limit. Please upload a smaller document.",
+      });
+      return;
+    }
+    setSelectedFile(file);
+    setUploadFileName(file.name);
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      setFileDataUrl(reader.result as string);
+    };
+    reader.readAsDataURL(file);
+  };
+
   // Handle Document Upload
   const handleUploadDocument = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!currentUser || !uploadingDocType) return;
     setUploadSubmitting(true);
     try {
+      const finalFileName =
+        uploadFileName.trim() ||
+        selectedFile?.name ||
+        `${uploadingDocType}_Submission.pdf`;
+      const finalFileUrl =
+        fileDataUrl || `/uploads/${currentUser.id}/${uploadingDocType.toLowerCase()}.pdf`;
+
       const res = await fetch("/api/requirements", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           studentId: currentUser.id,
           documentType: uploadingDocType,
-          documentName: uploadFileName || `${uploadingDocType}_Submission.pdf`,
-          fileUrl: `/uploads/${uploadingDocType.toLowerCase()}.pdf`,
+          documentName: finalFileName,
+          fileUrl: finalFileUrl,
         }),
       });
       const data = await res.json();
-      if (res.ok) {
+      if (res.ok && data.requirement) {
         setRequirements((prev) => {
-          const filtered = prev.filter((r) => r.documentType !== uploadingDocType);
-          return [...filtered, data.requirement];
+          const index = prev.findIndex(
+            (r) => r.studentId === currentUser.id && r.documentType === uploadingDocType
+          );
+          if (index >= 0) {
+            const copy = [...prev];
+            copy[index] = data.requirement;
+            return copy;
+          }
+          return [...prev, data.requirement];
         });
         setUploadingDocType(null);
         setUploadFileName("");
-        setFeedback({ type: "success", msg: data.message });
+        setSelectedFile(null);
+        setFileDataUrl("");
+        setFeedback({
+          type: "success",
+          msg: `Document "${finalFileName}" successfully submitted for Office Staff verification!`,
+        });
+      } else {
+        setFeedback({
+          type: "error",
+          msg: data.error || "Failed to submit document.",
+        });
       }
     } catch (err: any) {
       setFeedback({ type: "error", msg: err.message });
@@ -1183,51 +1231,113 @@ export default function StudentDashboardPage() {
             const isApproved = req?.status === "APPROVED";
             const isRejected = req?.status === "REJECTED";
             const isPending = req && req.status === "PENDING";
+            const hasDocument = !!req?.documentName;
 
             return (
               <div
                 key={item.type}
-                className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-slate-50 flex items-center justify-between gap-3"
+                className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-slate-50 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors"
               >
-                <div>
-                  <div className="flex items-center gap-1.5">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2 flex-wrap">
                     <span className="font-bold text-xs text-slate-900">
                       {item.title}
                     </span>
+                    {isApproved ? (
+                      <span className="px-2 py-0.5 rounded text-[10px] font-black bg-emerald-100 text-emerald-800 border border-emerald-300">
+                        APPROVED
+                      </span>
+                    ) : isRejected ? (
+                      <span className="px-2 py-0.5 rounded text-[10px] font-black bg-rose-100 text-rose-800 border border-rose-300">
+                        REJECTED
+                      </span>
+                    ) : isPending ? (
+                      <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-100 text-amber-800 border border-amber-300">
+                        IN REVIEW
+                      </span>
+                    ) : (
+                      <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-200 text-slate-700">
+                        NOT SUBMITTED
+                      </span>
+                    )}
                   </div>
-                  <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-1">
+                  <p className="text-[11px] text-slate-500 line-clamp-1">
                     {item.description}
                   </p>
+                  {req?.documentName && (
+                    <div className="flex items-center gap-1.5 text-[11px] text-slate-600 font-medium pt-0.5">
+                      <FileText className="w-3.5 h-3.5 text-blue-700 shrink-0" />
+                      <span className="line-clamp-1 font-mono text-[11px] text-slate-800">
+                        {req.documentName}
+                      </span>
+                      {req.uploadedAt && (
+                        <span className="text-[10px] text-slate-400 shrink-0">
+                          • {new Date(req.uploadedAt).toLocaleDateString()}
+                        </span>
+                      )}
+                    </div>
+                  )}
                   {req?.remarks && (
-                    <p className="text-[11px] text-slate-600 mt-1 italic">
+                    <p className="text-[11px] text-slate-600 italic bg-white/80 p-1.5 rounded border border-slate-200">
                       Staff Note: "{req.remarks}"
                     </p>
                   )}
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex items-center gap-2 shrink-0 self-start sm:self-center">
+                  {req?.fileUrl && (
+                    <button
+                      type="button"
+                      onClick={() => setPreviewingDoc(req)}
+                      className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 shadow-2xs flex items-center gap-1 transition-colors"
+                      title="View submitted document"
+                    >
+                      <ExternalLink className="w-3 h-3 text-slate-500" />
+                      <span>View</span>
+                    </button>
+                  )}
+
                   {isApproved ? (
-                    <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
-                      Approved
-                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setUploadingDocType(item.type);
+                        setUploadFileName(req?.documentName || "");
+                        setSelectedFile(null);
+                        setFileDataUrl("");
+                      }}
+                      className="px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-800 hover:bg-slate-200/60 transition-colors"
+                      title="Update or replace document"
+                    >
+                      Update
+                    </button>
                   ) : isRejected ? (
                     <button
-                      onClick={() => setUploadingDocType(item.type)}
-                      className="px-2 py-1 rounded text-[11px] font-bold bg-rose-100 text-rose-800 hover:bg-rose-200 border border-rose-300"
-                    >
-                      Re-Upload
-                    </button>
-                  ) : isPending ? (
-                    <span className="px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-100 text-amber-800 border border-amber-300">
-                      In Review
-                    </span>
-                  ) : (
-                    <button
-                      onClick={() => setUploadingDocType(item.type)}
-                      className="px-2.5 py-1 rounded text-xs font-bold bg-blue-900 hover:bg-blue-800 text-white shadow-sm flex items-center gap-1"
+                      type="button"
+                      onClick={() => {
+                        setUploadingDocType(item.type);
+                        setUploadFileName("");
+                        setSelectedFile(null);
+                        setFileDataUrl("");
+                      }}
+                      className="px-3 py-1 rounded-lg text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white shadow-xs flex items-center gap-1 transition-colors"
                     >
                       <Upload className="w-3 h-3" />
-                      <span>Upload</span>
+                      <span>Re-Upload</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setUploadingDocType(item.type);
+                        setUploadFileName(req?.documentName || "");
+                        setSelectedFile(null);
+                        setFileDataUrl("");
+                      }}
+                      className="px-3 py-1 rounded-lg text-xs font-bold bg-blue-900 hover:bg-blue-800 text-white shadow-xs flex items-center gap-1 transition-colors"
+                    >
+                      <Upload className="w-3 h-3" />
+                      <span>{req ? "Replace File" : "Upload"}</span>
                     </button>
                   )}
                 </div>
@@ -1239,58 +1349,238 @@ export default function StudentDashboardPage() {
 
       {/* Upload Document Modal */}
       {uploadingDocType && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl border border-slate-200">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 animate-in fade-in duration-150">
+          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl border border-slate-200 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <h3 className="font-bold text-base text-slate-900">
-                Upload {uploadingDocType.replace("_", " ")}
-              </h3>
+              <div className="flex items-center gap-2">
+                <div className="p-2 rounded-xl bg-blue-100 text-blue-900">
+                  <Upload className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-extrabold text-base text-slate-900">
+                    Upload Requirement Document
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    {ETEEAP_10_REQUIREMENTS.find((r) => r.type === uploadingDocType)?.title || uploadingDocType.replace(/_/g, " ")}
+                  </p>
+                </div>
+              </div>
               <button
-                onClick={() => setUploadingDocType(null)}
-                className="text-slate-400 hover:text-slate-600 font-bold"
+                type="button"
+                onClick={() => {
+                  setUploadingDocType(null);
+                  setSelectedFile(null);
+                  setFileDataUrl("");
+                  setUploadFileName("");
+                }}
+                className="text-slate-400 hover:text-slate-600 font-bold p-1 rounded-lg hover:bg-slate-100 transition-colors"
               >
-                ✕
+                <XCircle className="w-5 h-5" />
               </button>
             </div>
 
-            <form onSubmit={handleUploadDocument} className="mt-4 space-y-3">
+            <form onSubmit={handleUploadDocument} className="space-y-4">
+              {/* Hidden File Input */}
+              <input
+                type="file"
+                ref={fileInputRef}
+                accept=".pdf,.png,.jpg,.jpeg,.doc,.docx"
+                onChange={(e) => {
+                  if (e.target.files && e.target.files[0]) {
+                    handleFileChange(e.target.files[0]);
+                  }
+                }}
+                className="hidden"
+              />
+
+              {/* Drag & Drop File Dropzone */}
+              <div
+                onClick={() => fileInputRef.current?.click()}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setIsDragging(true);
+                }}
+                onDragLeave={(e) => {
+                  e.preventDefault();
+                  setIsDragging(false);
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setIsDragging(false);
+                  if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+                    handleFileChange(e.dataTransfer.files[0]);
+                  }
+                }}
+                className={`border-2 border-dashed rounded-xl p-6 text-center cursor-pointer transition-all ${
+                  isDragging
+                    ? "border-blue-600 bg-blue-50/60 scale-[1.01]"
+                    : selectedFile
+                    ? "border-emerald-400 bg-emerald-50/40"
+                    : "border-slate-300 hover:border-blue-500 hover:bg-slate-50"
+                }`}
+              >
+                {selectedFile ? (
+                  <div className="space-y-2">
+                    <div className="w-12 h-12 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto shadow-xs">
+                      <CheckCircle2 className="w-6 h-6" />
+                    </div>
+                    <div>
+                      <p className="font-extrabold text-sm text-slate-900 line-clamp-1">
+                        {selectedFile.name}
+                      </p>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        {(selectedFile.size / (1024 * 1024)).toFixed(2)} MB • {selectedFile.type || "Document File"}
+                      </p>
+                    </div>
+                    <span className="inline-flex items-center gap-1 text-xs font-bold text-blue-800 hover:underline pt-1">
+                      Click to choose a different file
+                    </span>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    <div className="w-12 h-12 rounded-full bg-blue-50 text-blue-900 flex items-center justify-center mx-auto shadow-xs">
+                      <Upload className="w-6 h-6" />
+                    </div>
+                    <div>
+                      <p className="font-bold text-sm text-slate-800">
+                        Click to browse or drag and drop your document
+                      </p>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        Supports PDF, PNG, JPG, DOCX (up to 25MB)
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        fileInputRef.current?.click();
+                      }}
+                      className="px-3 py-1 rounded-lg bg-blue-900 text-white text-xs font-bold shadow-xs hover:bg-blue-800"
+                    >
+                      Browse Files
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* Document Display Name */}
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Document Filename
+                  Document Filename / Label
                 </label>
                 <input
                   type="text"
-                  required
-                  placeholder="e.g. Juan_Dela_Cruz_Document.pdf"
+                  placeholder="e.g. Juan_Dela_Cruz_Certificate.pdf"
                   value={uploadFileName}
                   onChange={(e) => setUploadFileName(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-blue-500"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
                 />
-              </div>
-
-              <div className="border-2 border-dashed border-slate-300 rounded-xl p-6 text-center text-xs text-slate-500 hover:border-blue-500 transition-colors">
-                <Upload className="w-8 h-8 text-blue-900 mx-auto mb-2" />
-                <p className="font-semibold text-slate-700">Click or drag PDF document to upload</p>
-                <p className="text-[11px] text-slate-400 mt-1">Accepts PDF, PNG, JPEG up to 25MB</p>
               </div>
 
               <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
                 <button
                   type="button"
-                  onClick={() => setUploadingDocType(null)}
-                  className="px-4 py-2 text-xs text-slate-600 hover:bg-slate-100 rounded-lg"
+                  onClick={() => {
+                    setUploadingDocType(null);
+                    setSelectedFile(null);
+                    setFileDataUrl("");
+                    setUploadFileName("");
+                  }}
+                  className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg transition-colors"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  disabled={uploadSubmitting}
-                  className="px-4 py-2 text-xs font-bold bg-blue-900 hover:bg-blue-800 text-white rounded-lg"
+                  disabled={uploadSubmitting || (!selectedFile && !uploadFileName.trim())}
+                  className={`px-5 py-2 text-xs font-bold rounded-lg shadow-sm transition-all ${
+                    uploadSubmitting || (!selectedFile && !uploadFileName.trim())
+                      ? "bg-slate-200 text-slate-400 cursor-not-allowed"
+                      : "bg-blue-900 hover:bg-blue-800 text-white hover:scale-105"
+                  }`}
                 >
                   {uploadSubmitting ? "Uploading..." : "Submit for Verification"}
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Document Preview Modal */}
+      {previewingDoc && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 animate-in fade-in duration-150">
+          <div className="w-full max-w-2xl rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[85vh]">
+            <div className="p-4 border-b border-slate-200 bg-slate-900 text-white flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <FileText className="w-5 h-5 text-amber-400" />
+                <div>
+                  <h4 className="font-bold text-sm text-white line-clamp-1">
+                    {previewingDoc.documentName || "Submitted Document"}
+                  </h4>
+                  <p className="text-[11px] text-slate-300">
+                    {previewingDoc.documentType.replace(/_/g, " ")} • Status: {previewingDoc.status}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPreviewingDoc(null)}
+                className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-white/10"
+              >
+                <XCircle className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-6 overflow-y-auto flex-1 flex flex-col items-center justify-center min-h-[300px] bg-slate-50">
+              {previewingDoc.fileUrl.startsWith("data:image/") ? (
+                <img
+                  src={previewingDoc.fileUrl}
+                  alt={previewingDoc.documentName}
+                  className="max-h-[60vh] object-contain rounded-lg shadow-sm border border-slate-200"
+                />
+              ) : previewingDoc.fileUrl.startsWith("data:application/pdf") ? (
+                <iframe
+                  src={previewingDoc.fileUrl}
+                  className="w-full h-[55vh] rounded-lg border border-slate-200"
+                  title="PDF Preview"
+                />
+              ) : (
+                <div className="text-center space-y-3 p-6 bg-white rounded-xl border border-slate-200 shadow-xs max-w-md">
+                  <div className="w-16 h-16 rounded-2xl bg-blue-50 text-blue-900 flex items-center justify-center mx-auto">
+                    <FileText className="w-8 h-8" />
+                  </div>
+                  <div>
+                    <h5 className="font-extrabold text-slate-900 text-sm">{previewingDoc.documentName}</h5>
+                    <p className="text-xs text-slate-500 mt-1">Official ETEEAP Requirement Document</p>
+                  </div>
+                  <div className="pt-2 flex items-center justify-center gap-2">
+                    <a
+                      href={previewingDoc.fileUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-900 text-white text-xs font-bold hover:bg-blue-800 shadow-sm"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" />
+                      <span>Open Document</span>
+                    </a>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="p-3 border-t border-slate-200 bg-white flex items-center justify-between text-xs">
+              <span className="text-slate-500">
+                Uploaded: {previewingDoc.uploadedAt ? new Date(previewingDoc.uploadedAt).toLocaleString() : "Recently"}
+              </span>
+              <button
+                type="button"
+                onClick={() => setPreviewingDoc(null)}
+                className="px-4 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold text-slate-700"
+              >
+                Close Preview
+              </button>
+            </div>
           </div>
         </div>
       )}
