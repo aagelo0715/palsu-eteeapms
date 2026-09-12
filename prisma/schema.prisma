@@ -43,6 +43,12 @@ enum EnrollmentStatus {
 model User {
   id               String                   @id @default(cuid())
   name             String
+  prefixTitle      String?
+  firstName        String?
+  middleName       String?
+  lastName         String?
+  nameExtension    String?
+  suffixTitle      String?
   email            String                   @unique
   role             Role                     @default(STUDENT)
   avatar           String?
@@ -52,6 +58,12 @@ model User {
   corReceiptNo     String?
   corPaidAmount    Float?
   corPaidDate      DateTime?
+  password         String?
+  isApproved       Boolean                  @default(false)
+  passwordSet      Boolean                  @default(false)
+  applicationData  Json?
+  applicantEmail   String?
+  studentIdNumber  String?
   programId        String?
   program          Program?                 @relation(fields: [programId], references: [id])
   createdAt        DateTime                 @default(now())
@@ -145,6 +157,7 @@ model Schedule {
   maxCapacity Int          @default(25)
   room        String?      // e.g. "AVR 2 / Zoom Room A"
   section     String       @default("Section A") // e.g. "Section A", "Section B"
+  googleClassroomUrl String? // e.g. "https://classroom.google.com/c/..."
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
 

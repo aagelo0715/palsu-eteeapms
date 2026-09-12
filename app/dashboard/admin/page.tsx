@@ -26,9 +26,14 @@ export default function AdminDashboardPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedRole, setSelectedRole] = useState<string>("ALL");
 
-  // New user form state
+  // New user form state with separated name fields & titles
   const [showAddModal, setShowAddModal] = useState(false);
-  const [newUserName, setNewUserName] = useState("");
+  const [newUserPrefix, setNewUserPrefix] = useState("");
+  const [newUserFirstName, setNewUserFirstName] = useState("");
+  const [newUserMiddleName, setNewUserMiddleName] = useState("");
+  const [newUserLastName, setNewUserLastName] = useState("");
+  const [newUserNameExt, setNewUserNameExt] = useState("");
+  const [newUserSuffixTitle, setNewUserSuffixTitle] = useState("");
   const [newUserEmail, setNewUserEmail] = useState("");
   const [newUserRole, setNewUserRole] = useState<Role>("STUDENT");
   const [newUserDept, setNewUserDept] = useState("");
@@ -72,7 +77,12 @@ export default function AdminDashboardPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          name: newUserName,
+          prefixTitle: newUserPrefix || null,
+          firstName: newUserFirstName,
+          middleName: newUserMiddleName || null,
+          lastName: newUserLastName,
+          nameExtension: newUserNameExt || null,
+          suffixTitle: newUserSuffixTitle || null,
           email: newUserEmail,
           role: newUserRole,
           department: newUserDept,
@@ -83,7 +93,12 @@ export default function AdminDashboardPage() {
       if (res.ok && data.user) {
         setUsers([data.user, ...users]);
         setShowAddModal(false);
-        setNewUserName("");
+        setNewUserPrefix("");
+        setNewUserFirstName("");
+        setNewUserMiddleName("");
+        setNewUserLastName("");
+        setNewUserNameExt("");
+        setNewUserSuffixTitle("");
         setNewUserEmail("");
         setNewUserDept("");
         setNewUserPhone("");
@@ -224,7 +239,7 @@ export default function AdminDashboardPage() {
             AY 2025-2026
           </div>
           <div className="text-xs text-emerald-600 font-semibold mt-1">
-            ● Block 2 In Progress
+            ● Block 1 In Progress (Aug 31 – Oct 3)
           </div>
         </div>
 
@@ -307,7 +322,24 @@ export default function AdminDashboardPage() {
                           className="w-9 h-9 rounded-full object-cover border border-slate-200"
                         />
                         <div>
-                          <div className="font-semibold text-slate-900">{u.name}</div>
+                          <div className="font-semibold text-slate-900 flex items-center gap-1.5 flex-wrap">
+                            {u.prefixTitle && (
+                              <span className="text-[10px] font-bold text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-200">
+                                {u.prefixTitle}
+                              </span>
+                            )}
+                            <span>{u.firstName && u.lastName ? `${u.firstName} ${u.middleName ? u.middleName + ' ' : ''}${u.lastName}` : u.name}</span>
+                            {u.nameExtension && (
+                              <span className="text-xs font-semibold text-slate-600">
+                                {u.nameExtension}
+                              </span>
+                            )}
+                            {u.suffixTitle && (
+                              <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">
+                                {u.suffixTitle}
+                              </span>
+                            )}
+                          </div>
                           <div className="text-xs text-slate-500">{u.email}</div>
                         </div>
                       </div>
@@ -410,7 +442,7 @@ export default function AdminDashboardPage() {
             </div>
             <div className="flex justify-between">
               <span className="text-slate-500">Academic Term:</span>
-              <span className="font-semibold text-slate-800">AY 2025-2026 (Block 2 Active)</span>
+              <span className="font-semibold text-slate-800">AY 2025-2026 (Block 1 Active: Aug 31 – Oct 3)</span>
             </div>
             <div className="flex justify-between">
               <span className="text-slate-500">System Status:</span>
@@ -453,18 +485,90 @@ export default function AdminDashboardPage() {
             </div>
 
             <form onSubmit={handleAddUser} className="mt-4 space-y-3.5">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Full Name
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Dr. Maria Clara"
-                  value={newUserName}
-                  onChange={(e) => setNewUserName(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
+              <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-3">
+                <div className="text-xs font-bold text-slate-800 uppercase tracking-wide">
+                  Personal Legal Name &amp; Professional Titles
+                </div>
+
+                <div className="grid grid-cols-3 gap-2">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                      Prefix / Title
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. Atty., Engr., Dr."
+                      value={newUserPrefix}
+                      onChange={(e) => setNewUserPrefix(e.target.value)}
+                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs focus:ring-2 focus:ring-blue-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                      First Name <span className="text-rose-600">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. Juan"
+                      value={newUserFirstName}
+                      onChange={(e) => setNewUserFirstName(e.target.value)}
+                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs focus:ring-2 focus:ring-blue-500 font-medium"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                      Middle Name
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. Protacio"
+                      value={newUserMiddleName}
+                      onChange={(e) => setNewUserMiddleName(e.target.value)}
+                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs focus:ring-2 focus:ring-blue-500 font-medium"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                      Last Name <span className="text-rose-600">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. Dela Cruz"
+                      value={newUserLastName}
+                      onChange={(e) => setNewUserLastName(e.target.value)}
+                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs focus:ring-2 focus:ring-blue-500 font-medium"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                      Name Ext.
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. Jr., III"
+                      value={newUserNameExt}
+                      onChange={(e) => setNewUserNameExt(e.target.value)}
+                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs focus:ring-2 focus:ring-blue-500 font-medium"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                      Suffix / Title
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. CPA, MBA, PECE"
+                      value={newUserSuffixTitle}
+                      onChange={(e) => setNewUserSuffixTitle(e.target.value)}
+                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs focus:ring-2 focus:ring-blue-500 font-medium"
+                    />
+                  </div>
+                </div>
               </div>
 
               <div>

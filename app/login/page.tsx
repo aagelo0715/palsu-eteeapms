@@ -165,11 +165,18 @@ export default function LoginPage() {
       <div className="relative z-10 min-h-screen flex flex-col justify-between">
         {/* Top Header */}
         <header className="border-b border-slate-200 bg-white/95 backdrop-blur px-4 sm:px-6 py-3.5 flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-2.5">
+        <Link href="/" className="flex items-center gap-2.5">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white p-0.5 border border-slate-200 shadow-sm">
               <img
                 src="/palsu-logo.png"
                 alt="Palawan State University Logo"
+                className="h-full w-full object-contain"
+              />
+            </div>
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white p-0.5 border border-slate-200 shadow-sm">
+              <img
+                src="/eteeap-logo.png"
+                alt="ETEEAP Logo"
                 className="h-full w-full object-contain"
               />
             </div>
@@ -218,6 +225,13 @@ export default function LoginPage() {
                       className="w-12 h-12 object-contain"
                     />
                   </div>
+                  <div className="p-1 rounded-xl bg-white/10 backdrop-blur border border-white/20 shadow-md inline-block shrink-0">
+                    <img
+                      src="/eteeap-logo.png"
+                      alt="ETEEAP Logo"
+                      className="w-12 h-12 object-contain"
+                    />
+                  </div>
                   <div>
                     <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/10 border border-white/20 text-amber-300 text-[11px] font-semibold">
                       <Sparkles className="w-3 h-3 text-amber-400" />
@@ -253,7 +267,7 @@ export default function LoginPage() {
             </div>
 
             <div className="relative z-10 pt-8 border-t border-white/10 text-[11px] text-blue-200/60 flex items-center justify-between">
-              <span>AY 2025-2026 • Block 2</span>
+              <span>AY 2025-2026 • Block 1 (Aug 31 – Oct 3)</span>
               <span className="text-emerald-400 font-semibold">● System Online</span>
             </div>
 
@@ -383,10 +397,16 @@ export default function LoginPage() {
                     )}
                   </button>
 
-                  <div className="pt-2 text-center">
-                    <p className="text-[11px] text-slate-400">
-                      Quick tip: Switch to the <strong>Quick Role Sign-In</strong> tab above to sign in as any institutional role.
+                  <div className="pt-3 border-t border-slate-100 space-y-2 text-center">
+                    <p className="text-[11px] text-slate-500 leading-normal">
+                      <strong>New Applicants:</strong> Log in using your assigned institutional email (format: <code className="bg-slate-100 px-1 py-0.5 rounded text-blue-900 font-mono">YYYY_PPPP###@palsu.edu.ph</code>) and password issued by the ETEEAP Director or Office Staff.
                     </p>
+                    <div className="flex items-center justify-center gap-1 text-xs font-semibold text-slate-700">
+                      <span>Haven&apos;t submitted your application yet?</span>
+                      <Link href="/apply" className="text-blue-900 font-bold hover:underline">
+                        Apply Now →
+                      </Link>
+                    </div>
                   </div>
                 </form>
               )}

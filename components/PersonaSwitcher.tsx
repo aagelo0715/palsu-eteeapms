@@ -152,7 +152,7 @@ export default function PersonaSwitcher({
   };
 
   const handleResetData = async () => {
-    if (!confirm("Restore default institutional records and reset demo state?")) return;
+    if (!confirm("Restore default institutional records and reset records to default state?")) return;
     setResetting(true);
     try {
       const res = await fetch("/api/reset", { method: "POST" });
@@ -221,11 +221,11 @@ export default function PersonaSwitcher({
         <button
           onClick={handleResetData}
           disabled={resetting}
-          title="Reset database to seed state"
+          title="Reset institutional records to default state"
           className="p-1.5 text-xs text-slate-500 hover:text-slate-800 hover:bg-slate-200/60 rounded-md border border-slate-200 transition-colors hidden md:flex items-center gap-1"
         >
           <RotateCcw className={`w-3.5 h-3.5 ${resetting ? "animate-spin" : ""}`} />
-          <span>Reset Demo</span>
+          <span>Reset Records</span>
         </button>
       </div>
 
@@ -243,14 +243,14 @@ export default function PersonaSwitcher({
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-1.5 text-xs font-bold text-blue-900">
                 <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-                <span>1-Click Role Persona Switcher</span>
+                <span>Institutional Account Switcher</span>
               </div>
               <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-800">
                 {users.length} Account{users.length === 1 ? "" : "s"}
               </span>
             </div>
             <p className="text-xs text-slate-500 mt-0.5">
-              Simulate any user account or newly registered applicant instantly.
+              Switch to any institutional account instantly.
             </p>
 
             {/* View Mode Tabs */}
@@ -423,7 +423,7 @@ export default function PersonaSwitcher({
               className="text-blue-600 hover:underline flex items-center gap-1"
             >
               <RotateCcw className="w-3 h-3" />
-              Reset Demo
+              Reset Records
             </button>
           </div>
         </div>

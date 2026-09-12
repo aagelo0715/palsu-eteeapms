@@ -32,12 +32,20 @@ import {
   XCircle,
   Briefcase,
   ArrowRight,
+  Award,
+  Video,
+  ExternalLink,
+  Printer,
 } from "lucide-react";
+import PrintableWeeklyScheduleModal from "@/components/PrintableWeeklyScheduleModal";
+import { SubjectBlock, Program } from "@/lib/types";
 
 export default function StudentDashboardPage() {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [courses, setCourses] = useState<Course[]>([]);
   const [schedules, setSchedules] = useState<Schedule[]>([]);
+  const [blocks, setBlocks] = useState<SubjectBlock[]>([]);
+  const [programs, setPrograms] = useState<Program[]>([]);
   const [requirements, setRequirements] = useState<ApplicationRequirement[]>([]);
   const [assessments, setAssessments] = useState<SubjectAssessment[]>([]);
   const [studentSchedules, setStudentSchedules] = useState<
@@ -45,6 +53,7 @@ export default function StudentDashboardPage() {
   >([]);
   const [loading, setLoading] = useState(true);
   const [showAccreditedModal, setShowAccreditedModal] = useState(false);
+  const [showWeeklyScheduleModal, setShowWeeklyScheduleModal] = useState(false);
 
   // Upload simulation modal
   const [uploadingDocType, setUploadingDocType] = useState<string | null>(null);
@@ -64,20 +73,24 @@ export default function StudentDashboardPage() {
       if (student) setCurrentUser(student);
 
       const studentId = student?.id;
-      const [cRes, sRes, rRes, aRes, ssRes] = await Promise.all([
+      const [cRes, sRes, rRes, aRes, ssRes, bRes, pRes] = await Promise.all([
         fetch("/api/courses?programId=" + (student?.programId || "prog_hrm")),
         fetch("/api/schedules"),
         fetch(studentId ? `/api/requirements?studentId=${studentId}` : "/api/requirements"),
         fetch(studentId ? `/api/assessments?studentId=${studentId}` : "/api/assessments"),
         fetch(studentId ? `/api/enrollments?studentId=${studentId}` : "/api/enrollments"),
+        fetch("/api/blocks"),
+        fetch("/api/programs"),
       ]);
 
-      const [cData, sData, rData, aData, ssData] = await Promise.all([
+      const [cData, sData, rData, aData, ssData, bData, pData] = await Promise.all([
         cRes.json(),
         sRes.json(),
         rRes.json(),
         aRes.json(),
         ssRes.json(),
+        bRes.json(),
+        pRes.json(),
       ]);
 
       if (cData.courses) setCourses(cData.courses);
@@ -85,6 +98,8 @@ export default function StudentDashboardPage() {
       if (rData.requirements) setRequirements(rData.requirements);
       if (aData.assessments) setAssessments(aData.assessments);
       if (ssData.enrollments) setStudentSchedules(ssData.enrollments);
+      if (bData.blocks) setBlocks(bData.blocks);
+      if (pData.programs) setPrograms(pData.programs);
     } catch (err) {
       console.error(err);
     } finally {
@@ -242,7 +257,13 @@ export default function StudentDashboardPage() {
             <p className="text-blue-100/80 text-sm mt-1 max-w-2xl">
               {currentUser?.enrollmentStatus === "APPLICANT"
                 ? "Candidate Application Record • 10-Point CHED Document Checklist"
-                : "BSBA major in Human Resource Management (120 Units) • Accelerated Modular Program"}
+                : `${
+                    currentUser?.programId === "prog_mm"
+                      ? "BSBA major in Marketing Management"
+                      : currentUser?.programId === "prog_pe"
+                      ? "Bachelor of Science in Physical Education"
+                      : "BSBA major in Human Resource Management"
+                  } (${courses.reduce((sum, c) => sum + (c.units || 0), 0) || 24} Units) • Accelerated Modular Program`}
             </p>
           </div>
 
@@ -289,6 +310,110 @@ export default function StudentDashboardPage() {
           >
             Dismiss
           </button>
+        </div>
+      )}
+
+      {/* Candidate Status Alert: FOR_INTERVIEW */}
+      {currentUser?.enrollmentStatus === "FOR_INTERVIEW" && (
+        <div className="rounded-xl border border-amber-300 bg-gradient-to-r from-amber-50 to-orange-50/50 p-5 shadow-sm text-slate-800">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="flex items-start gap-3.5">
+              <div className="p-2.5 rounded-xl bg-amber-500 text-slate-950 font-black shrink-0 shadow-xs">
+                <Calendar className="w-6 h-6" />
+              </div>
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-amber-200 text-amber-950 border border-amber-300">
+                    STAGE 2: INITIAL INTERVIEW
+                  </span>
+                  <span className="text-xs text-amber-800 font-bold">
+                    10/10 CHED Documents Approved
+                  </span>
+                </div>
+                <h3 className="text-base font-black text-slate-900">
+                  {currentUser.interviewDate
+                    ? "Candidate Initial Interview Scheduled"
+                    : "Initial Interview Pending Director Schedule"}
+                </h3>
+                <p className="text-xs text-slate-600 max-w-2xl leading-relaxed">
+                  Congratulations! All 10 CHED admission requirements have been fully verified and approved by the ETEEAP Office Staff. The ETEEAP Director conducts the preliminary screening interview prior to assigning your Faculty Assessor.
+                </p>
+              </div>
+            </div>
+
+            {currentUser.interviewDate ? (
+              <div className="rounded-xl bg-white p-3.5 border border-amber-200 shadow-xs text-xs space-y-1 shrink-0 min-w-64">
+                <div className="flex items-center justify-between font-bold text-amber-950 border-b border-slate-100 pb-1">
+                  <span>Interview Schedule</span>
+                  <span className="text-emerald-700 font-black">Confirmed</span>
+                </div>
+                <div className="text-slate-700">
+                  <span className="font-semibold text-slate-900">{currentUser.interviewDate}</span>
+                  {currentUser.interviewTime && <span> • {currentUser.interviewTime}</span>}
+                </div>
+                <div className="text-slate-500 text-[11px]">
+                  Venue: <span className="font-semibold text-slate-800">{currentUser.interviewVenue || "PalSU ETEEAP Center"}</span>
+                </div>
+                {currentUser.interviewNotes && (
+                  <div className="text-[11px] text-amber-900 italic pt-1 border-t border-slate-100">
+                    "{currentUser.interviewNotes}"
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="rounded-xl bg-amber-100/70 p-3 border border-amber-300 text-xs text-amber-900 font-semibold shrink-0">
+                Awaiting Director Schedule Confirmation
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Candidate Status Alert: FOR_ASSESSMENT */}
+      {currentUser?.enrollmentStatus === "FOR_ASSESSMENT" && (
+        <div className="rounded-xl border border-blue-300 bg-gradient-to-r from-blue-50 to-indigo-50/50 p-5 shadow-sm text-slate-800">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="flex items-start gap-3.5">
+              <div className="p-2.5 rounded-xl bg-blue-900 text-amber-400 font-black shrink-0 shadow-xs">
+                <Award className="w-6 h-6" />
+              </div>
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-blue-200 text-blue-950 border border-blue-300">
+                    STAGE 3: ACCREDITATION &amp; ASSESSMENT
+                  </span>
+                  <span className="text-xs text-blue-800 font-bold">
+                    Interview Completed
+                  </span>
+                </div>
+                <h3 className="text-base font-black text-slate-900">
+                  Under Faculty Competency Evaluation &amp; Subject Crediting
+                </h3>
+                <p className="text-xs text-slate-600 max-w-2xl leading-relaxed">
+                  Your initial interview has been completed and the ETEEAP Director has assigned a specialized Faculty Assessor to evaluate your portfolio, work experience, and prior academic records for degree subject crediting.
+                </p>
+              </div>
+            </div>
+
+            {currentUser.assignedAssessor && (
+              <div className="rounded-xl bg-white p-3.5 border border-blue-200 shadow-xs text-xs space-y-1 shrink-0 min-w-64">
+                <div className="flex items-center justify-between font-bold text-blue-950 border-b border-slate-100 pb-1">
+                  <span>Assigned Faculty Assessor</span>
+                  <span className="text-blue-700 font-black">Active</span>
+                </div>
+                <div className="font-bold text-slate-900">
+                  {currentUser.assignedAssessor.name}
+                </div>
+                <div className="text-slate-500 text-[11px]">
+                  {currentUser.assignedAssessor.department || "Faculty Subject Specialist"}
+                </div>
+                <div className="text-[11px] text-emerald-700 font-semibold pt-1 border-t border-slate-100 flex items-center gap-1">
+                  <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+                  <span>Evaluating curriculum equivalency matrix</span>
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       )}
 
@@ -349,7 +474,7 @@ export default function StudentDashboardPage() {
           <div className="text-2xl font-black text-slate-900 mt-1">
             {studentSchedules.length}
           </div>
-          <div className="text-xs text-slate-500 mt-1">Active in Block 2</div>
+          <div className="text-xs text-slate-500 mt-1">Active in Block 1 (Ongoing: Aug 31 – Oct 3)</div>
         </div>
 
         <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -573,7 +698,7 @@ export default function StudentDashboardPage() {
           <div>
             <h3 className="font-bold text-slate-900 text-base flex items-center gap-2">
               <Calendar className="w-5 h-5 text-amber-500" />
-              <span>Interactive Schedule Selector (Block 2 Class Schedules)</span>
+              <span>Interactive Schedule Selector (Block 1 Class Schedules)</span>
             </h3>
             <p className="text-xs text-slate-500">
               Select class schedules for your accredited degree track. Schedule conflicts and prerequisite requirements are automatically checked.
@@ -645,9 +770,9 @@ export default function StudentDashboardPage() {
                     <span className="font-bold">{sched.dayOfWeek}</span>
                     <span>• {sched.startTime} – {sched.endTime}</span>
                   </div>
-                  <div className="flex items-center gap-2 text-slate-600">
-                    <Building className="w-3.5 h-3.5 text-slate-400" />
-                    <span>{sched.room || "AVR Room"}</span>
+                  <div className="flex items-center gap-2 text-emerald-800 font-semibold">
+                    <Video className="w-3.5 h-3.5 text-emerald-600" />
+                    <span>Google Classroom</span>
                   </div>
                 </div>
 
@@ -708,7 +833,7 @@ export default function StudentDashboardPage() {
 
       {/* SECTION 4: My Registered Classes & Two-Key Admission Tracker */}
       <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-4" id="my-classes">
-        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-100 pb-3 gap-3">
           <div>
             <h3 className="font-bold text-slate-900 text-base flex items-center gap-2">
               <CheckCircle2 className="w-5 h-5 text-emerald-600" />
@@ -718,9 +843,19 @@ export default function StudentDashboardPage() {
               Both the <strong>ETEEAP Director</strong> and <strong>Assigned Faculty</strong> must approve your slot for confirmed admission.
             </p>
           </div>
-          <span className="text-xs font-bold text-slate-600">
-            {studentSchedules.length} Classes Registered
-          </span>
+          <div className="flex items-center gap-2.5">
+            <button
+              onClick={() => setShowWeeklyScheduleModal(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-900 text-white rounded-lg text-xs font-semibold hover:bg-blue-800 transition-colors shadow-sm"
+              title="Print and view weekly schedule for enrolled courses"
+            >
+              <Printer className="w-3.5 h-3.5" />
+              <span>Print Weekly Schedule</span>
+            </button>
+            <span className="text-xs font-bold text-slate-600 bg-slate-100 px-2.5 py-1 rounded-md">
+              {studentSchedules.length} Registered
+            </span>
+          </div>
         </div>
 
         {studentSchedules.length === 0 ? (
@@ -747,8 +882,27 @@ export default function StudentDashboardPage() {
                       </span>
                     </div>
                     <p className="text-xs text-slate-500 mt-0.5">
-                      {ss.schedule?.dayOfWeek} • {ss.schedule?.startTime} – {ss.schedule?.endTime} • Room: {ss.schedule?.room}
+                      {ss.schedule?.dayOfWeek} • {ss.schedule?.startTime} – {ss.schedule?.endTime} • Platform: Google Classroom
                     </p>
+                    {ss.schedule?.googleClassroomUrl ? (
+                      <div className="mt-1.5">
+                        <a
+                          href={ss.schedule.googleClassroomUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-emerald-50 text-emerald-700 border border-emerald-300 rounded-md text-xs font-semibold hover:bg-emerald-100 transition-colors"
+                        >
+                          <Video className="w-3.5 h-3.5 text-emerald-600" />
+                          <span>Join Google Classroom</span>
+                          <ExternalLink className="w-3 h-3 text-emerald-500" />
+                        </a>
+                      </div>
+                    ) : (
+                      <p className="text-[11px] text-slate-400 italic mt-1 flex items-center gap-1">
+                        <Video className="w-3 h-3 text-slate-300" />
+                        <span>Classroom link will be posted by faculty</span>
+                      </p>
+                    )}
                     {ss.grade && (
                       <p className="text-xs font-bold text-blue-900 mt-1">
                         Final Modular Grade: {ss.grade} ({ss.passed ? "PASSED" : "FAILED"})
@@ -1011,14 +1165,14 @@ export default function StudentDashboardPage() {
 
                 <div className="p-3 rounded-lg border border-slate-200 bg-slate-50 space-y-1">
                   <span className="text-slate-500 font-medium block flex items-center gap-1.5">
-                    <Building className="w-3.5 h-3.5 text-purple-600" />
-                    <span>Classroom / Room:</span>
+                    <Video className="w-3.5 h-3.5 text-emerald-600" />
+                    <span>Learning Platform:</span>
                   </span>
                   <span className="font-bold text-slate-900 block">
-                    {confirmingSchedule.room || "AVR Center / Online LMS"}
+                    Google Classroom
                   </span>
-                  <span className="text-slate-600 block">
-                    ETEEAP Modular Room
+                  <span className="text-slate-600 block text-xs">
+                    Online Modular Instruction
                   </span>
                 </div>
 
@@ -1238,6 +1392,18 @@ export default function StudentDashboardPage() {
           </div>
         </div>
       )}
+
+      {/* Printable Weekly Schedule Modal */}
+      <PrintableWeeklyScheduleModal
+        isOpen={showWeeklyScheduleModal}
+        onClose={() => setShowWeeklyScheduleModal(false)}
+        user={currentUser}
+        role="STUDENT"
+        schedules={schedules}
+        blocks={blocks}
+        programs={programs}
+        studentEnrollments={studentSchedules}
+      />
     </div>
   );
 }

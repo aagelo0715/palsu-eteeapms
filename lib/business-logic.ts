@@ -369,13 +369,14 @@ export function verifyGraduationAudit(
     .filter((item) => item.isCreditedOrPassed)
     .reduce((sum, item) => sum + item.course.units, 0);
 
-  const totalRequiredUnits = program.totalUnits || 120;
-  const completionPercentage = Math.min(
-    100,
-    Math.round((earnedUnits / totalRequiredUnits) * 100)
-  );
+  // Sum units of the listed courses in this curriculum matrix
+  const curriculumTotalUnits = courses.reduce((sum, c) => sum + (c.units || 0), 0);
+  const totalRequiredUnits = curriculumTotalUnits > 0 ? curriculumTotalUnits : (program.totalUnits || 0);
+  const completionPercentage = totalRequiredUnits > 0
+    ? Math.min(100, Math.round((earnedUnits / totalRequiredUnits) * 100))
+    : 0;
 
-  const allPassed = auditItems.every((item) => item.isCreditedOrPassed);
+  const allPassed = auditItems.length > 0 && auditItems.every((item) => item.isCreditedOrPassed);
   const isClearedForGraduation = allPassed && earnedUnits >= totalRequiredUnits;
 
   return {

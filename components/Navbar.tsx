@@ -44,6 +44,13 @@ export default function Navbar({
               className="h-full w-full object-contain"
             />
           </div>
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white p-0.5 border border-slate-200 shadow-sm hidden sm:flex">
+            <img
+              src="/eteeap-logo.png"
+              alt="ETEEAP Logo"
+              className="h-full w-full object-contain"
+            />
+          </div>
           <div>
             <div className="flex items-center gap-1.5">
               <span className="font-bold text-slate-900 text-base leading-tight tracking-tight">
@@ -67,13 +74,20 @@ export default function Navbar({
           <span>AY 2025-2026</span>
           <span className="text-slate-300">|</span>
           <Layers className="w-3.5 h-3.5 text-emerald-600" />
-          <span className="text-emerald-700 font-semibold">Block 2 Active</span>
+          <span className="text-emerald-700 font-semibold">Block 1 Active (Ongoing)</span>
           <span className="inline-block w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
         </div>
       </div>
 
       {/* Right side: Quick Persona Switcher & Portal launcher */}
       <div className="flex items-center gap-2">
+        <Link
+          href="/apply"
+          title="ETEEAP Online Application Form"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold transition-all shadow-xs"
+        >
+          <span>Apply for ETEEAP</span>
+        </Link>
         <Link
           href="/login"
           title="Go to Login Page"

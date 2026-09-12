@@ -23,7 +23,7 @@ async function main() {
       code: "BSBA-HRM",
       title: "Bachelor of Science in Business Administration major in Human Resource Management",
       description: "CHED-recognized ETEEAP program for working HR professionals.",
-      totalUnits: 120,
+      totalUnits: 24, // 8 courses x 3 units
     },
   });
 
@@ -33,7 +33,7 @@ async function main() {
       code: "BSBA-MM",
       title: "Bachelor of Science in Business Administration major in Marketing Management",
       description: "Accreditation program for sales, marketing, and advertising executives.",
-      totalUnits: 120,
+      totalUnits: 9, // 3 courses x 3 units
     },
   });
 
@@ -43,7 +43,7 @@ async function main() {
       code: "BSPE",
       title: "Bachelor of Science in Physical Education",
       description: "Equivalency degree for coaches, athletic trainers, and PE specialists.",
-      totalUnits: 128,
+      totalUnits: 6, // 2 courses x 3 units
     },
   });
 
@@ -230,10 +230,10 @@ async function main() {
       id: "blk_1",
       academicYearId: ay.id,
       blockNumber: 1,
-      startDate: new Date("2025-08-15"),
-      endDate: new Date("2025-10-30"),
+      startDate: new Date("2025-08-31"),
+      endDate: new Date("2025-10-03"),
       maxSubjects: 5,
-      gradingDeadline: new Date("2025-11-10"),
+      gradingDeadline: new Date("2025-10-17"),
     },
   });
 
@@ -245,8 +245,8 @@ async function main() {
       id: "blk_2",
       academicYearId: ay.id,
       blockNumber: 2,
-      startDate: new Date("2025-11-15"),
-      endDate: new Date("2026-02-28"),
+      startDate: new Date("2025-10-13"),
+      endDate: new Date("2025-12-05"),
       maxSubjects: 5,
       gradingDeadline: futureDeadline,
     },
@@ -259,13 +259,13 @@ async function main() {
     data: {
       id: "sch_1",
       courseId: hrm311.id,
-      blockId: block2.id,
+      blockId: block1.id,
       dayOfWeek: "Monday",
       startTime: "19:00",
       endTime: "21:00",
       teacherId: teacherUser.id,
       maxCapacity: 25,
-      room: "Virtual Executive Room A",
+      room: "Google Classroom",
     },
   });
 
@@ -279,7 +279,7 @@ async function main() {
       endTime: "21:00",
       teacherId: teacherUser.id,
       maxCapacity: 25,
-      room: "Virtual Executive Room B",
+      room: "Google Classroom",
     },
   });
 
@@ -293,7 +293,7 @@ async function main() {
       endTime: "15:00",
       teacherId: teacherUser2.id,
       maxCapacity: 30,
-      room: "AVR Audio-Visual Center",
+      room: "Google Classroom",
     },
   });
 
@@ -307,7 +307,7 @@ async function main() {
       endTime: "17:00",
       teacherId: teacherUser2.id,
       maxCapacity: 25,
-      room: "AVR Audio-Visual Center",
+      room: "Google Classroom",
     },
   });
 
@@ -321,7 +321,7 @@ async function main() {
       endTime: "21:00",
       teacherId: teacherUser.id,
       maxCapacity: 20,
-      room: "Executive Boardroom",
+      room: "Google Classroom",
     },
   });
 
@@ -336,7 +336,7 @@ async function main() {
       endTime: "15:30",
       teacherId: null, // Open for bidding!
       maxCapacity: 20,
-      room: "Seminar Room 3",
+      room: "Google Classroom",
     },
   });
 

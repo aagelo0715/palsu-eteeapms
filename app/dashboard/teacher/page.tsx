@@ -1,7 +1,16 @@
 "use client";
 
 import React, { useState, useEffect, useMemo } from "react";
-import { Schedule, StudentSchedule, User, SubjectBlock } from "@/lib/types";
+import {
+  Schedule,
+  StudentSchedule,
+  User,
+  SubjectBlock,
+  Course,
+  SubjectAssessment,
+  AssessmentStatus,
+  CreditSource,
+} from "@/lib/types";
 import { canTeacherSubmitGrades } from "@/lib/business-logic";
 import {
   BookOpen,
@@ -26,8 +35,21 @@ import {
   RotateCcw,
   ArrowRight,
   FileText,
+  FileCheck,
+  Check,
+  X,
+  ExternalLink,
+  ChevronRight,
+  Briefcase,
+  AlertTriangle,
+  HelpCircle,
+  BadgeCheck,
+  Video,
 } from "lucide-react";
 import PrintableSectionModal from "@/components/PrintableSectionModal";
+import PrintableApplicationModal from "@/components/PrintableApplicationModal";
+import PrintableWeeklyScheduleModal from "@/components/PrintableWeeklyScheduleModal";
+import { Program } from "@/lib/types";
 
 const PHILIPPINE_GRADES = [
   { value: "1.00", label: "1.00 — Excellent (97-100%)", isPassing: true },
@@ -52,10 +74,15 @@ export default function TeacherDashboardPage() {
     (StudentSchedule & { schedule?: Schedule })[]
   >([]);
   const [students, setStudents] = useState<User[]>([]);
+  const [courses, setCourses] = useState<Course[]>([]);
+  const [assessments, setAssessments] = useState<SubjectAssessment[]>([]);
+  const [programs, setPrograms] = useState<Program[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // Tab navigation: 'overview' | 'rosters' | 'grades' | 'schedules'
-  const [activeTab, setActiveTab] = useState<"overview" | "rosters" | "grades" | "schedules">("overview");
+  // Tab navigation: 'overview' | 'rosters' | 'grades' | 'schedules' | 'assessments'
+  const [activeTab, setActiveTab] = useState<
+    "overview" | "rosters" | "grades" | "schedules" | "assessments"
+  >("overview");
 
   // Selected schedule for roster & grade matrix view
   const [selectedScheduleId, setSelectedScheduleId] = useState<string>("");
@@ -63,6 +90,48 @@ export default function TeacherDashboardPage() {
   // Printable section modal state
   const [showPrintModal, setShowPrintModal] = useState(false);
   const [printModalFormType, setPrintModalFormType] = useState<"ROSTER" | "GRADES">("ROSTER");
+
+  // Printable Weekly Schedule modal state
+  const [showWeeklyScheduleModal, setShowWeeklyScheduleModal] = useState(false);
+
+  // Google Classroom link states
+  const [editingClassroomScheduleId, setEditingClassroomScheduleId] = useState<string | null>(null);
+  const [classroomUrlInput, setClassroomUrlInput] = useState("");
+  const [savingClassroomUrl, setSavingClassroomUrl] = useState(false);
+
+  // Handle Save Google Classroom Link
+  const handleSaveClassroomUrl = async (scheduleId: string) => {
+    setSavingClassroomUrl(true);
+    setFeedback(null);
+    try {
+      const res = await fetch("/api/schedules", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          scheduleId,
+          googleClassroomUrl: classroomUrlInput.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.schedule) {
+        setSchedules((prev) =>
+          prev.map((s) => (s.id === scheduleId ? { ...s, googleClassroomUrl: data.schedule.googleClassroomUrl } : s))
+        );
+        setEditingClassroomScheduleId(null);
+        setClassroomUrlInput("");
+        setFeedback({
+          type: "success",
+          msg: "Google Classroom link successfully updated! This link is now visible to all enrolled students.",
+        });
+      } else {
+        setFeedback({ type: "error", msg: data.error || "Failed to update Google Classroom link." });
+      }
+    } catch (err: any) {
+      setFeedback({ type: "error", msg: err.message });
+    } finally {
+      setSavingClassroomUrl(false);
+    }
+  };
 
   // Grade entry inputs: map of studentScheduleId -> grade string
   const [gradeInputs, setGradeInputs] = useState<Record<string, string>>({});
@@ -76,27 +145,60 @@ export default function TeacherDashboardPage() {
   const [admissionFilter, setAdmissionFilter] = useState<"ALL" | "CONFIRMED" | "PENDING_TEACHER" | "PENDING_DIRECTOR">("ALL");
   const [gradeFilter, setGradeFilter] = useState<"ALL" | "UNGRADED" | "GRADED" | "PASSED" | "FAILED">("ALL");
 
+  // Feedback toast
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; msg: string } | null>(null);
+
+  // Accreditation & Faculty Assessment states
+  const [selectedCandidateId, setSelectedCandidateId] = useState<string>("");
+  const [viewingApplicantForm, setViewingApplicantForm] = useState<User | null>(null);
+
+  // Subject Evaluation Modal state
+  const [evaluatingCourse, setEvaluatingCourse] = useState<Course | null>(null);
+  const [evalStatus, setEvalStatus] = useState<AssessmentStatus>("CREDITED");
+  const [evalCreditSource, setEvalCreditSource] = useState<CreditSource>("WORK_PORTFOLIO");
+  const [evalGrade, setEvalGrade] = useState<string>("1.25");
+  const [evalBasis, setEvalBasis] = useState<string>("");
+  const [savingEvaluation, setSavingEvaluation] = useState(false);
+
+  // Synchronize hash with activeTab
+  useEffect(() => {
+    const handleHash = () => {
+      const hash = window.location.hash.replace("#", "");
+      if (["overview", "rosters", "grades", "schedules", "assessments"].includes(hash)) {
+        setActiveTab(hash as any);
+      }
+    };
+    handleHash();
+    window.addEventListener("hashchange", handleHash);
+    return () => window.removeEventListener("hashchange", handleHash);
+  }, []);
 
   const fetchData = async () => {
     try {
-      const [uRes, sRes, bRes, ssRes, stRes] = await Promise.all([
+      const [uRes, sRes, bRes, ssRes, stRes, cRes, aRes, pRes] = await Promise.all([
         fetch("/api/auth/session"),
         fetch("/api/schedules"),
         fetch("/api/blocks"),
         fetch("/api/enrollments"),
         fetch("/api/users?role=STUDENT"),
+        fetch("/api/courses"),
+        fetch("/api/assessments"),
+        fetch("/api/programs"),
       ]);
 
-      const [uData, sData, bData, ssData, stData] = await Promise.all([
+      const [uData, sData, bData, ssData, stData, cData, aData, pData] = await Promise.all([
         uRes.json(),
         sRes.json(),
         bRes.json(),
         ssRes.json(),
         stRes.json(),
+        cRes.json(),
+        aRes.json(),
+        pRes.json(),
       ]);
 
       if (uData.user) setCurrentUser(uData.user);
+      if (pData.programs) setPrograms(pData.programs);
       if (sData.schedules) {
         setSchedules(sData.schedules);
         // Default select teacher's first assigned schedule or first available
@@ -118,6 +220,8 @@ export default function TeacherDashboardPage() {
         setSavedGrades(initialGrades);
       }
       if (stData.users) setStudents(stData.users);
+      if (cData.courses) setCourses(cData.courses);
+      if (aData.assessments) setAssessments(aData.assessments);
     } catch (err) {
       console.error(err);
     } finally {
@@ -485,6 +589,129 @@ export default function TeacherDashboardPage() {
     }).length;
   }, [roster, gradeInputs, savedGrades]);
 
+  // Candidate Accreditation & Assessment computed data (strictly scoped to this assessor)
+  const assignedCandidates = useMemo(() => {
+    if (!currentUser) return [];
+    return students.filter((s) => s.assignedAssessorId === currentUser.id);
+  }, [students, currentUser]);
+
+  const selectedCandidate = useMemo(() => {
+    if (assignedCandidates.length === 0) return null;
+    return (
+      assignedCandidates.find((c) => c.id === selectedCandidateId) ||
+      assignedCandidates[0]
+    );
+  }, [assignedCandidates, selectedCandidateId]);
+
+  const candidateCourses = useMemo(() => {
+    if (!selectedCandidate) return [];
+    const progId = selectedCandidate.programId || "prog_hrm";
+    return courses.filter((c) => c.programId === progId);
+  }, [courses, selectedCandidate]);
+
+  const candidateAssessments = useMemo(() => {
+    if (!selectedCandidate) return [];
+    return assessments.filter((a) => a.studentId === selectedCandidate.id);
+  }, [assessments, selectedCandidate]);
+
+  const candidateCreditedAssessments = useMemo(() => {
+    return candidateAssessments.filter((a) => a.status === "CREDITED");
+  }, [candidateAssessments]);
+
+  const candidateCreditedCount = candidateCreditedAssessments.length;
+
+  const candidateToTakeCount = useMemo(() => {
+    return candidateAssessments.filter((a) => a.status === "TO_TAKE").length;
+  }, [candidateAssessments]);
+
+  const candidateCreditedUnits = useMemo(() => {
+    return candidateCreditedAssessments.reduce((sum, a) => {
+      const c = courses.find((course) => course.id === a.courseId);
+      return sum + (c?.units || 3);
+    }, 0);
+  }, [candidateCreditedAssessments, courses]);
+
+  const candidateRequiredUnits = useMemo(() => {
+    return candidateCourses.reduce((sum, c) => sum + (c.units || 0), 0);
+  }, [candidateCourses]);
+
+  const handleOpenEvaluationModal = (course: Course) => {
+    const existing = candidateAssessments.find((a) => a.courseId === course.id);
+    if (existing) {
+      setEvalStatus(existing.status);
+      setEvalCreditSource(
+        (existing.creditSource as CreditSource) || "WORK_PORTFOLIO"
+      );
+      setEvalGrade(existing.grade || "1.25");
+      setEvalBasis(existing.basisExperience || "");
+    } else {
+      setEvalStatus("CREDITED");
+      setEvalCreditSource("WORK_PORTFOLIO");
+      setEvalGrade("1.25");
+      setEvalBasis("");
+    }
+    setEvaluatingCourse(course);
+  };
+
+  const handleSaveAssessment = async () => {
+    if (!selectedCandidate || !evaluatingCourse || !currentUser) return;
+    if (evalStatus === "CREDITED" && !evalBasis.trim()) {
+      setFeedback({
+        type: "error",
+        msg: "Please provide the Basis of Experience / Competency Justification to credit this subject.",
+      });
+      return;
+    }
+
+    setSavingEvaluation(true);
+    try {
+      const res = await fetch("/api/assessments", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          studentId: selectedCandidate.id,
+          courseId: evaluatingCourse.id,
+          assessorId: currentUser.id,
+          status: evalStatus,
+          creditSource: evalStatus === "CREDITED" ? evalCreditSource : null,
+          grade: evalStatus === "CREDITED" ? evalGrade : null,
+          basisExperience: evalBasis.trim() || null,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.assessment) {
+        setAssessments((prev) => {
+          const filtered = prev.filter(
+            (a) =>
+              !(
+                a.studentId === selectedCandidate.id &&
+                a.courseId === evaluatingCourse.id
+              )
+          );
+          return [...filtered, data.assessment];
+        });
+        setEvaluatingCourse(null);
+        setFeedback({
+          type: "success",
+          msg: `Successfully ${
+            evalStatus === "CREDITED"
+              ? `credited ${evaluatingCourse.code} with Grade ${evalGrade}`
+              : `updated ${evaluatingCourse.code} as TO BE TAKEN`
+          } for ${selectedCandidate.name}!`,
+        });
+      } else {
+        setFeedback({
+          type: "error",
+          msg: data.error || "Failed to save subject assessment.",
+        });
+      }
+    } catch (err: any) {
+      setFeedback({ type: "error", msg: err.message });
+    } finally {
+      setSavingEvaluation(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       {/* Top Banner */}
@@ -547,6 +774,12 @@ export default function TeacherDashboardPage() {
       <div className="flex border-b border-slate-200 gap-2 overflow-x-auto pb-1">
         {[
           { id: "overview", label: "Workload Overview", icon: Layers },
+          {
+            id: "assessments",
+            label: `Accreditation & Assessments (${assignedCandidates.length})`,
+            icon: Award,
+            highlight: assignedCandidates.length > 0,
+          },
           { id: "rosters", label: "Class Rosters", icon: Users },
           { id: "grades", label: "Grade Entry Matrix", icon: Award },
           { id: "schedules", label: "Schedules & Open Bidding", icon: Clock },
@@ -556,14 +789,21 @@ export default function TeacherDashboardPage() {
           return (
             <button
               key={tab.id}
-              onClick={() => setActiveTab(tab.id as any)}
+              onClick={() => {
+                setActiveTab(tab.id as any);
+                if (typeof window !== "undefined") {
+                  window.location.hash = tab.id;
+                }
+              }}
               className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs font-bold transition-all border whitespace-nowrap ${
                 isActive
                   ? "bg-blue-900 text-white border-blue-900 shadow-sm"
+                  : tab.highlight
+                  ? "bg-amber-50 text-amber-900 border-amber-300 hover:bg-amber-100"
                   : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:text-slate-900"
               }`}
             >
-              <Icon className={`w-4 h-4 ${isActive ? "text-amber-400" : "text-slate-400"}`} />
+              <Icon className={`w-4 h-4 ${isActive ? "text-amber-400" : tab.highlight ? "text-amber-600" : "text-slate-400"}`} />
               <span>{tab.label}</span>
               {tab.id === "grades" && unsavedGradesCount > 0 && (
                 <span className="ml-1 px-1.5 py-0.2 rounded-full bg-amber-400 text-slate-950 text-[10px] font-black">
@@ -579,7 +819,7 @@ export default function TeacherDashboardPage() {
       {activeTab === "overview" && (
         <div className="space-y-6">
           {/* Workload Summary KPI Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
             <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm space-y-1">
               <div className="flex items-center justify-between text-slate-500">
                 <span className="text-xs font-bold uppercase tracking-wider">My Teaching Classes</span>
@@ -608,7 +848,7 @@ export default function TeacherDashboardPage() {
 
             <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm space-y-1">
               <div className="flex items-center justify-between text-slate-500">
-                <span className="text-xs font-bold uppercase tracking-wider">Pending Admissions (Key 2)</span>
+                <span className="text-xs font-bold uppercase tracking-wider">Pending Admissions</span>
                 <KeyRound className="w-4 h-4 text-amber-500" />
               </div>
               <div className="text-2xl font-black text-amber-700">
@@ -640,6 +880,25 @@ export default function TeacherDashboardPage() {
                 />
               </div>
             </div>
+
+            <div
+              onClick={() => {
+                setActiveTab("assessments");
+                if (typeof window !== "undefined") window.location.hash = "assessments";
+              }}
+              className="rounded-xl border border-amber-200 bg-amber-50/60 hover:bg-amber-100/70 p-4 shadow-sm space-y-1 cursor-pointer transition-all hover:border-amber-300"
+            >
+              <div className="flex items-center justify-between text-amber-900">
+                <span className="text-xs font-bold uppercase tracking-wider">Assigned Candidates</span>
+                <Award className="w-4 h-4 text-amber-600" />
+              </div>
+              <div className="text-2xl font-black text-amber-900">
+                {assignedCandidates.length}
+              </div>
+              <p className="text-[11px] text-amber-800 font-semibold">
+                Candidates in your accreditation queue →
+              </p>
+            </div>
           </div>
 
           {/* Active Grading Period Alert */}
@@ -670,7 +929,7 @@ export default function TeacherDashboardPage() {
 
           {/* Section: My Teaching Schedules */}
           <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-            <div className="p-5 border-b border-slate-200 bg-slate-50/80 flex items-center justify-between">
+            <div className="p-5 border-b border-slate-200 bg-slate-50/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h3 className="font-bold text-slate-900 text-base flex items-center gap-2">
                   <BookOpen className="w-5 h-5 text-blue-900" />
@@ -681,9 +940,19 @@ export default function TeacherDashboardPage() {
                 </p>
               </div>
 
-              <span className="text-xs font-bold px-3 py-1 rounded-full bg-blue-100 text-blue-900 border border-blue-200">
-                {myAssignedSchedules.length} Assigned Class{myAssignedSchedules.length === 1 ? "" : "es"}
-              </span>
+              <div className="flex items-center gap-2 self-start sm:self-auto">
+                <button
+                  onClick={() => setShowWeeklyScheduleModal(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-blue-300 hover:border-blue-500 text-blue-900 text-xs font-bold shadow-xs transition-all hover:bg-blue-50"
+                  title="Print Official Weekly Class Schedule (Sunday to Saturday)"
+                >
+                  <Printer className="w-3.5 h-3.5 text-blue-700" />
+                  <span>Print Weekly Schedule</span>
+                </button>
+                <span className="text-xs font-bold px-3 py-1 rounded-full bg-blue-100 text-blue-900 border border-blue-200">
+                  {myAssignedSchedules.length} Assigned Class{myAssignedSchedules.length === 1 ? "" : "es"}
+                </span>
+              </div>
             </div>
 
             {myAssignedSchedules.length === 0 ? (
@@ -740,9 +1009,9 @@ export default function TeacherDashboardPage() {
                           <span>• {s.startTime} – {s.endTime}</span>
                         </div>
                         <div className="flex items-center justify-between text-slate-600 text-[11px]">
-                          <span className="flex items-center gap-1.5">
-                            <Building className="w-3 h-3 text-slate-400" />
-                            <span>{s.room}</span>
+                          <span className="flex items-center gap-1.5 text-emerald-800 font-semibold">
+                            <Video className="w-3 h-3 text-emerald-600" />
+                            <span>Google Classroom</span>
                           </span>
                           <span className="font-semibold text-purple-700">
                             Admissions: {admittedCount}/{enrolledCount} Admitted
@@ -754,6 +1023,75 @@ export default function TeacherDashboardPage() {
                             {gradedCount} / {enrolledCount} ({enrolledCount > 0 ? Math.round((gradedCount / enrolledCount) * 100) : 0}%)
                           </span>
                         </div>
+                      </div>
+
+                      {/* Google Classroom Link Box */}
+                      <div className="rounded-lg bg-emerald-50/70 border border-emerald-200 p-2.5 text-xs space-y-1.5">
+                        <div className="flex items-center justify-between">
+                          <span className="font-bold text-emerald-950 flex items-center gap-1.5 text-[11px]">
+                            <Video className="w-3.5 h-3.5 text-emerald-700" />
+                            <span>Google Classroom Link</span>
+                          </span>
+                          {editingClassroomScheduleId === s.id ? (
+                            <button
+                              onClick={() => {
+                                setEditingClassroomScheduleId(null);
+                                setClassroomUrlInput("");
+                              }}
+                              className="text-[10px] text-slate-500 hover:text-slate-800 font-semibold"
+                            >
+                              Cancel
+                            </button>
+                          ) : (
+                            <button
+                              onClick={() => {
+                                setEditingClassroomScheduleId(s.id);
+                                setClassroomUrlInput(s.googleClassroomUrl || "");
+                              }}
+                              className="text-[10px] text-emerald-800 hover:text-emerald-950 font-bold underline"
+                            >
+                              {s.googleClassroomUrl ? "Edit Link" : "+ Add Link"}
+                            </button>
+                          )}
+                        </div>
+
+                        {editingClassroomScheduleId === s.id ? (
+                          <div className="flex items-center gap-1.5 pt-1">
+                            <input
+                              type="url"
+                              placeholder="https://classroom.google.com/c/..."
+                              value={classroomUrlInput}
+                              onChange={(e) => setClassroomUrlInput(e.target.value)}
+                              className="flex-1 px-2.5 py-1 text-xs rounded border border-emerald-300 bg-white text-slate-900 focus:ring-1 focus:ring-emerald-500 focus:outline-hidden font-medium"
+                            />
+                            <button
+                              onClick={() => handleSaveClassroomUrl(s.id)}
+                              disabled={savingClassroomUrl}
+                              className="px-2.5 py-1 text-[11px] font-bold bg-emerald-700 hover:bg-emerald-800 text-white rounded shadow-xs disabled:opacity-50"
+                            >
+                              {savingClassroomUrl ? "Saving..." : "Save"}
+                            </button>
+                          </div>
+                        ) : s.googleClassroomUrl ? (
+                          <div className="flex items-center justify-between gap-2 pt-0.5">
+                            <a
+                              href={s.googleClassroomUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="font-semibold text-emerald-800 hover:text-emerald-950 underline text-[11px] flex items-center gap-1 truncate max-w-[200px] sm:max-w-xs"
+                            >
+                              <span className="truncate">{s.googleClassroomUrl}</span>
+                              <ExternalLink className="w-3 h-3 shrink-0" />
+                            </a>
+                            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-200 text-emerald-900 shrink-0">
+                              Active for Students
+                            </span>
+                          </div>
+                        ) : (
+                          <p className="text-[11px] text-slate-500 italic">
+                            No Google Classroom link set. Click "+ Add Link" to assign URL for your students.
+                          </p>
+                        )}
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2 pt-1">
@@ -815,6 +1153,420 @@ export default function TeacherDashboardPage() {
               </div>
             )}
           </div>
+        </div>
+      )}
+
+      {/* TAB: ACCREDITATION & ASSESSMENTS */}
+      {activeTab === "assessments" && (
+        <div className="space-y-6" id="assessments">
+          {/* Header Card */}
+          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div>
+                <div className="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-300 text-xs font-bold mb-1">
+                  <Award className="w-3.5 h-3.5 text-amber-600" />
+                  <span>PalSU Faculty Assessor Workstation</span>
+                </div>
+                <h2 className="text-xl font-black text-slate-900">
+                  ETEEAP Competency Accreditation &amp; Subject Crediting
+                </h2>
+                <p className="text-xs text-slate-600 mt-1 max-w-2xl">
+                  Conduct in-depth competency evaluation for assigned candidates. Credit curriculum subjects based on verified work experience or prior college TOR, assign official Philippine grades (1.00 - 3.00), and record formal Basis of Experience justifications for CHED accreditation.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <span className="px-3 py-1.5 rounded-lg bg-blue-50 border border-blue-200 text-blue-900 text-xs font-black flex items-center gap-1.5 shadow-2xs">
+                  <Users className="w-4 h-4 text-blue-700" />
+                  <span>
+                    {assignedCandidates.length} Assigned {assignedCandidates.length === 1 ? "Candidate" : "Candidates"}
+                  </span>
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* If No Candidates Assigned */}
+          {assignedCandidates.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50/70 p-12 text-center space-y-4">
+              <div className="w-16 h-16 rounded-2xl bg-amber-100 border border-amber-200 text-amber-700 flex items-center justify-center mx-auto shadow-xs">
+                <Award className="w-8 h-8" />
+              </div>
+              <div className="max-w-md mx-auto space-y-1">
+                <h3 className="text-lg font-bold text-slate-900">
+                  No Candidates Assigned to You Yet
+                </h3>
+                <p className="text-xs text-slate-500 leading-relaxed">
+                  Only candidates specifically assigned to you by the ETEEAP Director after completing their initial interview will appear in your evaluation queue.
+                </p>
+              </div>
+              <div className="pt-2">
+                <button
+                  onClick={() => setActiveTab("schedules")}
+                  className="px-4 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold shadow-xs transition-all inline-flex items-center gap-2"
+                >
+                  <Clock className="w-4 h-4 text-amber-400" />
+                  <span>Browse Modular Teaching Schedules</span>
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-6">
+              {/* Multi-Candidate Selector Pills if more than 1 assigned */}
+              {assignedCandidates.length > 1 && (
+                <div className="flex items-center gap-2 overflow-x-auto pb-1">
+                  <span className="text-xs font-bold text-slate-500 uppercase tracking-wider shrink-0 flex items-center gap-1">
+                    <Users className="w-3.5 h-3.5" />
+                    <span>Select Candidate:</span>
+                  </span>
+                  {assignedCandidates.map((cand) => {
+                    const isSelected = selectedCandidate?.id === cand.id;
+                    return (
+                      <button
+                        key={cand.id}
+                        onClick={() => setSelectedCandidateId(cand.id)}
+                        className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all border whitespace-nowrap flex items-center gap-2 ${
+                          isSelected
+                            ? "bg-blue-900 text-white border-blue-900 shadow-xs"
+                            : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
+                        }`}
+                      >
+                        <div
+                          className={`w-2 h-2 rounded-full ${
+                            isSelected ? "bg-amber-400" : "bg-blue-500"
+                          }`}
+                        />
+                        <span>{cand.name}</span>
+                        {cand.studentIdNumber && (
+                          <span
+                            className={`text-[10px] font-mono px-1.5 py-0.2 rounded ${
+                              isSelected
+                                ? "bg-blue-800 text-blue-200"
+                                : "bg-slate-100 text-slate-600"
+                            }`}
+                          >
+                            {cand.studentIdNumber}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Selected Candidate Profile & Interview Details Card */}
+              {selectedCandidate && (
+                <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
+                  <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-5">
+                    {/* Left: Candidate Info */}
+                    <div className="flex items-start gap-4">
+                      <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-blue-900 to-indigo-900 text-white flex items-center justify-center font-black text-xl shadow-md shrink-0">
+                        {selectedCandidate.name
+                          ? selectedCandidate.name
+                              .split(" ")
+                              .map((n) => n[0])
+                              .slice(0, 2)
+                              .join("")
+                          : "ET"}
+                      </div>
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="text-lg font-black text-slate-900">
+                            {selectedCandidate.name}
+                          </h3>
+                          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-blue-100 text-blue-900 border border-blue-300">
+                            {selectedCandidate.enrollmentStatus || "FOR_ASSESSMENT"}
+                          </span>
+                          {selectedCandidate.studentIdNumber && (
+                            <span className="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-slate-100 text-slate-800 border border-slate-200">
+                              ID: {selectedCandidate.studentIdNumber}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs font-semibold text-slate-600">
+                          {selectedCandidate.email}
+                          {selectedCandidate.applicantEmail &&
+                            selectedCandidate.applicantEmail !== selectedCandidate.email && (
+                              <span className="text-slate-400">
+                                {" "}
+                                • App: {selectedCandidate.applicantEmail}
+                              </span>
+                            )}
+                        </p>
+                        <p className="text-xs text-blue-950 font-bold flex items-center gap-1.5 pt-0.5">
+                          <GraduationCap className="w-3.5 h-3.5 text-blue-700" />
+                          <span>
+                            {selectedCandidate.programId === "prog_hrm"
+                              ? `BSBA major in Human Resource Management (${candidateRequiredUnits} Units)`
+                              : `${selectedCandidate.programId?.toUpperCase() || "BSBA - HRM"} (${candidateRequiredUnits} Units)`}
+                          </span>
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Middle: Director Initial Interview Schedule & Notes */}
+                    <div className="rounded-xl border border-amber-200 bg-amber-50/50 p-3.5 text-xs space-y-1.5 lg:max-w-md w-full">
+                      <div className="flex items-center justify-between text-amber-900 font-bold border-b border-amber-200/60 pb-1">
+                        <span className="flex items-center gap-1.5">
+                          <Calendar className="w-3.5 h-3.5 text-amber-700" />
+                          <span>Director Initial Interview</span>
+                        </span>
+                        <span className="text-[11px] font-semibold text-amber-800">
+                          {selectedCandidate.interviewDate || "Completed"}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2 text-[11px] text-slate-700">
+                        <div>
+                          <span className="text-slate-400 block text-[10px]">Time:</span>
+                          <span className="font-semibold text-slate-900">
+                            {selectedCandidate.interviewTime || "09:00 AM - 10:00 AM"}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-slate-400 block text-[10px]">Venue / Mode:</span>
+                          <span className="font-semibold text-slate-900 line-clamp-1">
+                            {selectedCandidate.interviewVenue || "PalSU ETEEAP Office"}
+                          </span>
+                        </div>
+                      </div>
+                      {selectedCandidate.interviewNotes && (
+                        <div className="pt-1 border-t border-amber-200/40 text-[11px] text-slate-600 italic">
+                          "{selectedCandidate.interviewNotes}"
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Right: View Full Form Button */}
+                    <div className="flex flex-col gap-2 shrink-0">
+                      <button
+                        onClick={() => setViewingApplicantForm(selectedCandidate)}
+                        className="px-4 py-2.5 rounded-xl bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold shadow-sm transition-all flex items-center justify-center gap-2 hover:shadow-md"
+                      >
+                        <FileText className="w-4 h-4 text-amber-400" />
+                        <span>View Complete Application Form</span>
+                        <ExternalLink className="w-3.5 h-3.5 text-blue-300" />
+                      </button>
+                      <p className="text-[10px] text-slate-400 text-center">
+                        Inspect verified 7-part CHED form &amp; CV
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Candidate Accreditation Metrics */}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3 border-t border-slate-100">
+                    <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                        Curriculum Courses
+                      </div>
+                      <div className="text-xl font-black text-slate-900 mt-0.5">
+                        {candidateCourses.length}
+                      </div>
+                      <div className="text-[10px] text-slate-400">Total subjects in degree</div>
+                    </div>
+
+                    <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200">
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-800">
+                        Credited (Waived)
+                      </div>
+                      <div className="text-xl font-black text-emerald-700 mt-0.5">
+                        {candidateCreditedCount}
+                      </div>
+                      <div className="text-[10px] text-emerald-600">
+                        {candidateCreditedUnits} Earned Units
+                      </div>
+                    </div>
+
+                    <div className="p-3 rounded-lg bg-amber-50 border border-amber-200">
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-amber-800">
+                        To Be Taken
+                      </div>
+                      <div className="text-xl font-black text-amber-700 mt-0.5">
+                        {candidateToTakeCount}
+                      </div>
+                      <div className="text-[10px] text-amber-600">Must enroll in classes</div>
+                    </div>
+
+                    <div className="p-3 rounded-lg bg-purple-50 border border-purple-200">
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-purple-800">
+                        Pending Assessment
+                      </div>
+                      <div className="text-xl font-black text-purple-700 mt-0.5">
+                        {Math.max(
+                          0,
+                          candidateCourses.length - candidateCreditedCount - candidateToTakeCount
+                        )}
+                      </div>
+                      <div className="text-[10px] text-purple-600">Requires your evaluation</div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Course Matrix & Subject Crediting Table */}
+              <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+                <div className="p-5 border-b border-slate-200 bg-slate-50/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <h3 className="font-bold text-slate-900 text-base flex items-center gap-2">
+                      <BookOpen className="w-5 h-5 text-blue-900" />
+                      <span>Degree Curriculum Subjects &amp; Competency Equivalency Matrix</span>
+                    </h3>
+                    <p className="text-xs text-slate-500">
+                      Credit subjects via Prior Learning / Work Experience Portfolio or Previous College TOR with official grades.
+                    </p>
+                  </div>
+
+                  <span className="text-xs font-bold px-3 py-1 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300 self-start sm:self-auto">
+                    {candidateCreditedUnits} / {candidateRequiredUnits} Units Credited
+                  </span>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-slate-50 text-slate-600 uppercase tracking-wider font-bold border-b border-slate-200">
+                      <tr>
+                        <th className="px-5 py-3">Course Code &amp; Title</th>
+                        <th className="px-5 py-3 text-center">Units</th>
+                        <th className="px-5 py-3 text-center">Equivalency Status</th>
+                        <th className="px-5 py-3 text-center">Official Grade</th>
+                        <th className="px-5 py-3">Credit Source &amp; Competency Justification</th>
+                        <th className="px-5 py-3 text-right">Faculty Action</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {candidateCourses.length === 0 ? (
+                        <tr>
+                          <td colSpan={6} className="px-5 py-8 text-center text-slate-400">
+                            No curriculum courses loaded for this candidate's program.
+                          </td>
+                        </tr>
+                      ) : (
+                        candidateCourses.map((course) => {
+                          const assessment = candidateAssessments.find(
+                            (a) => a.courseId === course.id
+                          );
+                          const isCredited = assessment?.status === "CREDITED";
+                          const isToTake = assessment?.status === "TO_TAKE";
+
+                          return (
+                            <tr key={course.id} className="hover:bg-slate-50/70 transition-colors">
+                              {/* Course Code & Title */}
+                              <td className="px-5 py-3.5">
+                                <div className="font-black text-slate-900 text-sm">
+                                  {course.code}
+                                </div>
+                                <div className="font-semibold text-slate-800">
+                                  {course.title}
+                                </div>
+                                {course.prerequisiteCourseId && (
+                                  <div className="text-[10px] text-slate-400 mt-0.5">
+                                    Prerequisite: {course.prerequisiteCourse?.code || "Required"}
+                                  </div>
+                                )}
+                              </td>
+
+                              {/* Units */}
+                              <td className="px-5 py-3.5 text-center">
+                                <span className="inline-block px-2 py-0.5 rounded font-black bg-blue-50 text-blue-900 border border-blue-200 text-xs">
+                                  {course.units}
+                                </span>
+                              </td>
+
+                              {/* Status */}
+                              <td className="px-5 py-3.5 text-center">
+                                {isCredited ? (
+                                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-black bg-emerald-100 text-emerald-900 border border-emerald-300">
+                                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                                    <span>CREDITED</span>
+                                  </span>
+                                ) : isToTake ? (
+                                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-black bg-amber-100 text-amber-900 border border-amber-300">
+                                    <Clock className="w-3.5 h-3.5 text-amber-600" />
+                                    <span>TO BE TAKEN</span>
+                                  </span>
+                                ) : (
+                                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-200">
+                                    <span>PENDING EVALUATION</span>
+                                  </span>
+                                )}
+                              </td>
+
+                              {/* Grade */}
+                              <td className="px-5 py-3.5 text-center">
+                                {isCredited && assessment?.grade ? (
+                                  <span className="inline-block px-2.5 py-1 rounded-md font-black bg-emerald-50 text-emerald-800 border border-emerald-300 text-sm font-mono">
+                                    {assessment.grade}
+                                  </span>
+                                ) : (
+                                  <span className="text-slate-400 font-mono">—</span>
+                                )}
+                              </td>
+
+                              {/* Basis of Experience / Justification */}
+                              <td className="px-5 py-3.5 max-w-xs">
+                                {isCredited ? (
+                                  <div className="space-y-1">
+                                    <div className="flex items-center gap-1.5">
+                                      {assessment.creditSource === "PREVIOUS_TOR" ? (
+                                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-100 text-indigo-900 border border-indigo-200">
+                                          <FileText className="w-3 h-3 text-indigo-700" />
+                                          <span>Previous College TOR</span>
+                                        </span>
+                                      ) : (
+                                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-900 border border-emerald-200">
+                                          <Briefcase className="w-3 h-3 text-emerald-700" />
+                                          <span>Work Experience Portfolio</span>
+                                        </span>
+                                      )}
+                                    </div>
+                                    <p className="text-slate-600 text-[11px] leading-relaxed line-clamp-2">
+                                      {assessment.basisExperience ||
+                                        "Assessor verified candidate competency portfolio meets CHED ETEEAP criteria."}
+                                    </p>
+                                  </div>
+                                ) : isToTake ? (
+                                  <div className="text-slate-500 text-[11px] italic line-clamp-2">
+                                    {assessment?.basisExperience ||
+                                      "Must complete classroom/modular instructions."}
+                                  </div>
+                                ) : (
+                                  <span className="text-slate-400 italic text-[11px]">
+                                    Awaiting assessor evaluation
+                                  </span>
+                                )}
+                              </td>
+
+                              {/* Action */}
+                              <td className="px-5 py-3.5 text-right">
+                                <button
+                                  onClick={() => handleOpenEvaluationModal(course)}
+                                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all shadow-2xs inline-flex items-center gap-1.5 ${
+                                    assessment
+                                      ? "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 hover:border-blue-300"
+                                      : "bg-blue-900 hover:bg-blue-800 text-white"
+                                  }`}
+                                >
+                                  {assessment ? (
+                                    <>
+                                      <span>Edit Evaluation</span>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                                      <span>Credit / Evaluate</span>
+                                    </>
+                                  )}
+                                </button>
+                              </td>
+                            </tr>
+                          );
+                        })
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -1353,7 +2105,7 @@ export default function TeacherDashboardPage() {
                 <span>Teaching Schedules &amp; Open Modular Bidding</span>
               </h3>
               <p className="text-xs text-slate-500">
-                Browse available modular class schedules and claim teaching assignments for Block 2.
+                Browse available modular class schedules and claim teaching assignments for upcoming blocks.
               </p>
             </div>
 
@@ -1426,6 +2178,240 @@ export default function TeacherDashboardPage() {
         schedule={activeSchedule || null}
         enrolledStudents={roster}
         initialFormType={printModalFormType}
+      />
+
+      {/* Subject Evaluation & Competency Justification Modal */}
+      {evaluatingCourse && selectedCandidate && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-xl w-full border border-slate-200 overflow-hidden my-8 animate-in fade-in zoom-in-95 duration-150">
+            {/* Modal Header */}
+            <div className="p-5 border-b border-slate-200 bg-gradient-to-r from-blue-950 to-indigo-900 text-white flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="p-2 rounded-xl bg-amber-400 text-slate-950 font-black">
+                  <Award className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-extrabold text-base leading-tight">
+                    Course Accreditation &amp; Evaluation
+                  </h3>
+                  <p className="text-xs text-blue-200 mt-0.5">
+                    {evaluatingCourse.code} • {evaluatingCourse.title} ({evaluatingCourse.units} Units)
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setEvaluatingCourse(null)}
+                className="p-1.5 rounded-lg text-white/70 hover:text-white hover:bg-white/10 transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Modal Body */}
+            <div className="p-6 space-y-5 text-xs">
+              {/* Candidate Banner */}
+              <div className="p-3 rounded-xl bg-blue-50/70 border border-blue-200 flex items-center justify-between">
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-blue-600 block">
+                    Assessing Candidate
+                  </span>
+                  <span className="font-black text-slate-900 text-sm">
+                    {selectedCandidate.name}
+                  </span>
+                </div>
+                <span className="px-2 py-0.5 rounded-md text-[11px] font-mono font-bold bg-white text-blue-900 border border-blue-200">
+                  {selectedCandidate.studentIdNumber || selectedCandidate.applicantEmail || "Candidate"}
+                </span>
+              </div>
+
+              {/* Status Selector Tiles */}
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-slate-700 uppercase tracking-wider block">
+                  Accreditation Decision *
+                </label>
+                <div className="grid grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setEvalStatus("CREDITED")}
+                    className={`p-3.5 rounded-xl border text-left transition-all ${
+                      evalStatus === "CREDITED"
+                        ? "bg-emerald-50 border-emerald-500 ring-2 ring-emerald-500/20 shadow-xs"
+                        : "bg-white border-slate-200 hover:border-slate-300"
+                    }`}
+                  >
+                    <div className="flex items-center gap-2 font-black text-sm text-emerald-950">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                      <span>Credit Subject (Waive)</span>
+                    </div>
+                    <p className="text-[11px] text-slate-600 mt-1">
+                      Grant course units based on verified competency, work portfolio, or previous TOR.
+                    </p>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setEvalStatus("TO_TAKE")}
+                    className={`p-3.5 rounded-xl border text-left transition-all ${
+                      evalStatus === "TO_TAKE"
+                        ? "bg-amber-50 border-amber-500 ring-2 ring-amber-500/20 shadow-xs"
+                        : "bg-white border-slate-200 hover:border-slate-300"
+                    }`}
+                  >
+                    <div className="flex items-center gap-2 font-black text-sm text-amber-950">
+                      <Clock className="w-4 h-4 text-amber-600" />
+                      <span>Require Subject (To Take)</span>
+                    </div>
+                    <p className="text-[11px] text-slate-600 mt-1">
+                      Candidate must enroll and complete class sessions in PalSU modular blocks.
+                    </p>
+                  </button>
+                </div>
+              </div>
+
+              {/* If CREDITED: Source, Grade, and Basis */}
+              {evalStatus === "CREDITED" && (
+                <>
+                  {/* Credit Source */}
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold text-slate-700 uppercase tracking-wider block">
+                      Credit Source *
+                    </label>
+                    <div className="grid grid-cols-2 gap-3">
+                      <button
+                        type="button"
+                        onClick={() => setEvalCreditSource("WORK_PORTFOLIO")}
+                        className={`p-3 rounded-lg border text-left transition-all flex items-center gap-2 ${
+                          evalCreditSource === "WORK_PORTFOLIO"
+                            ? "bg-blue-50 border-blue-500 text-blue-950 font-bold shadow-2xs"
+                            : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50"
+                        }`}
+                      >
+                        <Briefcase className="w-4 h-4 text-blue-700 shrink-0" />
+                        <span>Work Experience Portfolio</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setEvalCreditSource("PREVIOUS_TOR")}
+                        className={`p-3 rounded-lg border text-left transition-all flex items-center gap-2 ${
+                          evalCreditSource === "PREVIOUS_TOR"
+                            ? "bg-indigo-50 border-indigo-500 text-indigo-950 font-bold shadow-2xs"
+                            : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50"
+                        }`}
+                      >
+                        <FileText className="w-4 h-4 text-indigo-700 shrink-0" />
+                        <span>Previous College TOR</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Equivalent Grade */}
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold text-slate-700 uppercase tracking-wider block">
+                      Equivalent Numerical Grade (Philippine Grading Scale) *
+                    </label>
+                    <select
+                      value={evalGrade}
+                      onChange={(e) => setEvalGrade(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 font-bold text-slate-900 bg-white focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-xs"
+                    >
+                      {PHILIPPINE_GRADES.filter((g) => g.isPassing).map((g) => (
+                        <option key={g.value} value={g.value}>
+                          {g.label}
+                        </option>
+                      ))}
+                    </select>
+                    <p className="text-[11px] text-slate-500">
+                      Official passing grade entered on the student's ETEEAP Certificate of Credit.
+                    </p>
+                  </div>
+
+                  {/* Basis of Experience / Competency Justification */}
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold text-slate-700 uppercase tracking-wider block">
+                      Basis of Experience / Competency Justification *
+                    </label>
+                    <textarea
+                      rows={4}
+                      value={evalBasis}
+                      onChange={(e) => setEvalBasis(e.target.value)}
+                      placeholder="Detail the candidate's specific work responsibilities, verified portfolios, industry certifications, years in role, or past academic achievements that demonstrate mastery of course outcomes..."
+                      className="w-full p-3 rounded-xl border border-slate-300 text-xs font-medium text-slate-800 placeholder-slate-400 focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    />
+                    <div className="rounded-lg bg-amber-50 p-2.5 border border-amber-200 text-[11px] text-amber-900 flex items-start gap-2">
+                      <ShieldAlert className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                      <span>
+                        This justification becomes part of the permanent ETEEAP Accreditation Portfolio and is audited by CHED.
+                      </span>
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {/* If TO_TAKE: Optional Curricular Guidance */}
+              {evalStatus === "TO_TAKE" && (
+                <div className="space-y-1.5">
+                  <label className="text-xs font-bold text-slate-700 uppercase tracking-wider block">
+                    Curricular Guidance &amp; Enrollment Notes (Optional)
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={evalBasis}
+                    onChange={(e) => setEvalBasis(e.target.value)}
+                    placeholder="Provide specific instructions or modular topics the candidate should prioritize when enrolling in this class..."
+                    className="w-full p-3 rounded-xl border border-slate-300 text-xs font-medium text-slate-800 placeholder-slate-400 focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  />
+                </div>
+              )}
+            </div>
+
+            {/* Modal Footer */}
+            <div className="p-4 border-t border-slate-200 bg-slate-50 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setEvaluatingCourse(null)}
+                className="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 hover:bg-white text-xs font-bold transition-all"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveAssessment}
+                disabled={savingEvaluation}
+                className="px-5 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold shadow-md transition-all flex items-center gap-1.5 disabled:opacity-50"
+              >
+                <Save className="w-4 h-4 text-amber-400" />
+                <span>
+                  {savingEvaluation
+                    ? "Saving Assessment..."
+                    : evalStatus === "CREDITED"
+                    ? "Save & Credit Subject"
+                    : "Save as To Be Taken"}
+                </span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Printable Candidate Full Application Form Modal */}
+      <PrintableApplicationModal
+        isOpen={!!viewingApplicantForm}
+        onClose={() => setViewingApplicantForm(null)}
+        data={viewingApplicantForm?.applicationData || null}
+        applicantEmail={viewingApplicantForm?.applicantEmail || viewingApplicantForm?.email}
+        submissionDate={viewingApplicantForm?.createdAt}
+      />
+
+      {/* Printable Weekly Schedule Modal (Sunday to Saturday) */}
+      <PrintableWeeklyScheduleModal
+        isOpen={showWeeklyScheduleModal}
+        onClose={() => setShowWeeklyScheduleModal(false)}
+        user={currentUser}
+        role="TEACHER"
+        schedules={schedules}
+        blocks={blocks}
+        programs={programs}
       />
     </div>
   );

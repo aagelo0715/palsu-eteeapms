@@ -23,6 +23,7 @@ import {
   RequirementStatus,
   AssessmentStatus,
   Role,
+  formatUserFullName,
 } from "./types";
 
 // Prisma client initialization with global singleton pattern for Next.js hot reload
@@ -61,13 +62,26 @@ const globalForStore = globalThis as unknown as {
 };
 
 function createInitialStore(): AppStore {
+  const initialCourses: Course[] = JSON.parse(JSON.stringify(INITIAL_COURSES));
+  const initialPrograms: Program[] = JSON.parse(JSON.stringify(INITIAL_PROGRAMS)).map((p: Program) => {
+    const progCourses = initialCourses.filter((c) => c.programId === p.id);
+    const sumUnits = progCourses.reduce((sum, c) => sum + (c.units || 0), 0);
+    return {
+      ...p,
+      totalUnits: sumUnits > 0 ? sumUnits : p.totalUnits,
+    };
+  });
+
   return {
     users: JSON.parse(JSON.stringify(INITIAL_USERS)),
-    programs: JSON.parse(JSON.stringify(INITIAL_PROGRAMS)),
-    courses: JSON.parse(JSON.stringify(INITIAL_COURSES)),
+    programs: initialPrograms,
+    courses: initialCourses,
     academicYears: [JSON.parse(JSON.stringify(INITIAL_ACADEMIC_YEAR))],
     subjectBlocks: JSON.parse(JSON.stringify(INITIAL_SUBJECT_BLOCKS)),
-    schedules: JSON.parse(JSON.stringify(INITIAL_SCHEDULES)),
+    schedules: JSON.parse(JSON.stringify(INITIAL_SCHEDULES)).map((s: Schedule) => ({
+      ...s,
+      room: "Google Classroom",
+    })),
     requirements: JSON.parse(JSON.stringify(INITIAL_APPLICATION_REQUIREMENTS)),
     assessments: JSON.parse(JSON.stringify(INITIAL_SUBJECT_ASSESSMENTS)),
     studentSchedules: JSON.parse(JSON.stringify(INITIAL_STUDENT_SCHEDULES)),
@@ -115,20 +129,52 @@ export const db = {
   },
 
   getUsers: async (role?: Role): Promise<User[]> => {
+    let users = store.users;
     if (role) {
-      return store.users.filter((u) => u.role === role);
+      users = users.filter((u) => u.role === role);
     }
-    return store.users;
+    return users.map((u) => {
+      if (u.assignedAssessorId) {
+        const assessor = store.users.find((a) => a.id === u.assignedAssessorId) || null;
+        return { ...u, assignedAssessor: assessor };
+      }
+      return u;
+    });
   },
 
   getUserById: async (id: string): Promise<User | undefined> => {
-    return store.users.find((u) => u.id === id);
+    const u = store.users.find((user) => user.id === id);
+    if (!u) return undefined;
+    if (u.assignedAssessorId) {
+      const assessor = store.users.find((a) => a.id === u.assignedAssessorId) || null;
+      return { ...u, assignedAssessor: assessor };
+    }
+    return u;
   },
 
   createUser: async (userData: Partial<User>): Promise<User> => {
+    const computedName =
+      formatUserFullName({
+        prefixTitle: userData.prefixTitle,
+        firstName: userData.firstName,
+        middleName: userData.middleName,
+        lastName: userData.lastName,
+        nameExtension: userData.nameExtension,
+        suffixTitle: userData.suffixTitle,
+        name: userData.name,
+      }) ||
+      userData.name ||
+      "New User";
+
     const newUser: User = {
       id: "usr_" + Math.random().toString(36).substring(2, 9),
-      name: userData.name || "New User",
+      name: computedName,
+      prefixTitle: userData.prefixTitle || null,
+      firstName: userData.firstName || null,
+      middleName: userData.middleName || null,
+      lastName: userData.lastName || null,
+      nameExtension: userData.nameExtension || null,
+      suffixTitle: userData.suffixTitle || null,
       email: userData.email || `user_${Date.now()}@palsu.edu.ph`,
       role: userData.role || "STUDENT",
       department: userData.department || null,
@@ -179,8 +225,167 @@ export const db = {
   updateUser: async (id: string, updateData: Partial<User>): Promise<User> => {
     const index = store.users.findIndex((u) => u.id === id);
     if (index === -1) throw new Error("User not found");
-    store.users[index] = { ...store.users[index], ...updateData };
+    
+    // Check if status is transitioning to ENROLLED and studentIdNumber exists
+    let newEmail = updateData.email || store.users[index].email;
+    const targetStatus = updateData.enrollmentStatus ?? store.users[index].enrollmentStatus;
+    const studentId = updateData.studentIdNumber || store.users[index].studentIdNumber;
+    
+    if (targetStatus === "ENROLLED" && studentId) {
+      const cleanId = studentId.replace(/[^0-9]/g, "");
+      if (cleanId.length >= 4) {
+        newEmail = `${cleanId}@palsu.edu.ph`;
+      }
+    }
+
+    const current = store.users[index];
+    const merged = { ...current, ...updateData };
+    const updatedName =
+      updateData.firstName ||
+      updateData.lastName ||
+      updateData.prefixTitle !== undefined ||
+      updateData.suffixTitle !== undefined ||
+      updateData.nameExtension !== undefined
+        ? formatUserFullName(merged)
+        : updateData.name || current.name;
+
+    store.users[index] = { 
+      ...merged, 
+      name: updatedName,
+      email: newEmail,
+      updatedAt: new Date().toISOString(),
+    };
+    if (store.users[index].assignedAssessorId) {
+      store.users[index].assignedAssessor = store.users.find((u) => u.id === store.users[index].assignedAssessorId) || null;
+    }
     return store.users[index];
+  },
+
+  createApplicant: async (formData: any): Promise<{ user: User; generatedEmail: string }> => {
+    const currentYear = new Date().getFullYear(); // e.g. 2026
+    
+    // Determine program code for email
+    let progCode = "ETEEAP";
+    if (formData.firstPriorityProgramId) {
+      const prog = store.programs.find((p) => p.id === formData.firstPriorityProgramId);
+      if (prog) {
+        progCode = prog.code.replace(/[^A-Za-z0-9]/g, "").toUpperCase();
+      }
+    }
+
+    // Count previous applicants in the store to determine sequential application counter
+    const existingApplicantMatches = store.users.filter((u) => {
+      const em = (u.applicantEmail || u.email || "").toUpperCase();
+      return em.startsWith(`${currentYear}_`);
+    });
+
+    const nextCount = existingApplicantMatches.length + 1;
+    const sequencePad = String(nextCount).padStart(3, "0");
+    const generatedEmail = `${currentYear}_${progCode}${sequencePad}@palsu.edu.ph`.toLowerCase();
+
+    const fullName =
+      formatUserFullName({
+        prefixTitle: formData.prefixTitle,
+        firstName: formData.firstName,
+        middleName: formData.middleName,
+        lastName: formData.lastName,
+        nameExtension: formData.nameExtension,
+        suffixTitle: formData.suffixTitle,
+      }) ||
+      `${formData.firstName} ${formData.middleName ? formData.middleName + " " : ""}${formData.lastName}`.trim();
+    
+    // Generate clean student id number for future use (YYYY-##-####)
+    const trackCode = formData.firstPriorityProgramId === "prog_mm" ? "02" : formData.firstPriorityProgramId === "prog_pe" ? "03" : "01";
+    const studentIdNo = `${currentYear}-${trackCode}-${String(1000 + nextCount).padStart(4, "0")}`;
+
+    const newApplicant: User = {
+      id: "usr_app_" + Math.random().toString(36).substring(2, 9),
+      name: fullName || "ETEEAP Applicant",
+      prefixTitle: formData.prefixTitle || null,
+      firstName: formData.firstName || null,
+      middleName: formData.middleName || null,
+      lastName: formData.lastName || null,
+      nameExtension: formData.nameExtension || null,
+      suffixTitle: formData.suffixTitle || null,
+      email: generatedEmail,
+      applicantEmail: generatedEmail,
+      role: "STUDENT",
+      phone: formData.telephoneNo || null,
+      department: "ETEEAP Candidate Applicant",
+      enrollmentStatus: "APPLICANT",
+      programId: formData.firstPriorityProgramId || null,
+      studentIdNumber: studentIdNo,
+      password: null, // Password will be set by ETEEAP Director or Office Staff
+      isApproved: false,
+      passwordSet: false,
+      applicationData: formData,
+      avatar: `https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80`,
+      createdAt: new Date().toISOString(),
+    };
+
+    store.users.unshift(newApplicant);
+
+    // Initialize 10 standard requirements for this applicant
+    const docTypes = [
+      "RESUME_CV",
+      "COE_SERVICE_RECORD",
+      "TOR_DIPLOMA",
+      "PSA_BIRTH_CERT",
+      "NBI_CLEARANCE",
+      "TRAININGS_SEMINARS",
+      "GOV_VALID_ID",
+      "LETTER_OF_INTENT",
+      "EMPLOYER_ENDORSEMENT",
+      "PORTFOLIO_OF_EVIDENCE",
+    ];
+
+    docTypes.forEach((docType) => {
+      store.requirements.push({
+        id: "req_" + Math.random().toString(36).substring(2, 9),
+        studentId: newApplicant.id,
+        documentType: docType,
+        documentName: `${docType.toLowerCase().replace(/_/g, "-")}-document.pdf`,
+        fileUrl: `/uploads/${newApplicant.id}/${docType.toLowerCase()}.pdf`,
+        status: "PENDING",
+        remarks: "Pending verification by Admissions Secretariat.",
+        uploadedAt: new Date().toISOString(),
+        verifiedAt: null,
+      });
+    });
+
+    return { user: newApplicant, generatedEmail };
+  },
+
+  getApplicants: async (filter?: "PENDING" | "APPROVED" | "ALL"): Promise<User[]> => {
+    let applicants = store.users.filter(
+      (u) => u.role === "STUDENT" && (u.enrollmentStatus === "APPLICANT" || !!u.applicantEmail || !!u.applicationData)
+    );
+
+    if (filter === "PENDING") {
+      applicants = applicants.filter((u) => !u.isApproved || !u.passwordSet);
+    } else if (filter === "APPROVED") {
+      applicants = applicants.filter((u) => u.isApproved && u.passwordSet);
+    }
+
+    return applicants;
+  },
+
+  approveApplicantAndSetPassword: async (
+    applicantId: string,
+    password: string
+  ): Promise<User> => {
+    const user = store.users.find((u) => u.id === applicantId);
+    if (!user) throw new Error("Applicant not found");
+
+    user.password = password;
+    user.passwordSet = true;
+    user.isApproved = true;
+    if (!user.enrollmentStatus || user.enrollmentStatus === "APPLICANT") {
+      user.enrollmentStatus = "FOR_INTERVIEW";
+    }
+    user.updatedAt = new Date().toISOString();
+
+    return user;
   },
 
   deleteUser: async (id: string): Promise<boolean> => {
@@ -191,7 +396,14 @@ export const db = {
 
   // Programs & Courses
   getPrograms: async (): Promise<Program[]> => {
-    return store.programs;
+    return store.programs.map((p) => {
+      const progCourses = store.courses.filter((c) => c.programId === p.id);
+      const calculatedUnits = progCourses.reduce((sum, c) => sum + (c.units || 0), 0);
+      return {
+        ...p,
+        totalUnits: calculatedUnits > 0 ? calculatedUnits : p.totalUnits,
+      };
+    });
   },
 
   createProgram: async (progData: Omit<Program, "id">): Promise<Program> => {
@@ -223,6 +435,14 @@ export const db = {
       ...courseData,
     };
     store.courses.push(newCourse);
+
+    // Keep program totalUnits in sync with sum of curriculum course units
+    const prog = store.programs.find((p) => p.id === courseData.programId);
+    if (prog) {
+      const progCourses = store.courses.filter((c) => c.programId === prog.id);
+      prog.totalUnits = progCourses.reduce((sum, c) => sum + (c.units || 0), 0);
+    }
+
     return newCourse;
   },
 
@@ -268,6 +488,7 @@ export const db = {
 
       return {
         ...sched,
+        room: "Google Classroom",
         course,
         teacher,
         block,
@@ -281,9 +502,20 @@ export const db = {
       id: "sch_" + Math.random().toString(36).substring(2, 9),
       ...schedData,
       section: schedData.section || "Section A",
+      googleClassroomUrl: schedData.googleClassroomUrl || null,
     };
     store.schedules.push(newSchedule);
     return newSchedule;
+  },
+
+  updateSchedule: async (
+    scheduleId: string,
+    updateData: Partial<Schedule>
+  ): Promise<Schedule> => {
+    const sched = store.schedules.find((s) => s.id === scheduleId);
+    if (!sched) throw new Error("Schedule not found");
+    Object.assign(sched, updateData);
+    return sched;
   },
 
   claimScheduleTeacher: async (
@@ -314,6 +546,22 @@ export const db = {
     item.status = status;
     if (remarks !== undefined) item.remarks = remarks;
     item.verifiedAt = new Date().toISOString();
+
+    // When all 10 requirements of this candidate are APPROVED, update status to FOR_INTERVIEW
+    const studentReqs = store.requirements.filter((r) => r.studentId === item.studentId);
+    if (studentReqs.length >= 10 && studentReqs.every((r) => r.status === "APPROVED")) {
+      const student = store.users.find((u) => u.id === item.studentId);
+      if (
+        student &&
+        (!student.enrollmentStatus ||
+          student.enrollmentStatus === "APPLICANT" ||
+          student.enrollmentStatus === "DOCUMENT_VERIFICATION")
+      ) {
+        student.enrollmentStatus = "FOR_INTERVIEW";
+        student.updatedAt = new Date().toISOString();
+      }
+    }
+
     return item;
   },
 
@@ -419,7 +667,7 @@ export const db = {
       return {
         ...ss,
         student,
-        schedule: sched ? { ...sched, course, teacher, block } : undefined,
+        schedule: sched ? { ...sched, room: "Google Classroom", course, teacher, block } : undefined,
       };
     });
   },

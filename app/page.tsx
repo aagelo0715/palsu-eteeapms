@@ -19,6 +19,7 @@ import {
   KeyRound,
   Server,
   Zap,
+  FileText,
 } from "lucide-react";
 
 const PERSONAS = [
@@ -124,6 +125,13 @@ export default function HomePage() {
                   className="h-full w-full object-contain"
                 />
               </div>
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white p-0.5 border border-slate-200 shadow-sm hidden sm:flex">
+                <img
+                  src="/eteeap-logo.png"
+                  alt="ETEEAP Logo"
+                  className="h-full w-full object-contain"
+                />
+              </div>
               <div>
                 <div className="flex items-center gap-2">
                   <span className="font-extrabold text-slate-900 text-lg leading-none">
@@ -142,22 +150,14 @@ export default function HomePage() {
             <div className="flex items-center gap-3">
               <div className="hidden md:flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-semibold">
                 <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                <span>AY 2025-2026 • Block 2 Active</span>
+                <span>AY 2025-2026 • Block 1 Active (Aug 31 – Oct 3) • Classes Ongoing</span>
               </div>
 
               <Link
                 href="/login"
-                className="px-3.5 py-2 rounded-xl border border-slate-300 hover:border-slate-400 text-slate-700 hover:text-slate-900 text-xs font-semibold transition-all"
-              >
-                Sign In
-              </Link>
-
-              <Link
-                href="/dashboard/director"
                 className="px-4 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold shadow-md transition-all hover:scale-105 flex items-center gap-1.5"
               >
-                <span>Enter Dashboard</span>
-                <ArrowRight className="w-3.5 h-3.5" />
+                Sign In
               </Link>
             </div>
           </div>
@@ -173,11 +173,18 @@ export default function HomePage() {
           />
 
           <div className="max-w-5xl mx-auto px-4 sm:px-6 text-center space-y-6 relative z-10">
-            <div className="flex justify-center mb-1">
+            <div className="flex justify-center gap-4 mb-1">
               <div className="p-2 rounded-2xl bg-white/10 backdrop-blur border border-white/20 shadow-xl inline-block">
                 <img
                   src="/palsu-logo.png"
                   alt="Palawan State University Seal"
+                  className="w-20 h-20 sm:w-24 sm:h-24 object-contain drop-shadow-md mx-auto"
+                />
+              </div>
+              <div className="p-2 rounded-2xl bg-white/10 backdrop-blur border border-white/20 shadow-xl inline-block">
+                <img
+                  src="/eteeap-logo.png"
+                  alt="ETEEAP Logo"
                   className="w-20 h-20 sm:w-24 sm:h-24 object-contain drop-shadow-md mx-auto"
                 />
               </div>
@@ -198,6 +205,24 @@ export default function HomePage() {
           <p className="text-base sm:text-lg text-blue-100/80 max-w-3xl mx-auto font-normal leading-relaxed">
             The official management portal for the <strong>Expanded Tertiary Education Equivalency and Accreditation Program (ETEEAP)</strong> at Palawan State University. Streamlining admissions, modular credit accreditation, class scheduling, and academic progress for working professionals.
           </p>
+
+          {/* Hero Action Buttons */}
+          <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3">
+            <Link
+              href="/apply"
+              className="w-full sm:w-auto px-6 py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-950 font-black text-sm shadow-xl transition-all hover:scale-105 flex items-center justify-center gap-2"
+            >
+              <FileText className="w-4 h-4 text-slate-900" />
+              <span>Apply for ETEEAP Online</span>
+              <ArrowRight className="w-4 h-4 text-slate-900" />
+            </Link>
+            <Link
+              href="/login"
+              className="w-full sm:w-auto px-6 py-3.5 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/20 text-white font-bold text-sm backdrop-blur transition-all flex items-center justify-center gap-2"
+            >
+              <span>Sign In</span>
+            </Link>
+          </div>
 
           {/* Quick Stats Badges */}
           <div className="pt-4 flex flex-wrap justify-center gap-3 text-xs font-semibold">

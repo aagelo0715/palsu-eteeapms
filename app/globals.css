@@ -101,3 +101,102 @@ body {
 .psu-emerald-gradient {
   background: linear-gradient(135deg, #10b981 0%, #047857 100%);
 }
+
+/* ============================================================
+   PRINT STYLES — Official Document & Form Print Layout
+   ============================================================ */
+@media print {
+  /* Page setup — flexible orientation */
+  @page {
+    size: auto;
+    margin: 10mm;
+  }
+
+  html, body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+  }
+
+  /* When weekly schedule portal is active, hide all other direct children of body */
+  body:has(#weekly-schedule-modal-portal) > *:not(#weekly-schedule-modal-portal) {
+    display: none !important;
+  }
+
+  /* When an official printable document is active inside the page tree, hide everything outside */
+  body:has(#printable-document):not(:has(#weekly-schedule-modal-portal)) > *:not(:has(#printable-document)),
+  body:has(#eteeap-printable-form):not(:has(#weekly-schedule-modal-portal)) > *:not(:has(#eteeap-printable-form)) {
+    display: none !important;
+  }
+
+  /* Hide navigation, sidebars, interactive controls during printing */
+  nav,
+  header,
+  footer,
+  aside,
+  .print\:hidden,
+  [data-print-hide="true"] {
+    display: none !important;
+  }
+
+  /* Make sure printable containers take full width and flow naturally across pages */
+  #printable-document,
+  #eteeap-printable-form,
+  #weekly-schedule-modal-portal,
+  #printable-weekly-schedule {
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    border: none !important;
+    box-shadow: none !important;
+    overflow: visible !important;
+    visibility: visible !important;
+  }
+
+  #weekly-schedule-modal-portal * {
+    visibility: visible !important;
+  }
+
+  /* Table styling for high-contrast print output */
+  table {
+    border-collapse: collapse !important;
+    width: 100% !important;
+  }
+
+  table, th, td {
+    border-color: #334155 !important;
+  }
+
+  /* Force background colors and borders to print */
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  /* Page break utilities */
+  .print\:break-before-page,
+  .page-break-before {
+    break-before: page !important;
+    page-break-before: always !important;
+  }
+
+  tr, .print-avoid-break {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  /* Hide scrollbars */
+  ::-webkit-scrollbar {
+    display: none !important;
+  }
+}

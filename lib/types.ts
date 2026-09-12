@@ -12,14 +12,124 @@ export type AssessmentStatus = "CREDITED" | "TO_TAKE" | "PENDING";
 export type EnrollmentStatus =
   | "APPLICANT"
   | "DOCUMENT_VERIFICATION"
+  | "FOR_INTERVIEW"
+  | "FOR_ASSESSMENT"
   | "ASSESSMENT"
   | "COR_PAYMENT_PENDING"
   | "ENROLLED"
   | "GRADUATED";
 
+export interface FormalEducationItem {
+  courseDegree: string;
+  schoolNameAddress: string;
+  inclusiveDates: string;
+}
+
+export interface NonFormalEducationItem {
+  trainingTitle: string;
+  certificateTitle: string;
+  inclusiveDates: string;
+}
+
+export interface CertificationExamItem {
+  examTitle: string;
+  certifyingAgency: string;
+  dateCertified: string;
+  rating: string;
+}
+
+export interface WorkExperienceItem {
+  designation: string;
+  fromDate: string;
+  toDate: string;
+  companyNameAddress: string;
+  employmentStatus: string;
+  immediateSupervisor: string;
+  reasonForLeaving: string;
+  actualFunctions: string;
+}
+
+export interface AwardItem {
+  category: "ACADEMIC" | "COMMUNITY" | "WORK";
+  awardConferred: string;
+  conferringOrg: string;
+  dateAwarded: string;
+}
+
+export interface CreativeWorkItem {
+  description: string;
+  dateAccomplished: string;
+  publishingAgency: string;
+}
+
+export interface ETEEAPApplicationFormData {
+  // Personal Information
+  prefixTitle?: string;
+  firstName: string;
+  middleName?: string;
+  lastName: string;
+  nameExtension?: string;
+  suffixTitle?: string;
+  address: string;
+  zipCode: string;
+  telephoneNo: string;
+  birthDate: string;
+  birthPlace: string;
+  civilStatus: string;
+  sex: string;
+  nationality: string;
+  languages: string;
+  
+  // Program choices
+  firstPriorityProgramId: string;
+  firstPriorityProgramTitle?: string;
+  secondPriority: string;
+  thirdPriority: string;
+  
+  // Goals & Learning Commitments
+  goalsStatement: string;
+  learningTimeCommitment: string;
+  overseasPlan?: string;
+  completionTimeline: "LESS_THAN_1_YEAR" | "1_YEAR" | "2_YEARS" | "3_YEARS";
+  
+  // Education
+  formalEducation: FormalEducationItem[];
+  nonFormalEducation: NonFormalEducationItem[];
+  certificationExams: CertificationExamItem[];
+  
+  // Experience
+  workExperiences: WorkExperienceItem[];
+  selfEmploymentReferences?: string[];
+  
+  // Honors & Creative
+  awards: AwardItem[];
+  creativeWorks: CreativeWorkItem[];
+  
+  // Lifelong Learning
+  hobbies: string;
+  specialSkills: string;
+  workRelatedActivities: string;
+  volunteerActivities: string;
+  travels: string;
+  synthesisEssay: string;
+  
+  // Declaration Under Oath
+  declarationLocation: string;
+  declarationDate: string;
+  ctcNumber: string;
+  ctcIssuedDate: string;
+  ctcIssuedPlace: string;
+}
+
 export interface User {
   id: string;
-  name: string;
+  name: string; // Full formatted display name
+  prefixTitle?: string | null;  // e.g. "Atty.", "Engr.", "Dr.", "Prof.", "Mr.", "Ms."
+  firstName?: string | null;
+  middleName?: string | null;
+  lastName?: string | null;
+  nameExtension?: string | null; // e.g. "Jr.", "Sr.", "III", "IV"
+  suffixTitle?: string | null;  // e.g. "CPA", "MBA", "PhD", "RN", "PECE"
   email: string;
   role: Role;
   avatar?: string | null;
@@ -31,8 +141,53 @@ export interface User {
   corPaidDate?: string | null;
   programId?: string | null;
   studentIdNumber?: string | null;
+  password?: string | null;
+  isApproved?: boolean;
+  passwordSet?: boolean;
+  applicantEmail?: string | null;
+  applicationData?: ETEEAPApplicationFormData | null;
+  interviewDate?: string | null;
+  interviewTime?: string | null;
+  interviewVenue?: string | null;
+  interviewNotes?: string | null;
+  assignedAssessorId?: string | null;
+  assignedAssessor?: User | null;
   createdAt?: string;
   updatedAt?: string;
+}
+
+/**
+ * Formats a user's full name from distinct name components:
+ * Example: [prefixTitle] [firstName] [middleName] [lastName] [nameExtension][, suffixTitle]
+ * E.g.: "Engr. Marcus T. Brody, PECE" or "Atty. Clarissa M. Fernandez, CPA"
+ */
+export function formatUserFullName(user?: {
+  name?: string | null;
+  prefixTitle?: string | null;
+  firstName?: string | null;
+  middleName?: string | null;
+  lastName?: string | null;
+  nameExtension?: string | null;
+  suffixTitle?: string | null;
+} | null): string {
+  if (!user) return "";
+  if (user.firstName || user.lastName) {
+    const parts: string[] = [];
+    if (user.prefixTitle?.trim()) parts.push(user.prefixTitle.trim());
+    if (user.firstName?.trim()) parts.push(user.firstName.trim());
+    if (user.middleName?.trim()) {
+      const mn = user.middleName.trim();
+      parts.push(mn.length === 1 ? `${mn}.` : mn);
+    }
+    if (user.lastName?.trim()) parts.push(user.lastName.trim());
+    if (user.nameExtension?.trim()) parts.push(user.nameExtension.trim());
+    let formatted = parts.join(" ");
+    if (user.suffixTitle?.trim()) {
+      formatted += `, ${user.suffixTitle.trim()}`;
+    }
+    return formatted || user.name || "";
+  }
+  return user.name || "";
 }
 
 export interface Program {
@@ -84,6 +239,7 @@ export interface Schedule {
   room?: string | null;
   section?: string;
   enrolledCount?: number;
+  googleClassroomUrl?: string | null;
 }
 
 export interface ApplicationRequirement {

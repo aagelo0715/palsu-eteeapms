@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { User, Role } from "@/lib/types";
@@ -22,6 +22,8 @@ import {
   Shield,
   KeyRound,
   FileText,
+  UserPlus,
+  Building,
 } from "lucide-react";
 
 interface SidebarProps {
@@ -36,16 +38,57 @@ export default function Sidebar({
   onClose,
 }: SidebarProps) {
   const pathname = usePathname();
+  const [currentHash, setCurrentHash] = useState("");
+  const [pendingCount, setPendingCount] = useState<number>(0);
+
+  useEffect(() => {
+    const handleHash = () => {
+      if (typeof window !== "undefined") {
+        setCurrentHash(window.location.hash);
+      }
+    };
+    handleHash();
+    window.addEventListener("hashchange", handleHash);
+    return () => window.removeEventListener("hashchange", handleHash);
+  }, [pathname]);
+
+  const currentRole = currentUser?.role;
+
+  useEffect(() => {
+    if (currentRole === "OFFICE_STAFF" || currentRole === "ETEEAP_DIRECTOR") {
+      const fetchApplicantsCount = async () => {
+        try {
+          const res = await fetch("/api/applicants");
+          if (res.ok) {
+            const data = await res.json();
+            if (typeof data.pendingCount === "number") {
+              setPendingCount(data.pendingCount);
+            }
+          }
+        } catch (err) {
+          // ignore
+        }
+      };
+      fetchApplicantsCount();
+
+      const listener = () => fetchApplicantsCount();
+      window.addEventListener("applicants-updated", listener);
+      window.addEventListener("users-updated", listener);
+      return () => {
+        window.removeEventListener("applicants-updated", listener);
+        window.removeEventListener("users-updated", listener);
+      };
+    }
+  }, [currentRole]);
 
   if (!currentUser) return null;
 
-  const currentRole = currentUser.role;
-  const config = ROLE_CONFIGS[currentRole] || ROLE_CONFIGS.STUDENT;
+  const config = ROLE_CONFIGS[currentUser.role] || ROLE_CONFIGS.STUDENT;
 
   // Role-specific primary navigation items
   const roleNavItems: Record<
     Role,
-    { label: string; href: string; icon: any; badge?: string }[]
+    { label: string; href: string; icon: any; badge?: string; highlight?: boolean }[]
   > = {
     SYSTEM_ADMIN: [
       {
@@ -76,6 +119,19 @@ export default function Sidebar({
         icon: LayoutDashboard,
       },
       {
+        label: "New Applicants",
+        href: "/dashboard/director#applicants",
+        icon: UserPlus,
+        badge: pendingCount > 0 ? `${pendingCount}` : undefined,
+        highlight: pendingCount > 0,
+      },
+      {
+        label: "Candidate Interviews",
+        href: "/dashboard/director#interviews",
+        icon: Calendar,
+        badge: "Interviews",
+      },
+      {
         label: "Programs & Prerequisites",
         href: "/dashboard/director#curriculum",
         icon: GraduationCap,
@@ -84,6 +140,11 @@ export default function Sidebar({
         label: "Academic Blocks & Timeslots",
         href: "/dashboard/director#blocks",
         icon: Calendar,
+      },
+      {
+        label: "Class Schedules",
+        href: "/dashboard/director#schedules",
+        icon: Clock,
       },
       {
         label: "Accreditation & Assessments",
@@ -110,7 +171,14 @@ export default function Sidebar({
         icon: LayoutDashboard,
       },
       {
-        label: "10-Item Document Queue",
+        label: "New Applicants",
+        href: "/dashboard/staff#applicants",
+        icon: UserPlus,
+        badge: pendingCount > 0 ? `${pendingCount}` : undefined,
+        highlight: pendingCount > 0,
+      },
+      {
+        label: "10-Point Checklist",
         href: "/dashboard/staff#documents",
         icon: FileCheck,
         badge: "CHED List",
@@ -122,7 +190,13 @@ export default function Sidebar({
         badge: "Encoder",
       },
       {
-        label: "Student Roster",
+        label: "Class Sections & Rosters",
+        href: "/dashboard/staff#sections",
+        icon: Building,
+        badge: "Rosters",
+      },
+      {
+        label: "Master Student Directory",
         href: "/dashboard/staff#students",
         icon: Users,
       },
@@ -132,6 +206,12 @@ export default function Sidebar({
         label: "Faculty Dashboard",
         href: "/dashboard/teacher",
         icon: LayoutDashboard,
+      },
+      {
+        label: "Accreditation & Assessments",
+        href: "/dashboard/teacher#assessments",
+        icon: Award,
+        badge: "Assessor",
       },
       {
         label: "Faculty Schedule Bidding",
@@ -183,7 +263,7 @@ export default function Sidebar({
     ],
   };
 
-  const currentNav = roleNavItems[currentRole] || [];
+  const currentNav = roleNavItems[currentUser.role] || [];
 
   return (
     <>
@@ -237,25 +317,74 @@ export default function Sidebar({
               {config.short} Workspace
             </div>
             {currentNav.map((item) => {
-              const isActive = pathname === item.href.split("#")[0];
+              const [itemPath, itemHash] = item.href.split("#");
+              const isPathMatch = pathname === itemPath;
+              let isActive = false;
+              if (isPathMatch) {
+                if (itemHash) {
+                  isActive = currentHash === `#${itemHash}`;
+                } else {
+                  isActive = !currentHash || currentHash === "#";
+                }
+              }
               const Icon = item.icon;
+              const isHighlighted = !!item.highlight;
+
+              const handleItemClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
+                if (pathname === itemPath && typeof window !== "undefined") {
+                  e.preventDefault();
+                  if (itemHash) {
+                    setCurrentHash(`#${itemHash}`);
+                    if (window.location.hash !== `#${itemHash}`) {
+                      window.location.hash = itemHash;
+                    }
+                    window.dispatchEvent(new CustomEvent("tab-navigation", { detail: { hash: itemHash } }));
+                    window.dispatchEvent(new Event("hashchange"));
+                    setTimeout(() => {
+                      const targetEl = document.getElementById(itemHash);
+                      if (targetEl) {
+                        targetEl.scrollIntoView({ behavior: "smooth" });
+                      }
+                    }, 50);
+                  } else {
+                    setCurrentHash("");
+                    window.history.pushState(null, "", itemPath);
+                    window.dispatchEvent(new CustomEvent("tab-navigation", { detail: { hash: "" } }));
+                    window.dispatchEvent(new Event("hashchange"));
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }
+                } else if (itemHash) {
+                  setCurrentHash(`#${itemHash}`);
+                } else {
+                  setCurrentHash("");
+                }
+                if (onClose) onClose();
+              };
 
               return (
                 <Link
                   key={item.href}
                   href={item.href}
-                  onClick={onClose}
-                  className={`group flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+                  onClick={handleItemClick}
+                  className={`group flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition-all ${
                     isActive
-                      ? "bg-blue-900 text-white shadow-sm"
+                      ? isHighlighted
+                        ? "bg-amber-600 text-white shadow-sm font-bold"
+                        : "bg-blue-900 text-white shadow-sm font-semibold"
+                      : isHighlighted
+                      ? "bg-amber-50/90 border border-amber-300 text-amber-950 font-bold hover:bg-amber-100"
                       : "text-slate-700 hover:bg-slate-100 hover:text-slate-900"
                   }`}
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     <Icon
-                      className={`h-4 w-4 shrink-0 ${
+                      className={`h-4 w-4 shrink-0 transition-colors ${
                         isActive
-                          ? "text-amber-400"
+                          ? isHighlighted
+                            ? "text-amber-100"
+                            : "text-amber-400"
+                          : isHighlighted
+                          ? "text-amber-600"
                           : "text-slate-400 group-hover:text-slate-600"
                       }`}
                     />
@@ -263,9 +392,13 @@ export default function Sidebar({
                   </div>
                   {item.badge && (
                     <span
-                      className={`text-[10px] font-bold px-1.5 py-0.2 rounded border ${
+                      className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full border transition-all ${
                         isActive
-                          ? "bg-blue-800 text-amber-300 border-blue-700"
+                          ? isHighlighted
+                            ? "bg-white text-amber-900 border-white font-black shadow-xs"
+                            : "bg-blue-800 text-amber-300 border-blue-700 font-extrabold"
+                          : isHighlighted
+                          ? "bg-amber-500 text-slate-950 border-amber-400 font-black shadow-xs animate-pulse"
                           : "bg-slate-100 text-slate-600 border-slate-200"
                       }`}
                     >
@@ -280,6 +413,10 @@ export default function Sidebar({
 
         {/* Footer info */}
         <div className="p-3 border-t border-slate-200 bg-slate-50/50">
+          <div className="flex items-center gap-2 mb-2">
+            <img src="/palsu-logo.png" alt="PalSU" className="w-6 h-6 object-contain" />
+            <img src="/eteeap-logo.png" alt="ETEEAP" className="w-6 h-6 object-contain" />
+          </div>
           <div className="text-[11px] text-slate-500 flex items-center justify-between">
             <span>Palawan State University</span>
             <span className="font-semibold text-emerald-600 flex items-center gap-1">

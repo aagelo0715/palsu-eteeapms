@@ -1,109 +1,183 @@
-# PalSU-ETEEAPMS: ETEEAP Management System SaaS Dashboard
+# PalSU-ETEEAPMS: ETEEAP Management System SaaS Platform
+> **Official Web Platform for the Expanded Tertiary Education Equivalency and Accreditation Program (ETEEAP)**  
+> **Palawan State University (PalSU)** — Puerto Princesa City, Palawan, Philippines
 
-A full-stack SaaS web application for the **Expanded Tertiary Education Equivalency and Accreditation Program (ETEEAP)** at Palawan State University, optimized for deployment on Vercel.
+[![Next.js](https://img.shields.io/badge/Next.js-14.2-black?logo=next.js)](https://nextjs.org/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue?logo=typescript)](https://www.typescriptlang.org/)
+[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-3.4-38B2AC?logo=tailwind-css)](https://tailwindcss.com/)
+[![Prisma](https://img.shields.io/badge/Prisma_ORM-5.22-2D3748?logo=prisma)](https://www.prisma.io/)
+[![Deployment](https://img.shields.io/badge/Deployment-Vercel%20%7C%20Docker%20%7C%20GCP-blueviolet)](file:///c:/PSU-ETEEAPMS/GCP_DEPLOYMENT_GUIDE.md)
+
+---
+
+## 📖 Quick Links
+- **[Comprehensive Project Documentation (Architecture, Engines & APIs)](./PROJECT_DOCUMENTATION.md)**
+- **[Google Cloud Platform (GCP) Deployment Guide](./GCP_DEPLOYMENT_GUIDE.md)**
+- **[Walkthrough & Implementation Log](./walkthrough.md)**
 
 ---
 
 ## 🏛️ System Overview
 
-The **ETEEAP Management System** streamlines non-traditional education pathways by accrediting prior work experience, knowledge, and non-formal training into college credits under Philippine CHED guidelines.
+The **PalSU ETEEAP Management System** is a full-stack, enterprise-ready web platform developed for Palawan State University. Designed in strict compliance with Commission on Higher Education (CHED) policies, the platform accelerates bachelor's degree attainment for qualified working professionals by assessing, accrediting, and equivalating prior experiential learning and professional competencies into collegiate credits.
 
-The platform provides dedicated, role-filtered dashboards for all five institutional user types, powered by automated business logic validation engines.
+The system features **five dedicated, role-tailored institutional portals** powered by automated validation engines for curriculum unit computation, schedule conflict detection, prerequisite chain enforcement, two-key admissions clearance, and Google Classroom modular delivery.
 
 ---
 
-## ⚡ Tech Stack
+## ⚡ Technology Stack
 
-| Layer | Technology | Description |
+| Layer | Technology | Key Capabilities |
 | :--- | :--- | :--- |
-| **Framework** | **Next.js 14 (App Router)** | TypeScript, Server Components & Route Handlers |
-| **UI & Styling** | **Tailwind CSS & Lucide Icons** | PalSU institutional design system (Navy, Gold, Emerald) |
-| **Database & ORM** | **Prisma ORM & PostgreSQL** | Dual-mode data layer (connection-pool ready via Supabase/Neon + resilient serverless store) |
-| **Authentication** | **Role-Based Session Simulation** | 1-Click persona switcher across all 5 roles + credential session endpoints |
-| **Deployment Target**| **Vercel Edge/Serverless** | Zero build-time database dependency errors |
+| **Frontend Framework** | **Next.js 14.2 (App Router)** | Server Components (RSC), Client Components (`"use client"`), dynamic routing |
+| **Language** | **TypeScript 5.7** | End-to-end type safety, unified domain interfaces (`lib/types.ts`) |
+| **Styling & System** | **Tailwind CSS 3.4** | PalSU institutional palette (Navy `#0c3b6d`, Gold `#f59e0b`, Emerald `#10b981`) |
+| **Print Engine** | **CSS `@media print` + React Portals** | Dedicated 1-page landscape layouts, print tree isolation via `createPortal` |
+| **Iconography** | **Lucide React** | Consistent institutional icons across all modules and modals |
+| **Database & ORM** | **Prisma ORM 5.22 + PostgreSQL** | Relational modeling with dual-mode resilient in-memory fallback (`lib/db.ts`) |
+| **Dev & Seed Tooling**| **tsx & Prisma Migrate** | Rapid database migration, seeding, and in-memory schema hydration |
+| **Containerization** | **Docker & Nginx** | Multi-stage Dockerfile, docker-compose, and reverse proxy configuration |
 
 ---
 
-## 👥 5 Role-Based Portals
+## ✨ Key System Innovations
 
-### 1. 🛡️ System Admin (`/dashboard/admin`)
-- **User Directory**: Create, inspect, assign roles, and manage users across all 5 tiers.
-- **Academic Programs Overview**: Monitor degree programs, unit caps, and accreditation statuses.
-- **System Metrics & Architecture**: Monitor serverless operational status and dual-mode database health.
-- **Database Utilities**: 1-click database re-seed and reset controls.
+1. **Dynamic Curriculum Required Units**:
+   - Program required units are **dynamically computed** as the exact sum of all courses currently listed in the program's curriculum matrix ($\sum \text{Course Units}$), rather than fixed arbitrarily.
+2. **Cross-Program Course Selection**:
+   - When building curricula, the ETEEAP Director can either create brand new subjects or **choose from existing courses already registered in other programs** with automatic pre-population.
+3. **Google Classroom Modular Sync**:
+   - Faculty members can assign and update **Google Classroom URLs** for their modular teaching schedules. Updates immediately reflect on enrolled students' dashboards with a 1-click **Join Google Classroom** launch button.
+   - Physical room references have been removed in favor of official online modular delivery.
+4. **1-Page Landscape Printable Weekly Schedule**:
+   - Official weekly class schedule matrix modal organized with **Days as Columns (Sunday to Saturday)** and **Time Slots / Durations as Rows**.
+   - Custom print isolation rules ensure the background dashboard is excluded and output fits on **exactly 1 landscape page**.
+5. **Two-Key Admission Clearance Engine**:
+   - Course registration requires dual-authorization: **Key 1 (Director Approval)** and **Key 2 (Faculty Roster Admission)**.
+6. **Prior Learning Equivalency & Assessment Engine**:
+   - Direct accreditation of prior coursework (Previous TOR) or professional competency (Work Portfolio) with equivalent grades and justification remarks.
+7. **Structured Legal Name & Professional Titles**:
+   - User names are segmented into distinct legal fields: **Prefix / Salutation Title** (`Atty.`, `Engr.`, `Dr.`, `Prof.`, etc.), **First Name**, **Middle Name**, **Last Name**, **Name Extension** (`Jr.`, `Sr.`, `III`), and **Professional Suffix Titles** (`CPA`, `MBA`, `PhD`, `PECE`, `RN`).
+8. **Active Academic Block Term (Aug 31 – Oct 3) with Ongoing Classes**:
+   - 1st Academic Block (`blk_1`) configured from **Aug. 31 to Oct. 3, 2025** with classes currently ongoing in session.
+   - Complete Sunday-to-Saturday schedule coverage (14 ongoing modular classes) with active Google Classroom URLs and realistic high-density enrollment (**21 to 30 students per class**).
+
+---
+
+## 👥 5 Institutional Role Portals
+
+```mermaid
+graph LR
+    User([Institutional User]) --> Switcher[1-Click Persona Switcher]
+    Switcher --> Admin[System Admin /dashboard/admin]
+    Switcher --> Director[ETEEAP Director /dashboard/director]
+    Switcher --> Staff[Office Staff /dashboard/staff]
+    Switcher --> Teacher[Faculty / Assessor /dashboard/teacher]
+    Switcher --> Student[Student Candidate /dashboard/student]
+```
+
+### 1. 🛡️ System Administrator (`/dashboard/admin`)
+- **User Directory**: Full CRUD controls across all 5 user tiers (Admin, Director, Staff, Teacher, Student).
+- **Academic Programs Overview**: Inspect degree programs, total unit requirements, and accreditation statuses.
+- **System Architecture & Dual-Mode Status**: Live operational monitor tracking serverless latency and in-memory/PostgreSQL data modes.
+- **Database Administration**: 1-click database re-seed and reset triggers.
 
 ### 2. 🎓 ETEEAP Director (`/dashboard/director`)
-- **Curriculum & Prerequisite Builder**: Manage degree programs and define course prerequisite chains (e.g., `HRM 101` $\to$ `HRM 211` $\to$ `HRM 311`).
-- **Academic Term & Blocks**: Configure Subject Blocks (start/end dates, max subject caps, and grading deadlines).
-- **Class Schedule Manager**: Open modular class schedules for working professionals (M-F 7–9 PM, Sat 1–3 PM, 3–5 PM, 7–9 PM).
-- **Equivalency & Prior Learning Evaluation**: Evaluate candidate work experience and issue `CREDITED` (with equivalent grade) or `TO_TAKE` modular decisions.
-- **Two-Key Schedule Approvals**: Review student registrations and grant the **Director Key**.
-- **Graduation Audit Engine**: Run automated graduation clearance audits computing earned units vs. required units with course-by-course status.
+- **Curriculum & Prerequisite Builder**:
+  - Add courses to programs with enforced prerequisite chains (e.g., `HRM 101` $\to$ `HRM 211` $\to$ `HRM 311`).
+  - **Cross-Program Course Reuse**: Select from courses already added in other programs.
+  - Live recalculation of program required units.
+- **Academic Block Manager**: Set start/end dates, subject caps, and grading deadlines for intensive modular phases.
+- **Modular Schedule Manager**: Dispatch evening/weekend schedules (M–F 7–9 PM, Sat 1–3 PM, 3–5 PM, 7–9 PM).
+- **Prior Learning Equivalency & Crediting**: Evaluate candidate portfolios and assign `CREDITED` (with grades) or `TO_TAKE`.
+- **Two-Key Admission Key 1**: Review student registrations and grant Director Approval.
+- **Graduation Clearance Audit Engine**: 1-click automated audit computing earned units vs. required units.
 
 ### 3. 📋 Office Staff (`/dashboard/staff`)
-- **10-Point CHED Document Checklist**: Verify mandatory requirements with 1-click Approve/Reject and staff remarks:
+- **10-Point CHED Document Checklist**: Verify mandatory candidate documents with 1-click Approve/Reject and remarks:
   1. Comprehensive Curriculum Vitae (CV)
-  2. Certificate of Employment (COE with min 5 yrs)
-  3. Transcript of Records (TOR / Form 137)
+  2. Certificate of Employment (COE with min 5 yrs work experience)
+  3. Official Transcript of Records (TOR / Form 137)
   4. PSA Authenticated Birth Certificate
   5. NBI or Police Clearance
-  6. Certificates of Relevant Seminars & Trainings
+  6. Certificates of Relevant Seminars, Trainings & Workshops
   7. Valid Government-Issued ID
   8. Letter of Intent to ETEEAP Director
   9. Employer Recommendation / Endorsement
   10. Comprehensive Portfolio of Evidence
-- **Certificate of Registration (COR) Payment Encoder**: Encode Official Receipt number, amount paid, and payment date to promote candidate to **ENROLLED**.
-- **Admissions Student Master List**: Track student progression across stages.
+- **Certificate of Registration (COR) Payment Encoder**: Encode Official Receipt (OR) Number, amount paid, and payment date to promote candidates to officially **ENROLLED**.
+- **Admissions Master List**: Monitor progression from Applicant to Graduated.
 
-### 4. 👨‍🏫 Teacher / Faculty (`/dashboard/teacher`)
-- **Faculty Schedule Bidding**: Browse unassigned modular evening/weekend slots and claim teaching assignments.
-- **Class Rosters & 1-Click "Admit"**: View registered students and grant the **Faculty Key** (Key 2 of Two-Key Admission).
-- **Grade Entry Matrix**: Interactive grade submission grid (1.00 to 5.00, INC, DRP) with automated pass/fail detection ($\text{Passed} \iff \text{Grade} \le 3.00$).
-- **Grading Deadline Guard**: Enforces submission cutoffs based on block grading deadlines with a real-time countdown.
+### 4. 👨‍🏫 Faculty Instructor / Assessor (`/dashboard/teacher`)
+- **Faculty Schedule Bidding**: Browse unassigned modular classes and claim teaching assignments.
+- **Google Classroom Management**: Assign and update Google Classroom meeting/stream URLs directly on class cards.
+- **Class Rosters & 1-Click "Admit"**: View candidate profiles and grant the **Faculty Key** (Key 2 of Two-Key Admission).
+- **Interactive Grade Matrix**: Submit modular grades (1.00 to 5.00, INC, DRP) with instant GPA and passing percentage analytics ($\text{Passed} \iff \text{Grade} \le 3.00$).
+- **Grading Deadline Guard**: Countdown monitor enforcing block grading deadlines.
+- **Printable Weekly Timetable**: 1-page landscape schedule matrix (Sunday to Saturday).
+- **Official Registrar Printouts**:
+  - **PalSU Form 101-R**: Official Class Section Roster.
+  - **PalSU Form 102-G**: Official Report of Grades.
 
-### 5. 🎒 Student / Candidate (`/dashboard/student`)
-- **10-Point Document Upload Hub**: Track checklist review status and upload documentation.
-- **Curriculum Roadmap**: Visual breakdown of **Credited** vs. **To-Take** modular subjects with progress bar.
+### 5. 🎒 Student Candidate (`/dashboard/student`)
+- **10-Point Document Upload Hub**: Upload mandatory CHED requirements with real-time verification tracking.
+- **Curriculum Roadmap & Accreditation Status**:
+  - Visual breakdown of Credited vs. To-Take modular subjects.
+  - **View Accredited Courses Modal**: Comprehensive table of credited courses with grades, units, credit sources (Previous TOR vs. Work Portfolio), and justification remarks.
 - **Interactive Schedule Selector**:
-  - **Live Conflict Detector**: Programmatically prevents time collisions with instant warning banners.
-  - **Prerequisite Guard**: Prevents selecting advanced subjects unless prerequisites are credited or passed.
-- **My Classes & Two-Key Tracker**: Real-time status display for Director Approval and Faculty Admission keys.
+  - **Live Conflict Detector**: Programmatically warns of timeslot collisions.
+  - **Prerequisite Guard**: Prevents enrollment in advanced subjects unless prerequisites are satisfied.
+- **My Classes & Two-Key Tracker**: Live status tracker for Director Key and Faculty Key.
+- **Join Google Classroom**: 1-click launch button for all enrolled courses.
+- **Printable Weekly Timetable**: Generate and print official 1-page weekly schedule matrix.
+
+---
+---
+
+## 📊 Pre-Loaded Institutional Demo Dataset
+
+The platform is pre-hydrated with a comprehensive, realistic university dataset meeting strict accreditation criteria:
+
+| Metric | Required / Standard | Seeded Count | Details |
+| :--- | :--- | :--- | :--- |
+| **Degree Programs** | $\ge 120$ units per program | **3 Programs (120 units each)** | BSBA-HRM (120 units), BSBA-MM (120 units), BSPE (120 units) |
+| **Curriculum Courses** | 40 courses per program | **120 Courses** | 12 GE, 8 Core, 20 Major/Capstone courses with prerequisite chains |
+| **Total Enrolled / Registered Students**| $\ge 160$ students | **170 Students** | 101 Enrolled, 19 in Assessment, 11 for Interview, 11 for Assessment, 5 Graduated |
+| **New Applicants** | $\ge 20$ applicants | **23 Applicants** | 11 `APPLICANT`, 12 `DOCUMENT_VERIFICATION` with 10-point CHED requirements |
+| **Total Institutional Users** | All 5 User Roles | **175 Users** | 1 Admin, 1 Director, 1 Staff, 2 Faculty Teachers, 170 Students |
+| **Modular Schedules** | Google Classroom | **7 Schedules** | Evening & weekend timeslots with direct Google Classroom link integration |
 
 ---
 
 ## 🧠 Core Business Logic Engines
 
-### 1. Conflict Detector
-Rejects schedule submissions when:
-$$\text{Day}_A = \text{Day}_B \land (\text{Start}_A < \text{End}_B \land \text{Start}_B < \text{End}_A)$$
-Returns `409 Conflict` with exact conflicting course and timeslot details.
+### 1. Prerequisite Enforcement Guard
+A student cannot register for course $C$ unless its prerequisite $P$ satisfies:
+$$\text{Status}(P) = \text{CREDITED} \;\lor\; (\text{Completed}(P) \land \text{Grade}(P) \le 3.00)$$
 
-### 2. Prerequisite Guard
-Prevents course registration unless `course.prerequisiteCourseId` is:
-1. Marked as `CREDITED` in the student's equivalency assessment, OR
-2. Completed with $\text{passed} = \text{true}$ in a previous student schedule.
+### 2. Schedule Timeslot Conflict Detector
+Rejects schedule registrations when:
+$$\text{Day}_A = \text{Day}_B \land (\text{Start}_A < \text{End}_B \land \text{Start}_B < \text{End}_A)$$
 
 ### 3. Two-Key Admission Engine
-Registrations remain in `PENDING` until both cryptographic/institutional keys are granted:
-- `directorApproved === true` (Key 1)
-- `teacherAdmitted === true` (Key 2)
+Confirmed enrollment requires both keys:
+$$\text{Admission Confirmed} \iff (\text{directorApproved} = \text{true}) \land (\text{teacherAdmitted} = \text{true})$$
 
-### 4. Graduation Audit Engine
-Evaluates student transcript against curriculum:
-$$\text{Earned Units} = \sum_{\text{Credited}} \text{Units} + \sum_{\text{Passed}} \text{Units}$$
-Calculates completion percentage and clearance for graduation.
+### 4. Dynamic Curriculum Units Engine
+$$\text{Total Program Units} = \sum_{c \in \text{Curriculum}} c.\text{units}$$
 
 ---
 
 ## 🚀 Getting Started Locally
 
 ### Prerequisites
-- Node.js 18+ (Tested on Node.js v24)
-- npm 9+
+- **Node.js**: v18.0.0 or later (Tested on Node.js v20 and v24)
+- **npm**: v9.0.0 or later
 
-### Installation
+### Installation & Setup
 ```bash
-# 1. Clone repository
+# 1. Clone the repository
+git clone https://github.com/your-org/PSU-ETEEAPMS.git
 cd PSU-ETEEAPMS
 
 # 2. Install dependencies
@@ -112,22 +186,49 @@ npm install
 # 3. Generate Prisma client
 npx prisma generate
 
-# 4. Run database seed script (optional for PostgreSQL)
-npm run db:seed
-
-# 5. Start development server
+# 4. Start the local development server
 npm run dev
 ```
 
-Visit [http://localhost:3000](http://localhost:3000) to access the landing page and switch between all five role portals with one click!
+Visit [http://localhost:3000](http://localhost:3000) in your browser. Use the header persona switcher to toggle seamlessly between all five institutional roles without needing separate logins!
 
 ---
 
-## ☁️ Deployment on Vercel
+## 🐳 Docker Deployment
 
-This repository is architected for zero-configuration, zero build-time database dependency errors on Vercel:
+You can run the full application using Docker and Docker Compose:
 
-1. Push code to GitHub/GitLab.
-2. Import project in Vercel.
-3. (Optional) Set `DATABASE_URL` in Vercel Project Settings to your PostgreSQL instance (Neon, Supabase, Railway, etc.).
+```bash
+# Build and start container with Docker Compose
+docker-compose up -d --build
+
+# Inspect running container logs
+docker-compose logs -f app
+```
+
+The application will be accessible at [http://localhost:3000](http://localhost:3000).
+
+---
+
+## ☁️ Production Deployment
+
+### Vercel Serverless
+The repository features a **resilient dual-mode data layer** (`lib/db.ts`) that runs seamlessly on Vercel without requiring a database connection during the build step:
+1. Push repository to GitHub or GitLab.
+2. Import repository into Vercel.
+3. (Optional) Supply `DATABASE_URL` in Project Settings if using an external PostgreSQL instance (Neon, Supabase, Railway).
 4. Click **Deploy**. The build will run `prisma generate && next build` and succeed with **zero build-time database errors**.
+
+### Google Cloud Platform (GCP)
+For production deployment on GCP Compute Engine or Cloud Run, refer to the complete step-by-step instructions in **[GCP_DEPLOYMENT_GUIDE.md](./GCP_DEPLOYMENT_GUIDE.md)**.
+
+---
+
+## 📄 Documentation & References
+- **Detailed Architectural Specification**: [PROJECT_DOCUMENTATION.md](./PROJECT_DOCUMENTATION.md)
+- **GCP Production Setup Guide**: [GCP_DEPLOYMENT_GUIDE.md](./GCP_DEPLOYMENT_GUIDE.md)
+
+---
+
+## ⚖️ License & Governance
+Developed for **Palawan State University (PalSU)** under the **Expanded Tertiary Education Equivalency and Accreditation Program (ETEEAP)** in compliance with Philippine Commission on Higher Education (CHED) regulatory frameworks. All rights reserved.

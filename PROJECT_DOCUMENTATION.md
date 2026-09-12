@@ -1,0 +1,355 @@
+# Palawan State University — ETEEAP Management System (PalSU-ETEEAPMS)
+## Comprehensive Technical Documentation & Architecture Specification
+
+---
+
+## 1. Executive Summary
+
+The **Expanded Tertiary Education Equivalency and Accreditation Program Management System (PalSU-ETEEAPMS)** is an enterprise-grade academic management and accreditation platform designed for Palawan State University (PalSU). In accordance with Commission on Higher Education (CHED) policies, the system provides accelerated degree completion pathways for qualified working professionals by assessing and accrediting prior workplace learning, professional competencies, and non-formal educational achievements into equivalent academic credits.
+
+The system features five specialized institutional portals (System Administrator, University ETEEAP Director, Office Staff, Faculty Instructor / Assessor, and Candidate Student), supported by automated business logic engines for prerequisite verification, timeslot conflict prevention, two-key admission approval, dynamic curriculum unit calculation, Google Classroom modular sync, and official registrar document generation.
+
+---
+
+## 2. Technology Stack
+
+### 2.1 Frontend & Application Layer
+- **Framework**: **Next.js 14.2 (App Router Architecture)**
+  - Server-Side Rendering (SSR) & Static Site Generation (SSG)
+  - React Server Components (RSC) and Client Components (`"use client"`)
+  - Built-in Next.js Route Handlers (`app/api/**/route.ts`)
+- **Language**: **TypeScript 5.7**
+  - Strict type checking, shared domain interfaces (`lib/types.ts`)
+- **Styling & Design System**: **Tailwind CSS 3.4 & Vanilla CSS**
+  - PalSU institutional color palette (Deep Navy Blue `#0c3b6d`, Warm Amber Gold `#f59e0b`, Emerald Green `#10b981`, and Slate)
+  - Responsive layout design (Mobile, Tablet, Desktop)
+  - Isolated `@media print` stylesheets with dedicated landscape rules
+- **Icons & Visuals**: **Lucide React** (`lucide-react`)
+  - Cohesive iconography across all dashboards and modal controllers
+- **DOM & Document Portal**: **React DOM (`createPortal`)**
+  - Used for document-level modal isolation during browser print previews
+
+### 2.2 Backend & Data Layer
+- **ORM**: **Prisma ORM 5.22**
+  - Type-safe query building, database migrations, and declarative schema modeling (`prisma/schema.prisma`)
+- **Database Engine**: **Dual-Mode Resilient Architecture**
+  - **Production Mode**: PostgreSQL (connection pool ready for Neon, Supabase, AWS RDS, GCP Cloud SQL)
+  - **In-Memory / Serverless Fallback**: High-performance in-memory repository pattern (`lib/db.ts`) pre-seeded with realistic institutional test data (`lib/seed-data.ts`). Guarantees zero build-time and zero runtime database dependency errors during edge or serverless deployment.
+- **Runtime Environment**: **Node.js 18+ / Node.js 20+**
+- **Containerization & Deployment**:
+  - Multi-stage Dockerfile
+  - Docker Compose (`docker-compose.yml`)
+  - Nginx reverse proxy configuration (`nginx.conf`)
+  - Vercel Serverless / Google Cloud Platform (GCP Compute Engine & Cloud Run)
+
+---
+
+## 3. System Architecture & Component Hierarchy
+
+```mermaid
+graph TD
+    A[PalSU ETEEAP Client Application] --> B[Next.js App Router Middleware & Routing]
+    B --> C[Public & Auth Routes]
+    B --> D[Role-Based Dashboards]
+    B --> E[REST API Handlers]
+
+    C --> C1[Landing Page /]
+    C --> C2[Login / Role Switcher /login]
+    C --> C3[Online Application /apply]
+
+    D --> D1[Admin /dashboard/admin]
+    D --> D2[Director /dashboard/director]
+    D --> D3[Staff /dashboard/staff]
+    D --> D4[Teacher /dashboard/teacher]
+    D --> D5[Student /dashboard/student]
+
+    E --> E1[/api/auth]
+    E --> E2[/api/programs]
+    E --> E3[/api/courses]
+    E --> E4[/api/schedules]
+    E --> E5[/api/enrollments]
+    E --> E6[/api/assessments]
+    E --> E7[/api/requirements]
+
+    E --> F[Dual-Mode Data Layer lib/db.ts]
+    F --> G[(PostgreSQL Database)]
+    F --> H[(In-Memory Resilient Store)]
+```
+
+---
+
+## 4. Database Schema & Data Models
+
+### 4.1 Prisma Schema Overview (`prisma/schema.prisma`)
+
+| Model | Description | Key Attributes |
+| :--- | :--- | :--- |
+| `User` | Institutional users across all 5 tiers | `id`, `prefixTitle`, `firstName`, `middleName`, `lastName`, `nameExtension`, `suffixTitle`, `name`, `email`, `role`, `department`, `enrollmentStatus`, `studentIdNumber` |
+| `Program` | ETEEAP Degree Programs | `id`, `code`, `name`, `description`, `totalUnits`, `isActive` |
+| `Course` | Academic Curriculum Subjects | `id`, `code`, `title`, `units`, `programId`, `prerequisiteCourseId` |
+| `AcademicYear` | Institutional Academic Years | `id`, `label`, `isCurrent`, `startDate`, `endDate` |
+| `SubjectBlock` | Intensive Modular Term Phases | `id`, `blockNumber`, `name`, `startDate`, `endDate`, `gradingDeadline`, `maxSubjects` |
+| `Schedule` | Modular Class Timeslots | `id`, `courseId`, `blockId`, `dayOfWeek`, `startTime`, `endTime`, `teacherId`, `room`, `googleClassroomUrl` |
+| `StudentSchedule`| Candidate Enrollment & Two-Key Tracker | `id`, `studentId`, `scheduleId`, `directorApproved`, `teacherAdmitted`, `grade`, `passed` |
+| `ApplicationRequirement` | 10-Point CHED Document Items | `id`, `studentId`, `documentType`, `documentName`, `fileUrl`, `status`, `remarks` |
+| `SubjectAssessment` | Prior Learning & Equivalency Record | `id`, `studentId`, `courseId`, `status`, `basisExperience`, `grade`, `creditSource` |
+
+---
+
+## 5. Core Business Logic Engines
+
+The system enforces rigorous academic policies through dedicated utility modules in [`lib/business-logic.ts`](file:///c:/PSU-ETEEAPMS/lib/business-logic.ts):
+
+### 5.1 Dynamic Curriculum Units Engine
+- **Formula**:
+  $$\text{Required Units} = \sum_{c \in \text{Curriculum}} c.\text{units}$$
+- Rather than a hardcoded number, each academic program's required units dynamically compute from the exact sum of courses registered in its curriculum matrix.
+- When an administrator or director adds, edits, or deletes a course in a program, the program's required units instantly recalculate.
+
+### 5.2 Conflict Detector
+- Validates student schedule registrations and prevents timeslot overlaps.
+- Two schedules $A$ and $B$ collide if:
+  $$A.\text{dayOfWeek} = B.\text{dayOfWeek} \land (A.\text{startTime} < B.\text{endTime} \land B.\text{startTime} < A.\text{endTime})$$
+- Returns an immediate conflict response with exact course codes and collision times.
+
+### 5.3 Prerequisite Enforcement Guard
+- Prevents candidates from registering for higher-level courses unless all defined prerequisites are met:
+  1. The prerequisite course is evaluated as `CREDITED` in the student's `SubjectAssessment`, OR
+  2. The prerequisite course was previously completed with $\text{passed} = \text{true}$ ($\text{Grade} \le 3.00$).
+
+### 5.4 Two-Key Admission Protocol
+- ETEEAP candidate class admissions require verification from both academic leadership and faculty:
+  - **Key 1 (Director Key)**: `directorApproved === true` (Granted by the University ETEEAP Director).
+  - **Key 2 (Faculty Key)**: `teacherAdmitted === true` (Granted by the assigned class instructor).
+- Enrollment state transitions:
+  - $\text{Pending Key 1 \& 2} \implies \text{Admissions Pending}$
+  - $\text{Key 1 Granted} \land \text{Key 2 Pending} \implies \text{Awaiting Faculty Roster Clearance}$
+  - $\text{Key 1 \& 2 Granted} \implies \text{Confirmed / Official Admission}$
+
+### 5.5 Grading Deadline & Pass/Fail Evaluator
+- Compares the current local date with the Subject Block's `gradingDeadline`.
+- Automatic pass/fail assignment:
+  $$\text{passed} = (\text{grade} \in [1.00, 3.00])$$
+  Any grade $> 3.00$, `"INC"` (Incomplete), or `"DRP"` (Dropped) automatically marks the course as failed or non-credited.
+
+### 5.6 Graduation Audit Clearance Engine
+- Computes degree completion by summing:
+  $$\text{Total Units Completed} = \sum_{\text{Credited}} \text{Units} + \sum_{\text{Passed Modular}} \text{Units}$$
+- If $\text{Total Units Completed} \ge \text{Program Required Units}$ and all curriculum subjects are satisfied, the candidate is flagged as **Cleared for ETEEAP Graduation**.
+
+### 5.7 Structured Legal Name & Professional Titles Engine
+- Rather than a single monolithic name string, institutional user identities are segmented into distinct legal and professional components:
+  - **Prefix / Salutation Title** (`prefixTitle`): e.g. `Atty.`, `Engr.`, `Dr.`, `Prof.`, `Arch.`, `Mr.`, `Ms.`
+  - **First Name** (`firstName`): Legal given name
+  - **Middle Name / Initial** (`middleName`): Full middle name or formal middle initial
+  - **Last Name** (`lastName`): Family / surname
+  - **Name Extension** (`nameExtension`): Generational suffix e.g. `Jr.`, `Sr.`, `III`, `IV`
+  - **Professional Titles / Suffix** (`suffixTitle`): Post-nominal credentials e.g. `CPA`, `MBA`, `PhD`, `RN`, `PECE`, `LPT`
+- The system automatically compiles the standardized formal representation:
+  $$\text{Full Name} = [\text{prefixTitle}] \; \text{firstName} \; [\text{middleName}] \; \text{lastName} \; [\text{nameExtension}] [, \text{suffixTitle}]$$
+- In candidate tables and printable documents (PalSU Form 101-R, Form 102-G, ETEEAP Application Form), titles and name parts are rendered with dedicated badges and individual column breakdowns.
+
+---
+
+## 6. System Features by User Role
+
+### 6.1 🛡️ System Administrator Portal (`/dashboard/admin`)
+- **User Directory Management**:
+  - Full CRUD operations on user accounts across all 5 tiers.
+  - Reset user passwords and update personal/departmental details.
+- **Programs & Academic Structure**:
+  - Monitor all offered programs and their accreditation statuses.
+- **Infrastructure Health & Architecture**:
+  - Operational health monitor showing dual-mode database connection status, serverless response latency, and memory utilization.
+- **Database Utilities**:
+  - 1-click database re-seed and reset buttons for quick staging and demonstration environments.
+
+### 6.2 🎓 ETEEAP Director Portal (`/dashboard/director`)
+- **Curriculum Matrix & Prerequisite Chain Builder**:
+  - Add and configure courses for each program.
+  - **Cross-Program Course Selection**: Option to reuse an existing course from any other degree program or create a new course.
+  - Visual display of prerequisite links and dependent downstream courses.
+  - Live recalculation of program required units.
+- **Academic Block Manager**:
+  - Configure modular terms (Start Date, End Date, Grading Cutoff, and Maximum Subject Caps).
+- **Modular Class Schedule Dispatcher**:
+  - Open new modular timeslots (Weekdays 7:00–9:00 PM; Saturdays 1:00–3:00 PM, 3:00–5:00 PM, 7:00–9:00 PM).
+  - Assign schedules directly or leave unassigned for faculty bidding.
+  - Specify Google Classroom online modular platform.
+- **Prior Learning Equivalency & Evaluation Hub**:
+  - Review candidate portfolio and employment credentials.
+  - Assign `CREDITED` (with equivalent grade and TOR/Portfolio basis remarks) or `TO_TAKE`.
+- **Two-Key Registration Clearance**:
+  - 1-click grant of the **Director Key** on student schedule enrollments.
+- **Graduation Audit Engine**:
+  - 1-click graduation clearance evaluation for any candidate.
+- **Applicant Self-Service Admission & Credential Issuance**:
+  - In compliance with institutional admissions guidelines, new candidate applicants submit their own applications and supporting documents directly through the public **Apply** button on the home page (`/apply`).
+  - The Director reviews submitted dossiers, conducts qualifying interviews, assigns faculty assessors, and issues approved student login credentials with one-click credential slips.
+
+### 6.3 📋 Office Staff Portal (`/dashboard/staff`)
+- **10-Point CHED Document Checklist Verification**:
+  - Review, Approve, or Reject uploaded candidate requirements with staff remarks:
+    1. Comprehensive Curriculum Vitae (CV)
+    2. Certificate of Employment (COE showing minimum 5 years work experience)
+    3. Official Transcript of Records (TOR / Form 137)
+    4. PSA Authenticated Birth Certificate
+    5. NBI or Police Clearance
+    6. Certificates of Relevant Seminars, Trainings & Workshops
+    7. Valid Government-Issued Identification
+    8. Formal Letter of Intent addressed to University ETEEAP Director
+    9. Employer Recommendation / Endorsement Letter
+    10. Comprehensive Work Portfolio of Evidence
+- **Certificate of Registration (COR) Payment Encoder**:
+  - Encode Official Receipt (OR) Number, payment amount, and transaction date.
+  - Transitions candidate status to officially **ENROLLED**.
+- **Student Admissions Master List**:
+  - Live tracking of candidate progression from Applicant $\to$ Document Verification $\to$ Interview $\to$ Evaluated $\to$ Enrolled $\to$ Graduated.
+
+### 6.4 👨‍🏫 Faculty Instructor / Assessor Portal (`/dashboard/teacher`)
+- **Faculty Schedule Bidding**:
+  - Browse unassigned modular classes and claim teaching assignments with 1 click.
+- **Google Classroom Management**:
+  - Add, edit, or update the Google Classroom URL on any assigned schedule card.
+  - Instant live reflection to all registered students.
+- **Class Rosters & 1-Click "Admit"**:
+  - View candidate lists and grant the **Faculty Key** (Key 2 of Two-Key Admission).
+- **Modular Grade Entry Matrix**:
+  - Inline grade inputs (1.00 to 5.00, INC, DRP) with instant GPA and passing rate calculations.
+  - Automatic deadline guard preventing entry after the block grading deadline expires.
+- **Printable Weekly Timetable**:
+  - Launch 1-page landscape weekly class schedule matrix (Sunday to Saturday).
+- **Official Registrar Forms**:
+  - **PalSU Form 101-R**: Official Class Section Roster.
+  - **PalSU Form 102-G**: Official Report of Grades with certification blocks.
+
+### 6.5 🎒 Student Candidate Portal (`/dashboard/student`)
+- **10-Point CHED Document Upload Hub**:
+  - Upload PDF/document files for staff review with progress tracking (e.g., 10 / 10 Approved).
+- **Curriculum Roadmap & Accreditation Status**:
+  - Visual breakdown of Credited courses vs. Courses To Take.
+  - **View Accredited Courses Modal**: Complete table of credited courses with units, equivalent grades, credit sources (Previous TOR vs. Work Portfolio), and justification remarks.
+- **Interactive Schedule Selector**:
+  - Live prerequisite and conflict validation before registration.
+- **My Registered Classes & Admission Tracker**:
+  - Real-time display of Director Key and Faculty Key statuses.
+  - **Join Google Classroom**: Direct access button with launch icon for all enrolled subjects.
+- **Printable Weekly Timetable**:
+  - Generate and print official 1-page weekly schedule matrix.
+
+---
+
+## 7. Institutional Document & Print Specifications
+
+The application includes three dedicated printable modal systems built for official university filing:
+
+### 7.1 Printable Weekly Schedule Matrix (`PrintableWeeklyScheduleModal.tsx`)
+- **Layout**:
+  - **Columns**: Strictly ordered from **Sunday to Saturday** (`Time Slot`, `Sunday`, `Monday`, `Tuesday`, `Wednesday`, `Thursday`, `Friday`, `Saturday`).
+  - **Rows**: Chronologically sorted time slots/durations (e.g., `13:00 – 15:00`, `19:00 – 21:00`).
+  - **Platform Details**: Physical rooms removed; designated as `Google Classroom`.
+- **1-Page Print Guarantee**:
+  - Enforces `@page { size: landscape !important; margin: 5mm 7mm !important; }`.
+  - Scaled typography and compact card structures guarantee that the schedule document never spills into a second page.
+- **Print Tree Isolation**:
+  - Rendered via React `createPortal` to `document.body` with `#weekly-schedule-modal-portal`.
+  - CSS print rules hide the background application completely, eliminating stray pages.
+- **Institutional Certification**:
+  - Palawan State University official seal and ETEEAP logo.
+  - Signature line for Candidate Student / Faculty Member.
+  - Official certification signature block for Dr. Eleanor Vance, University ETEEAP Director.
+
+### 7.2 Official Class Roster (PalSU Form 101-R)
+- Student list with PalSU student ID numbers, admission statuses, and registrar verification.
+
+### 7.3 Official Report of Grades (PalSU Form 102-G)
+- Complete grading summary, GPA computation, passing percentage, and formal certification signatures.
+
+---
+
+## 8. REST API Reference
+
+| Method | Endpoint | Description | Request / Query Params |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/auth/session` | Get active user session | Optional persona cookie |
+| `POST` | `/api/auth/switch` | Switch persona simulation | `{ userId: string }` |
+| `GET` | `/api/programs` | List all degree programs | None |
+| `POST` | `/api/programs` | Create/update degree program | `{ code, name, description, totalUnits }` |
+| `GET` | `/api/courses` | List courses | `?programId=...` |
+| `POST` | `/api/courses` | Create new course | `{ code, title, units, programId, prerequisiteCourseId }` |
+| `POST` | `/api/courses/select-existing` | Reuse existing course in program | `{ programId, existingCourseId }` |
+| `GET` | `/api/schedules` | List modular class schedules | `?blockId=...` |
+| `POST` | `/api/schedules` | Create schedule or action | `{ action: "claim_bidding" \| "update_classroom_url", ... }` |
+| `PATCH`| `/api/schedules` | Update schedule details | `{ scheduleId, googleClassroomUrl, ... }` |
+| `GET` | `/api/enrollments` | List student enrollments | `?studentId=...` |
+| `POST` | `/api/enrollments` | Enroll candidate in schedule | `{ studentId, scheduleId }` |
+| `PATCH`| `/api/enrollments` | Update admission key / grades | `{ studentScheduleId, action, ... }` |
+| `GET` | `/api/blocks` | List subject blocks | None |
+| `GET` | `/api/assessments` | Get equivalency assessments | `?studentId=...` |
+| `POST` | `/api/assessments` | Set equivalency decision | `{ studentId, courseId, status, basisExperience, grade, creditSource }` |
+| `GET` | `/api/requirements` | Get CHED 10-point requirements | `?studentId=...` |
+| `PATCH`| `/api/requirements` | Approve/Reject requirement | `{ id, status, remarks }` |
+
+---
+
+## 9. Security, Quality Assurance & Verification
+
+- **Role-Based Access Control (RBAC)**: All dashboard routes are guarded by institutional role definitions (`ADMIN`, `DIRECTOR`, `STAFF`, `TEACHER`, `STUDENT`).
+- **Prerequisite Validation**: Prevents unauthorized enrollment in advanced courses.
+- **Timeslot Conflict Guard**: Enforces non-overlapping schedule constraints.
+- **Type Safety**: Full codebase validation with `npx tsc --noEmit` ensures zero TypeScript compilation errors.
+- **Serverless Resilience**: In-memory store handles all reads and writes seamlessly when a PostgreSQL server is unavailable, preventing downtime during demonstrations or edge deployments.
+- **Automated Seeding Verification**: Pre-configured test runner validates dataset counts and business rules upon initialization.
+
+---
+
+## 10. Institutional Demo Dataset Specification
+
+To support rigorous user acceptance testing, faculty evaluations, and registrar demonstrations, the system includes a robust, pre-seeded academic dataset:
+
+### 10.1 Degree Programs (120 Units Each)
+Every degree program contains an accredited 40-course curriculum yielding exactly **120 units**:
+1. **Bachelor of Science in Business Administration major in Human Resource Management (`BSBA-HRM`)**
+   - 12 General Education Courses (36 units)
+   - 8 Business Core Courses (24 units)
+   - 20 Major, Capstone, and ETEEAP Practicum Courses (60 units)
+   - Total: **40 courses = 120 units**
+2. **Bachelor of Science in Business Administration major in Marketing Management (`BSBA-MM`)**
+   - 12 General Education Courses (36 units)
+   - 8 Business Core Courses (24 units)
+   - 20 Major, Capstone, and ETEEAP Marketing Practicum Courses (60 units)
+   - Total: **40 courses = 120 units**
+3. **Bachelor of Science in Physical Education (`BSPE`)**
+   - 12 General Education Courses (36 units)
+   - 8 Applied Movement and Sports Science Foundation Courses (24 units)
+   - 20 Professional Coaching, Athletics, and Practicum Courses (60 units)
+   - Total: **40 courses = 120 units**
+
+### 10.2 Candidate Students Population (170 Students)
+Surpasses the 160-student requirement with complete demographic profiles, Palawan-based enterprises (e.g. Rio Tuba Nickel, Palawan Electric Cooperative, El Nido Resorts, City Government of Puerto Princesa), and contact records across diverse workflow statuses:
+- **101 Enrolled Students (`ENROLLED`)**: Actively progressing with confirmed two-key clearances, enrolled schedules, and modular academic blocks.
+- **19 In Assessment (`ASSESSMENT`)**: Candidates undergoing portfolio assessment and equivalency grading by assessors.
+- **11 For Interview (`FOR_INTERVIEW`)**: Qualified applicants scheduled for panel defense and director interview.
+- **11 For Assessment (`FOR_ASSESSMENT`)**: Candidates awaiting assessor assignment.
+- **5 Graduated Alumni (`GRADUATED`)**: Completed all 120 units and fulfilled ETEEAP residency requirements.
+
+### 10.3 New Applicants (23 Applicants)
+Surpasses the 20-applicant requirement. Each candidate profile includes:
+- Complete personal background, birth details, and residential barangays across Palawan.
+- Detailed employment records (designation, employer, inclusive dates, supervisory contacts, and actual job functions).
+- Written statements of academic goals and completion commitments.
+- Complete 10-point CHED regulatory documentation submissions ready for office staff audit and approval.
+
+### 10.4 Modular Academic Blocks & Term Schedules (AY 2025–2026)
+- **1st Academic Block (`blk_1`)**: **Aug. 31, 2025 – Oct. 3, 2025** *(Active & Ongoing)*
+  - Grading & Encoding Deadline: **Oct. 17, 2025**
+  - **14 Ongoing Modular Classes**: Spans Sunday through Saturday across BSBA-HRM, BSBA-MM, and BSPE disciplines.
+  - **Classroom Environment**: Fully integrated with active Google Classroom meet and material URLs.
+  - **Student Enrollment Density**: Each class holds **21 to 30 actively attending students** (353 total active enrollments across 101 enrolled students) with confirmed two-key clearances from both the ETEEAP Director and Assigned Faculty.
+- **2nd Academic Block (`blk_2`)**: **Oct. 13, 2025 – Dec. 5, 2025** *(Upcoming)*
+  - Grading & Encoding Deadline: **Dec. 19, 2025**
+  - Features upcoming capstone courses and open faculty bidding slots (`sch_16_bidding`).
+- **3rd Academic Block (`blk_3`)**: **Jan. 12, 2026 – Mar. 20, 2026** *(Future)*
+  - Grading & Encoding Deadline: **Apr. 3, 2026**
+
+

@@ -180,9 +180,9 @@ export default function PrintableSectionModal({
   const admittedCount = admittedStudents.length;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-2 sm:p-4 overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-2 sm:p-4 overflow-y-auto print:static print:inset-auto print:p-0 print:m-0 print:bg-white print:overflow-visible print:block print:w-full print:h-auto">
       {/* Container Card */}
-      <div className="relative w-full max-w-4xl rounded-2xl bg-white shadow-2xl border border-slate-300 max-h-[94vh] flex flex-col overflow-hidden">
+      <div className="relative w-full max-w-4xl rounded-2xl bg-white shadow-2xl border border-slate-300 max-h-[94vh] flex flex-col overflow-hidden print:static print:max-w-none print:w-full print:max-h-none print:h-auto print:border-none print:shadow-none print:rounded-none print:overflow-visible print:block">
         
         {/* Top Modal Controls (Hidden in Print) */}
         <div className="print:hidden flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-6 py-4 border-b border-slate-200 bg-slate-50">
@@ -248,8 +248,8 @@ export default function PrintableSectionModal({
         </div>
 
         {/* Printable Document Sheet */}
-        <div className="overflow-y-auto p-6 sm:p-10 flex-1 bg-white print:p-0 print:overflow-visible">
-          <div className="border border-slate-300 p-6 sm:p-8 rounded-xl print:border-none print:p-0">
+        <div className="overflow-y-auto p-6 sm:p-10 flex-1 bg-white print:p-0 print:m-0 print:overflow-visible print:max-h-none print:h-auto print:block">
+          <div id="printable-document" className="border border-slate-300 p-6 sm:p-8 rounded-xl print:border-none print:p-0 print:m-0 print:w-full print:max-w-none print:shadow-none print:block">
             
             {/* =========================================================================
                 FORM 1: OFFICIAL CLASS SECTION ROSTER (PalSU-ETEEAP Form 101-R)
@@ -258,7 +258,7 @@ export default function PrintableSectionModal({
               <div>
                 {/* University Letterhead */}
                 <div className="text-center border-b-2 border-slate-900 pb-4 mb-5">
-                  <div className="flex items-center justify-center gap-3 text-blue-950 mb-2">
+                  <div className="flex items-center justify-center gap-4 text-blue-950 mb-2">
                     <img
                       src="/palsu-logo.png"
                       alt="PalSU Official Seal"
@@ -272,6 +272,11 @@ export default function PrintableSectionModal({
                         Office of the University ETEEAP Director
                       </span>
                     </div>
+                    <img
+                      src="/eteeap-logo.png"
+                      alt="ETEEAP Logo"
+                      className="w-14 h-14 object-contain shrink-0"
+                    />
                   </div>
                   <p className="text-[11px] text-slate-500 font-medium">
                     Expanded Tertiary Education Equivalency and Accreditation Program (ETEEAP)
@@ -442,7 +447,7 @@ export default function PrintableSectionModal({
               <div>
                 {/* University Letterhead */}
                 <div className="text-center border-b-2 border-slate-900 pb-4 mb-5">
-                  <div className="flex items-center justify-center gap-3 text-blue-950 mb-2">
+                  <div className="flex items-center justify-center gap-4 text-blue-950 mb-2">
                     <img
                       src="/palsu-logo.png"
                       alt="PalSU Official Seal"
@@ -456,6 +461,11 @@ export default function PrintableSectionModal({
                         Office of the University Registrar &amp; ETEEAP Directorate
                       </span>
                     </div>
+                    <img
+                      src="/eteeap-logo.png"
+                      alt="ETEEAP Logo"
+                      className="w-14 h-14 object-contain shrink-0"
+                    />
                   </div>
                   <p className="text-[11px] text-slate-500 font-medium">
                     Expanded Tertiary Education Equivalency and Accreditation Program (ETEEAP)

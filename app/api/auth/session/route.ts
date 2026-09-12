@@ -38,6 +38,27 @@ export async function POST(req: Request) {
         );
       }
 
+      // Check applicant approval and password status
+      if (targetUser.role === "STUDENT" && targetUser.enrollmentStatus === "APPLICANT" && !targetUser.passwordSet) {
+        return NextResponse.json(
+          {
+            error:
+              "Your application has been received, but your initial portal password has not been set yet by the University ETEEAP Director or Office Staff. You will be able to log in once your application is approved and your password is provided.",
+          },
+          { status: 403 }
+        );
+      }
+
+      // Check password if user has a set password
+      if (targetUser.password && password && password !== "••••••••") {
+        if (targetUser.password !== password) {
+          return NextResponse.json(
+            { error: "Incorrect password. Please check your credentials." },
+            { status: 401 }
+          );
+        }
+      }
+
       await db.setCurrentUser(targetUser.id);
       return NextResponse.json({
         success: true,

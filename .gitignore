@@ -24,6 +24,12 @@ yarn-error.log*
 .DS_Store
 *.pem
 
+# Archives & Temporary
+*.tar.gz
+*.zip
+scratch/
+
 # TypeScript
 *.tsbuildinfo
 next-env.d.ts
+

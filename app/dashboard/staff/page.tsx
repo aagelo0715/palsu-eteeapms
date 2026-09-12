@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import Link from "next/link";
 import { User, ApplicationRequirement, Schedule, StudentSchedule, Program } from "@/lib/types";
 import { ETEEAP_10_REQUIREMENTS } from "@/lib/business-logic";
 import {
@@ -20,8 +21,13 @@ import {
   Building,
   UserPlus,
   Award,
+  Sparkles,
+  Key,
+  Copy,
+  ArrowRight,
 } from "lucide-react";
 import PrintableSectionModal from "@/components/PrintableSectionModal";
+import PrintableApplicationModal from "@/components/PrintableApplicationModal";
 
 export default function StaffDashboardPage() {
   const [students, setStudents] = useState<User[]>([]);
@@ -36,15 +42,39 @@ export default function StaffDashboardPage() {
   const [printableFormType, setPrintableFormType] = useState<"ROSTER" | "GRADES">("ROSTER");
   const [loading, setLoading] = useState(true);
 
-  // New Applicant Registration Modal state
+  // Applicants states
+  const [applicants, setApplicants] = useState<User[]>([]);
+  const [pendingApplicantsCount, setPendingApplicantsCount] = useState<number>(0);
+  const [selectedApplicantForView, setSelectedApplicantForView] = useState<User | null>(null);
+  const [selectedApplicantForPassword, setSelectedApplicantForPassword] = useState<User | null>(null);
+  const [applicantPasswordInput, setApplicantPasswordInput] = useState<string>("");
+  const [settingPasswordLoading, setSettingPasswordLoading] = useState<boolean>(false);
+  const [credentialSlipModal, setCredentialSlipModal] = useState<{ applicant: User; password: string } | null>(null);
+  const [copiedCredential, setCopiedCredential] = useState<boolean>(false);
+
+  // Interview scheduling states
+  const [schedulingStudent, setSchedulingStudent] = useState<User | null>(null);
+  const [interviewDateInput, setInterviewDateInput] = useState("");
+  const [interviewTimeInput, setInterviewTimeInput] = useState("10:00 AM - 11:00 AM");
+  const [interviewVenueInput, setInterviewVenueInput] = useState("PalSU ETEEAP Center / Admissions Secretariat Room 204");
+  const [interviewNotesInput, setInterviewNotesInput] = useState("");
+  const [savingInterview, setSavingInterview] = useState(false);
+
+  // New Applicant Registration Modal state with separated name & title fields
   const [showAddApplicantModal, setShowAddApplicantModal] = useState(false);
-  const [newApplicantName, setNewApplicantName] = useState("");
+  const [newApplicantPrefix, setNewApplicantPrefix] = useState("");
+  const [newApplicantFirstName, setNewApplicantFirstName] = useState("");
+  const [newApplicantMiddleName, setNewApplicantMiddleName] = useState("");
+  const [newApplicantLastName, setNewApplicantLastName] = useState("");
+  const [newApplicantNameExt, setNewApplicantNameExt] = useState("");
+  const [newApplicantSuffixTitle, setNewApplicantSuffixTitle] = useState("");
   const [newApplicantEmail, setNewApplicantEmail] = useState("");
   const [newApplicantProgramId, setNewApplicantProgramId] = useState("");
   const [newApplicantPhone, setNewApplicantPhone] = useState("");
   const [submittingApplicant, setSubmittingApplicant] = useState(false);
 
   // COR Payment Form state
+  const [corStudentIdNumber, setCorStudentIdNumber] = useState("");
   const [corReceiptNo, setCorReceiptNo] = useState("OR-2025-99411");
   const [corAmount, setCorAmount] = useState("18500.00");
   const [corDate, setCorDate] = useState(new Date().toISOString().split("T")[0]);
@@ -58,17 +88,19 @@ export default function StaffDashboardPage() {
 
   const fetchData = async () => {
     try {
-      const [uRes, sRes, ssRes, pRes] = await Promise.all([
+      const [uRes, sRes, ssRes, pRes, appRes] = await Promise.all([
         fetch("/api/users?role=STUDENT"),
         fetch("/api/schedules"),
         fetch("/api/enrollments"),
         fetch("/api/programs"),
+        fetch("/api/applicants"),
       ]);
-      const [uData, sData, ssData, pData] = await Promise.all([
+      const [uData, sData, ssData, pData, appData] = await Promise.all([
         uRes.json(),
         sRes.json(),
         ssRes.json(),
         pRes.json(),
+        appRes.json(),
       ]);
       if (uData.users) {
         setStudents(uData.users);
@@ -84,6 +116,11 @@ export default function StaffDashboardPage() {
       }
       if (sData.schedules) setSchedules(sData.schedules);
       if (ssData.enrollments) setStudentSchedules(ssData.enrollments);
+
+      if (appData.applicants) {
+        setApplicants(appData.applicants);
+        setPendingApplicantsCount(appData.pendingCount || 0);
+      }
     } catch (err) {
       console.error(err);
     } finally {
@@ -111,8 +148,15 @@ export default function StaffDashboardPage() {
   useEffect(() => {
     if (selectedStudentId) {
       fetchRequirements(selectedStudentId);
+      const curStudent = students.find((s) => s.id === selectedStudentId);
+      if (curStudent) {
+        setCorStudentIdNumber(curStudent.studentIdNumber || "");
+        if (curStudent.corReceiptNo) setCorReceiptNo(curStudent.corReceiptNo);
+        if (curStudent.corPaidAmount) setCorAmount(curStudent.corPaidAmount.toString());
+        if (curStudent.corPaidDate) setCorDate(curStudent.corPaidDate.split("T")[0]);
+      }
     }
-  }, [selectedStudentId]);
+  }, [selectedStudentId, students]);
 
   const handleUpdateReqStatus = async (
     reqId: string,
@@ -157,6 +201,7 @@ export default function StaffDashboardPage() {
           corReceiptNo,
           corPaidAmount: corAmount,
           corPaidDate: corDate,
+          studentIdNumber: corStudentIdNumber,
         }),
       });
       const data = await res.json();
@@ -183,7 +228,12 @@ export default function StaffDashboardPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          name: newApplicantName,
+          prefixTitle: newApplicantPrefix || null,
+          firstName: newApplicantFirstName,
+          middleName: newApplicantMiddleName || null,
+          lastName: newApplicantLastName,
+          nameExtension: newApplicantNameExt || null,
+          suffixTitle: newApplicantSuffixTitle || null,
           email: newApplicantEmail,
           programId: newApplicantProgramId || (programs[0]?.id || "prog_hrm"),
           phone: newApplicantPhone || null,
@@ -196,7 +246,12 @@ export default function StaffDashboardPage() {
         setStudents([data.user, ...students]);
         setSelectedStudentId(data.user.id);
         setShowAddApplicantModal(false);
-        setNewApplicantName("");
+        setNewApplicantPrefix("");
+        setNewApplicantFirstName("");
+        setNewApplicantMiddleName("");
+        setNewApplicantLastName("");
+        setNewApplicantNameExt("");
+        setNewApplicantSuffixTitle("");
         setNewApplicantEmail("");
         setNewApplicantPhone("");
         fetchRequirements(data.user.id);
@@ -217,6 +272,94 @@ export default function StaffDashboardPage() {
       setFeedback({ type: "error", msg: err.message });
     } finally {
       setSubmittingApplicant(false);
+    }
+  };
+
+  const handleApproveAndSetPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedApplicantForPassword || !applicantPasswordInput) return;
+    setSettingPasswordLoading(true);
+    try {
+      const res = await fetch("/api/applicants", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          applicantId: selectedApplicantForPassword.id,
+          password: applicantPasswordInput,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.applicant) {
+        setApplicants((prev) =>
+          prev.map((a) => (a.id === data.applicant.id ? data.applicant : a))
+        );
+        setPendingApplicantsCount((prev) => Math.max(0, prev - 1));
+        setCredentialSlipModal({
+          applicant: data.applicant,
+          password: applicantPasswordInput,
+        });
+        setSelectedApplicantForPassword(null);
+        setApplicantPasswordInput("");
+        setFeedback({
+          type: "success",
+          msg: `Applicant ${data.applicant.name} approved! Initial login password set successfully.`,
+        });
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(new CustomEvent("applicants-updated"));
+        }
+      } else {
+        setFeedback({
+          type: "error",
+          msg: data.error || "Failed to set applicant password",
+        });
+      }
+    } catch (err: any) {
+      setFeedback({ type: "error", msg: err.message });
+    } finally {
+      setSettingPasswordLoading(false);
+    }
+  };
+
+  const handleSaveInterviewSchedule = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!schedulingStudent) return;
+    setSavingInterview(true);
+    try {
+      const res = await fetch("/api/users", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: schedulingStudent.id,
+          interviewDate: interviewDateInput,
+          interviewTime: interviewTimeInput,
+          interviewVenue: interviewVenueInput,
+          interviewNotes: interviewNotesInput,
+          enrollmentStatus: "FOR_INTERVIEW",
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.user) {
+        setStudents((prev) =>
+          prev.map((s) => (s.id === schedulingStudent.id ? { ...s, ...data.user } : s))
+        );
+        setApplicants((prev) =>
+          prev.map((a) => (a.id === schedulingStudent.id ? { ...a, ...data.user } : a))
+        );
+        setFeedback({
+          type: "success",
+          msg: `Initial interview for ${data.user.name} scheduled on ${interviewDateInput} at ${interviewTimeInput}.`,
+        });
+        setSchedulingStudent(null);
+      } else {
+        setFeedback({
+          type: "error",
+          msg: data.error || "Failed to schedule initial interview",
+        });
+      }
+    } catch (err: any) {
+      setFeedback({ type: "error", msg: err.message });
+    } finally {
+      setSavingInterview(false);
     }
   };
 
@@ -286,27 +429,238 @@ export default function StaffDashboardPage() {
         </div>
       )}
 
-      {/* Staff Portal Navigation Tabs */}
-      <div className="flex border-b border-slate-200 gap-2 overflow-x-auto pb-1">
-        {[
-          { id: "#documents", label: "10-Point Checklist", icon: FileCheck },
-          { id: "#cor", label: "COR Payment & Enrollment", icon: CreditCard },
-          { id: "#sections", label: "Class Sections & Rosters", icon: Building },
-          { id: "#students", label: "Master Student Directory", icon: Users },
-        ].map((tab) => {
-          const Icon = tab.icon;
-          return (
-            <a
-              key={tab.id}
-              href={tab.id}
-              className="flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg bg-white border border-slate-200 hover:bg-slate-50 hover:border-blue-300 text-slate-700 transition-all shadow-xs whitespace-nowrap"
+      {/* Live Notification Alert for New Applicants */}
+      {pendingApplicantsCount > 0 && (
+        <a
+          href="#applicants"
+          className="cursor-pointer p-4 rounded-2xl bg-amber-50 border-2 border-amber-300 shadow-md hover:bg-amber-100/90 transition-all flex items-center justify-between group block"
+        >
+          <div className="flex items-center gap-3.5">
+            <div className="w-10 h-10 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center font-black animate-bounce shadow-sm shrink-0">
+              <Sparkles className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="font-extrabold text-sm text-slate-900">
+                  Notification: {pendingApplicantsCount} New Candidate Application{pendingApplicantsCount > 1 ? "s" : ""} Pending Review
+                </span>
+                <span className="bg-amber-500 text-slate-950 text-[10px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider">
+                  Password Required
+                </span>
+              </div>
+              <p className="text-xs text-slate-600 mt-0.5">
+                Click to inspect official candidate application forms, approve applicants, and assign their institutional portal passwords.
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-1.5 text-xs font-bold text-amber-900 group-hover:translate-x-1.5 transition-transform shrink-0 pl-2">
+            <span>Review Applicants</span>
+            <ArrowRight className="w-4 h-4" />
+          </div>
+        </a>
+      )}
+
+      {/* =========================================================================
+          SECTION: NEW APPLICANTS MANAGEMENT DASHBOARD
+         ========================================================================= */}
+      <section id="applicants" className="space-y-4 scroll-mt-20">
+        {/* Header Stats Bar */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-blue-100 text-blue-900 flex items-center justify-center font-bold">
+              <Users className="w-5 h-5" />
+            </div>
+            <div>
+              <span className="text-[11px] text-slate-500 font-bold uppercase tracking-wider block">Total Applicants</span>
+              <span className="text-xl font-black text-slate-900">{applicants.length}</span>
+            </div>
+          </div>
+
+          <div className="p-4 rounded-2xl bg-amber-50 border border-amber-300 shadow-sm flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center font-bold">
+              <Sparkles className="w-5 h-5" />
+            </div>
+            <div>
+              <span className="text-[11px] text-amber-900 font-bold uppercase tracking-wider block">Pending Password</span>
+              <span className="text-xl font-black text-amber-950">{pendingApplicantsCount}</span>
+            </div>
+          </div>
+
+          <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-300 shadow-sm flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-bold">
+              <CheckCircle2 className="w-5 h-5" />
+            </div>
+            <div>
+              <span className="text-[11px] text-emerald-900 font-bold uppercase tracking-wider block">Approved &amp; Active</span>
+              <span className="text-xl font-black text-emerald-950">
+                {applicants.filter((a) => a.isApproved && a.passwordSet).length}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Applicants Table Card */}
+        <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+          <div className="p-4 sm:p-5 border-b border-slate-200 bg-slate-50/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h3 className="font-bold text-base text-slate-900 flex items-center gap-2">
+                <UserPlus className="w-4 h-4 text-emerald-600" />
+                <span>New Applicant Intake &amp; Password Assignment</span>
+              </h3>
+              <p className="text-xs text-slate-500">
+                Inspect official application forms, verify qualifications, and issue initial student portal passwords.
+              </p>
+            </div>
+
+            <Link
+              href="/apply"
+              target="_blank"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition-all shadow-xs"
             >
-              <Icon className="w-4 h-4 text-blue-900" />
-              <span>{tab.label}</span>
-            </a>
-          );
-        })}
-      </div>
+              <FileText className="w-3.5 h-3.5 text-blue-900" />
+              <span>Open Public Application Form</span>
+            </Link>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-100/70 text-slate-600 uppercase tracking-wider font-bold text-[11px] border-b border-slate-200">
+                <tr>
+                  <th className="px-4 py-3">Applicant Name</th>
+                  <th className="px-4 py-3">Institutional Login Email</th>
+                  <th className="px-4 py-3">Degree Program</th>
+                  <th className="px-4 py-3">Application Date</th>
+                  <th className="px-4 py-3">Account Status</th>
+                  <th className="px-4 py-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {applicants.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="px-4 py-10 text-center text-slate-400 italic">
+                      No candidate applications in queue.
+                    </td>
+                  </tr>
+                ) : (
+                  applicants.map((app) => {
+                    const isPending = !app.isApproved || !app.passwordSet;
+                    const prog = programs.find((p) => p.id === app.programId);
+                    return (
+                      <tr key={app.id} className="hover:bg-slate-50/80 transition-colors">
+                        <td className="px-4 py-3.5">
+                          <div className="font-bold text-slate-900 text-sm">{app.name}</div>
+                          <div className="text-slate-500 text-[11px]">{app.phone || "No phone provided"}</div>
+                        </td>
+                        <td className="px-4 py-3.5 font-mono text-xs font-semibold text-blue-950">
+                          {app.email}
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <span className="font-semibold text-slate-800">
+                            {prog?.code || "ETEEAP"}
+                          </span>
+                          <span className="text-[11px] text-slate-500 block truncate max-w-xs">
+                            {prog?.title || "Equivalency Degree"}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3.5 text-slate-600">
+                          {app.createdAt ? new Date(app.createdAt).toLocaleDateString() : "—"}
+                        </td>
+                        <td className="px-4 py-3.5">
+                          {isPending ? (
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black bg-amber-100 text-amber-900 border border-amber-300">
+                              <span className="w-1.5 h-1.5 rounded-full bg-amber-600 animate-pulse" />
+                              <span>PENDING PASSWORD</span>
+                            </span>
+                          ) : app.interviewDate ? (
+                            <div className="space-y-1">
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-900 border border-emerald-300">
+                                <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                                <span>APPROVED &amp; ACTIVE</span>
+                              </span>
+                              <div className="text-[10px] text-amber-950 font-bold bg-amber-50 px-2 py-0.5 rounded border border-amber-200 flex items-center gap-1">
+                                <Calendar className="w-3 h-3 text-amber-700 shrink-0" />
+                                <span>{app.interviewDate} ({app.interviewTime || "10:00 AM"})</span>
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="space-y-1">
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-900 border border-emerald-300">
+                                <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                                <span>APPROVED &amp; ACTIVE</span>
+                              </span>
+                              <span className="text-[10px] text-amber-700 block font-semibold">
+                                Ready for Interview
+                              </span>
+                            </div>
+                          )}
+                        </td>
+                        <td className="px-4 py-3.5 text-right">
+                          <div className="flex items-center justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setSelectedApplicantForView(app)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-bold transition-all shadow-xs"
+                              title="View official application form"
+                            >
+                              <FileText className="w-3.5 h-3.5 text-blue-800" />
+                              <span>View Form</span>
+                            </button>
+
+                            {isPending ? (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSelectedApplicantForPassword(app);
+                                  setApplicantPasswordInput("PalSU@" + new Date().getFullYear());
+                                }}
+                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-bold shadow-sm transition-all hover:scale-105"
+                              >
+                                <Key className="w-3.5 h-3.5 text-amber-300" />
+                                <span>Approve &amp; Set Password</span>
+                              </button>
+                            ) : (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setSchedulingStudent(app);
+                                    setInterviewDateInput(app.interviewDate || new Date().toISOString().split("T")[0]);
+                                    setInterviewTimeInput(app.interviewTime || "10:00 AM - 11:00 AM");
+                                    setInterviewVenueInput(
+                                      app.interviewVenue || "PalSU ETEEAP Center / Admissions Secretariat Room 204"
+                                    );
+                                    setInterviewNotesInput(app.interviewNotes || "");
+                                  }}
+                                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold shadow-sm transition-all"
+                                >
+                                  <Calendar className="w-3.5 h-3.5" />
+                                  <span>{app.interviewDate ? "Edit Interview" : "Schedule Interview"}</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setSelectedApplicantForPassword(app);
+                                    setApplicantPasswordInput("");
+                                  }}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 text-xs font-semibold"
+                                  title="Reset student portal password"
+                                >
+                                  <Key className="w-3 h-3 text-slate-400" />
+                                  <span>Reset Password</span>
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
 
       {/* Candidate Selector Card */}
       <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -365,7 +719,7 @@ export default function StaffDashboardPage() {
       </div>
 
       {/* SECTION 1: 10-Item Document Verification Queue */}
-      <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden" id="documents">
+      <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden scroll-mt-20" id="documents">
         <div className="p-5 border-b border-slate-200 bg-slate-50/70 flex flex-col md:flex-row md:items-center justify-between gap-2">
           <div>
             <h3 className="font-bold text-slate-900 text-base flex items-center gap-2">
@@ -390,6 +744,26 @@ export default function StaffDashboardPage() {
             </div>
           </div>
         </div>
+
+        {/* 10/10 Documents Cleared Banner */}
+        {approvedCount === 10 && (
+          <div className="p-4 bg-emerald-50 border-b border-emerald-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <BadgeCheck className="w-6 h-6 text-emerald-600 shrink-0" />
+              <div>
+                <p className="text-sm font-extrabold text-emerald-950">
+                  All 10 Documents Verified &amp; Cleared!
+                </p>
+                <p className="text-xs text-emerald-700">
+                  Candidate status is now <strong>FOR_INTERVIEW</strong>. The ETEEAP Director can now schedule their initial interview and assign a faculty assessor.
+                </p>
+              </div>
+            </div>
+            <span className="px-3 py-1 rounded-full text-xs font-black bg-emerald-600 text-white shadow-xs shrink-0 self-start sm:self-auto">
+              STATUS: FOR_INTERVIEW
+            </span>
+          </div>
+        )}
 
         <div className="divide-y divide-slate-100">
           {ETEEAP_10_REQUIREMENTS.map((item, idx) => {
@@ -524,7 +898,7 @@ export default function StaffDashboardPage() {
       </div>
 
       {/* SECTION 2: Certificate of Registration (COR) Payment Encoder */}
-      <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm space-y-4" id="cor">
+      <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm space-y-4 scroll-mt-20" id="cor">
         <div className="flex items-center justify-between border-b border-slate-100 pb-3">
           <div>
             <h3 className="font-bold text-slate-900 text-base flex items-center gap-2">
@@ -554,30 +928,74 @@ export default function StaffDashboardPage() {
         {selectedStudent?.enrollmentStatus === "ENROLLED" && selectedStudent?.corReceiptNo && (
           <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-4 flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <Receipt className="w-8 h-8 text-emerald-600" />
+              <Receipt className="w-8 h-8 text-emerald-600 shrink-0" />
               <div>
                 <span className="text-xs font-bold uppercase text-emerald-800 tracking-wider">
                   Official Paid COR on File
                 </span>
-                <p className="font-bold text-sm text-emerald-950">
-                  OR Number: {selectedStudent.corReceiptNo} • Amount: ₱
-                  {selectedStudent.corPaidAmount?.toLocaleString("en-PH", { minimumFractionDigits: 2 })}
+                <p className="font-bold text-sm text-emerald-950 flex flex-wrap items-center gap-2">
+                  {selectedStudent.studentIdNumber && (
+                    <span className="font-mono bg-emerald-100 text-emerald-900 px-2.5 py-0.5 rounded-lg border border-emerald-300 font-extrabold text-xs">
+                      Student ID: {selectedStudent.studentIdNumber}
+                    </span>
+                  )}
+                  <span>OR Number: {selectedStudent.corReceiptNo}</span>
+                  <span>•</span>
+                  <span>Amount: ₱{selectedStudent.corPaidAmount?.toLocaleString("en-PH", { minimumFractionDigits: 2 })}</span>
                 </p>
-                <p className="text-xs text-emerald-700">
+                <p className="text-xs text-emerald-700 mt-1">
                   Payment Confirmed on {new Date(selectedStudent.corPaidDate || "").toLocaleDateString()}
+                  {selectedStudent.email && (
+                    <span className="ml-2 font-mono text-emerald-900 font-semibold">
+                      • Corporate Email: {selectedStudent.email}
+                    </span>
+                  )}
                 </p>
               </div>
             </div>
-            <span className="px-3 py-1 rounded-full text-xs font-black bg-emerald-600 text-white shadow-sm">
+            <span className="px-3 py-1 rounded-full text-xs font-black bg-emerald-600 text-white shadow-sm shrink-0">
               ENROLLED CANDIDATE
             </span>
           </div>
         )}
 
-        <form onSubmit={handleEncodeCOR} className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
+        <form onSubmit={handleEncodeCOR} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-2">
+          <div>
+            <div className="flex items-center justify-between mb-1">
+              <label className="block text-xs font-semibold text-slate-700">
+                Student ID Number <span className="text-rose-600">*</span>
+              </label>
+              {!corStudentIdNumber && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const yr = new Date().getFullYear();
+                    const trk = selectedStudent?.programId === "prog_mm" ? "02" : selectedStudent?.programId === "prog_pe" ? "03" : "01";
+                    const rnd = Math.floor(1000 + Math.random() * 9000);
+                    setCorStudentIdNumber(`${yr}-${trk}-${rnd}`);
+                  }}
+                  className="text-[10px] font-bold text-blue-700 hover:underline"
+                >
+                  Suggest ID
+                </button>
+              )}
+            </div>
+            <input
+              type="text"
+              required
+              placeholder="e.g. 2026-01-1005"
+              value={corStudentIdNumber}
+              onChange={(e) => setCorStudentIdNumber(e.target.value)}
+              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm font-mono focus:ring-2 focus:ring-blue-500 bg-white"
+            />
+            <span className="text-[10px] text-slate-500 block mt-0.5">
+              Permanent Student ID for enrolled status
+            </span>
+          </div>
+
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">
-              Official Receipt (OR) Number
+              Official Receipt (OR) Number <span className="text-rose-600">*</span>
             </label>
             <input
               type="text"
@@ -585,13 +1003,16 @@ export default function StaffDashboardPage() {
               placeholder="OR-2025-XXXXX"
               value={corReceiptNo}
               onChange={(e) => setCorReceiptNo(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-blue-500"
+              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-blue-500 bg-white"
             />
+            <span className="text-[10px] text-slate-500 block mt-0.5">
+              Assessment fee OR reference
+            </span>
           </div>
 
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">
-              Assessment Fee Amount (PHP)
+              Assessment Fee Amount (PHP) <span className="text-rose-600">*</span>
             </label>
             <input
               type="number"
@@ -599,37 +1020,50 @@ export default function StaffDashboardPage() {
               required
               value={corAmount}
               onChange={(e) => setCorAmount(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-blue-500"
+              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-blue-500 bg-white"
             />
+            <span className="text-[10px] text-slate-500 block mt-0.5">
+              Standard rate: ₱18,500.00
+            </span>
           </div>
 
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">
-              Payment Transaction Date
+              Payment Transaction Date <span className="text-rose-600">*</span>
             </label>
             <input
               type="date"
               required
               value={corDate}
               onChange={(e) => setCorDate(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-blue-500"
+              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-blue-500 bg-white"
             />
+            <span className="text-[10px] text-slate-500 block mt-0.5">
+              Cashier clearing date
+            </span>
           </div>
 
-          <div className="sm:col-span-3 flex justify-end">
+          <div className="sm:col-span-2 lg:col-span-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1">
+            <p className="text-xs text-slate-500">
+              {selectedStudent?.enrollmentStatus === "ENROLLED" ? (
+                <span>Updating this form will synchronize the official student ID and receipt numbers across admissions records.</span>
+              ) : (
+                <span>Promotes candidate to <strong>ENROLLED</strong> and transitions login email to <code>{corStudentIdNumber ? `${corStudentIdNumber.replace(/[^0-9]/g, "")}@palsu.edu.ph` : "studentid@palsu.edu.ph"}</code>.</span>
+              )}
+            </p>
             <button
               type="submit"
-              disabled={corSubmitting || !isAllApproved}
-              className={`px-5 py-2.5 rounded-xl font-bold text-sm shadow-md transition-all ${
-                isAllApproved
+              disabled={corSubmitting || (!isAllApproved && selectedStudent?.enrollmentStatus !== "ENROLLED")}
+              className={`px-5 py-2.5 rounded-xl font-bold text-sm shadow-md transition-all shrink-0 ${
+                isAllApproved || selectedStudent?.enrollmentStatus === "ENROLLED"
                   ? "bg-blue-900 hover:bg-blue-800 text-white hover:scale-105"
                   : "bg-slate-200 text-slate-400 cursor-not-allowed"
               }`}
             >
               {corSubmitting
-                ? "Encoding..."
+                ? "Saving..."
                 : selectedStudent?.enrollmentStatus === "ENROLLED"
-                ? "Update Paid COR Details"
+                ? "Update Paid COR & Student ID"
                 : "Confirm Payment & Enroll Student"}
             </button>
           </div>
@@ -637,7 +1071,7 @@ export default function StaffDashboardPage() {
       </div>
 
       {/* SECTION 3: Class Sections & Official Rosters */}
-      <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden" id="sections">
+      <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden scroll-mt-20" id="sections">
         <div className="p-5 border-b border-slate-200 bg-slate-50/70 flex flex-col md:flex-row md:items-center justify-between gap-2">
           <div>
             <h3 className="font-bold text-slate-900 text-base flex items-center gap-2">
@@ -732,7 +1166,7 @@ export default function StaffDashboardPage() {
       </div>
 
       {/* SECTION 4: Student Roster Directory */}
-      <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden" id="students">
+      <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden scroll-mt-20" id="students">
         <div className="p-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
           <h3 className="font-bold text-sm text-slate-900">
             Admissions Master Student Roster
@@ -760,7 +1194,12 @@ export default function StaffDashboardPage() {
               {students.map((st) => (
                 <tr key={st.id} className="hover:bg-slate-50/70 transition-colors">
                   <td className="px-4 py-3">
-                    <span className="font-bold text-slate-900">{st.name}</span>
+                    <span className="font-bold text-slate-900 block">{st.name}</span>
+                    {st.studentIdNumber && (
+                      <span className="text-[11px] font-mono font-bold text-emerald-700 block">
+                        ID: {st.studentIdNumber}
+                      </span>
+                    )}
                     <span className="text-xs text-slate-500 block">{st.email}</span>
                   </td>
                   <td className="px-4 py-3 text-xs font-semibold text-blue-900">
@@ -813,18 +1252,90 @@ export default function StaffDashboardPage() {
             </div>
 
             <form onSubmit={handleAddApplicant} className="mt-4 space-y-3">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Candidate Full Name
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Carlos Mendoza"
-                  value={newApplicantName}
-                  onChange={(e) => setNewApplicantName(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-emerald-500"
-                />
+              <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-3">
+                <div className="text-xs font-bold text-slate-800 uppercase tracking-wide">
+                  Candidate Legal Name &amp; Professional Titles
+                </div>
+
+                <div className="grid grid-cols-3 gap-2">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                      Prefix / Title
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. Atty., Engr., Dr."
+                      value={newApplicantPrefix}
+                      onChange={(e) => setNewApplicantPrefix(e.target.value)}
+                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs focus:ring-2 focus:ring-emerald-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                      First Name <span className="text-rose-600">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. Carlos"
+                      value={newApplicantFirstName}
+                      onChange={(e) => setNewApplicantFirstName(e.target.value)}
+                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs focus:ring-2 focus:ring-emerald-500 font-medium"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                      Middle Name
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. Ramos"
+                      value={newApplicantMiddleName}
+                      onChange={(e) => setNewApplicantMiddleName(e.target.value)}
+                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs focus:ring-2 focus:ring-emerald-500 font-medium"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                      Last Name <span className="text-rose-600">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. Mendoza"
+                      value={newApplicantLastName}
+                      onChange={(e) => setNewApplicantLastName(e.target.value)}
+                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs focus:ring-2 focus:ring-emerald-500 font-medium"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                      Name Ext.
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. Jr., III"
+                      value={newApplicantNameExt}
+                      onChange={(e) => setNewApplicantNameExt(e.target.value)}
+                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs focus:ring-2 focus:ring-emerald-500 font-medium"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                      Suffix / Title
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. CPA, MBA, PECE"
+                      value={newApplicantSuffixTitle}
+                      onChange={(e) => setNewApplicantSuffixTitle(e.target.value)}
+                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs focus:ring-2 focus:ring-emerald-500 font-medium"
+                    />
+                  </div>
+                </div>
               </div>
 
               <div>
@@ -901,6 +1412,310 @@ export default function StaffDashboardPage() {
           </div>
         </div>
       )}
+
+      {/* Set Password & Approve Applicant Modal */}
+      {selectedApplicantForPassword && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl border border-slate-200">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <div className="flex items-center gap-2">
+                <div className="p-2 rounded-xl bg-emerald-100 text-emerald-800">
+                  <Key className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-base text-slate-900 leading-tight">
+                    Set Portal Password
+                  </h3>
+                  <p className="text-[11px] text-slate-500">
+                    Approve candidate and issue initial login credentials
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setSelectedApplicantForPassword(null)}
+                className="text-slate-400 hover:text-slate-600 font-bold"
+              >
+                ✕
+              </button>
+            </div>
+
+            <form onSubmit={handleApproveAndSetPassword} className="mt-4 space-y-4">
+              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1 text-xs">
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Applicant:</span>
+                  <span className="font-bold text-slate-900">{selectedApplicantForPassword.name}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Portal Login Email:</span>
+                  <span className="font-mono font-bold text-blue-900">{selectedApplicantForPassword.email}</span>
+                </div>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-xs font-bold text-slate-700">
+                    Assign Portal Password <span className="text-rose-600">*</span>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setApplicantPasswordInput("PalSU@" + new Date().getFullYear())}
+                    className="text-[11px] font-bold text-blue-700 hover:underline"
+                  >
+                    Use Default (PalSU@{new Date().getFullYear()})
+                  </button>
+                </div>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. PalSU@2026"
+                  value={applicantPasswordInput}
+                  onChange={(e) => setApplicantPasswordInput(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-mono focus:ring-2 focus:ring-emerald-500"
+                />
+                <p className="text-[11px] text-slate-500 mt-1">
+                  Once set, the applicant can sign in at the official portal using their generated email.
+                </p>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setSelectedApplicantForPassword(null)}
+                  className="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-lg"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={settingPasswordLoading || !applicantPasswordInput}
+                  className="px-5 py-2 text-xs font-bold bg-emerald-700 hover:bg-emerald-600 text-white rounded-xl shadow-md transition-all flex items-center gap-1.5"
+                >
+                  <Key className="w-3.5 h-3.5 text-amber-300" />
+                  <span>{settingPasswordLoading ? "Saving..." : "Approve & Activate Account"}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Credential Slip Modal */}
+      {credentialSlipModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl border border-slate-200 text-center space-y-4">
+            <div className="w-12 h-12 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto">
+              <CheckCircle2 className="w-7 h-7" />
+            </div>
+
+            <div>
+              <span className="px-3 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-[10px] font-black uppercase tracking-wider">
+                Account Approved &amp; Activated
+              </span>
+              <h3 className="font-extrabold text-lg text-slate-900 mt-1">
+                Applicant Credential Slip
+              </h3>
+              <p className="text-xs text-slate-500">
+                Provide these portal login credentials to the applicant.
+              </p>
+            </div>
+
+            <div className="p-4 rounded-xl bg-slate-50 border border-slate-300 text-left space-y-2 font-mono text-xs">
+              <div>
+                <span className="text-slate-500 text-[10px] uppercase font-sans font-bold block">Candidate Full Name:</span>
+                <span className="font-bold text-slate-900 text-sm font-sans">{credentialSlipModal.applicant.name}</span>
+              </div>
+              <div>
+                <span className="text-slate-500 text-[10px] uppercase font-sans font-bold block">Institutional Portal Email:</span>
+                <span className="font-bold text-blue-900">{credentialSlipModal.applicant.email}</span>
+              </div>
+              <div>
+                <span className="text-slate-500 text-[10px] uppercase font-sans font-bold block">Temporary Password:</span>
+                <span className="font-black text-emerald-800 text-sm bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 inline-block">
+                  {credentialSlipModal.password}
+                </span>
+              </div>
+              <div>
+                <span className="text-slate-500 text-[10px] uppercase font-sans font-bold block">Login URL:</span>
+                <span className="text-slate-700">https://palsu-eteeapms.edu.ph/login</span>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const app = credentialSlipModal.applicant;
+                  setSchedulingStudent(app);
+                  setInterviewDateInput(app.interviewDate || new Date().toISOString().split("T")[0]);
+                  setInterviewTimeInput(app.interviewTime || "10:00 AM - 11:00 AM");
+                  setInterviewVenueInput(
+                    app.interviewVenue || "PalSU ETEEAP Center / Admissions Secretariat Room 204"
+                  );
+                  setInterviewNotesInput(app.interviewNotes || "");
+                  setCredentialSlipModal(null);
+                }}
+                className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold transition-all flex items-center gap-1.5 shadow-sm"
+              >
+                <Calendar className="w-3.5 h-3.5 text-slate-950" />
+                <span>Schedule Initial Interview</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.clipboard.writeText(
+                    `PalSU ETEEAP Candidate Credentials\nApplicant: ${credentialSlipModal.applicant.name}\nEmail: ${credentialSlipModal.applicant.email}\nPassword: ${credentialSlipModal.password}\nLogin URL: /login`
+                  );
+                  setCopiedCredential(true);
+                  setTimeout(() => setCopiedCredential(false), 2500);
+                }}
+                className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold transition-all flex items-center gap-1.5"
+              >
+                <Copy className="w-3.5 h-3.5 text-amber-300" />
+                <span>{copiedCredential ? "Copied to Clipboard!" : "Copy Credentials"}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setCredentialSlipModal(null)}
+                className="px-4 py-2 rounded-xl border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-bold transition-all"
+              >
+                Done
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Schedule Interview Modal */}
+      {schedulingStudent && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl border border-slate-200">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <div className="flex items-center gap-2">
+                <div className="p-2 rounded-xl bg-amber-100 text-amber-900">
+                  <Calendar className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-base text-slate-900 leading-tight">
+                    Schedule Initial Interview
+                  </h3>
+                  <p className="text-[11px] text-slate-500">
+                    Set official candidate interview date, time, and venue/mode
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setSchedulingStudent(null)}
+                className="text-slate-400 hover:text-slate-600 font-bold"
+              >
+                ✕
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveInterviewSchedule} className="mt-4 space-y-4">
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Candidate:</span>
+                  <span className="font-bold text-slate-900">{schedulingStudent.name}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Program Track:</span>
+                  <span className="font-semibold text-blue-900">
+                    {programs.find((p) => p.id === schedulingStudent.programId)?.code || "ETEEAP Track"}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Contact / Email:</span>
+                  <span className="font-mono text-slate-700">{schedulingStudent.email}</span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Interview Date <span className="text-rose-600">*</span>
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={interviewDateInput}
+                    onChange={(e) => setInterviewDateInput(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-amber-500 bg-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Time Slot <span className="text-rose-600">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. 10:00 AM - 11:00 AM"
+                    value={interviewTimeInput}
+                    onChange={(e) => setInterviewTimeInput(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-amber-500 bg-white"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Interview Venue / Online Meeting Link <span className="text-rose-600">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. PalSU ETEEAP Center / Admissions Secretariat Room 204 or Zoom/Meet URL"
+                  value={interviewVenueInput}
+                  onChange={(e) => setInterviewVenueInput(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-amber-500 bg-white"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Pre-Interview Notes &amp; Required Documents to Bring
+                </label>
+                <textarea
+                  rows={3}
+                  placeholder="e.g. Bring original physical copies of Transcript of Records, Certificate of Employment, and COE for notarization."
+                  value={interviewNotesInput}
+                  onChange={(e) => setInterviewNotesInput(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-amber-500 bg-white"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setSchedulingStudent(null)}
+                  className="px-4 py-2 rounded-xl border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-bold"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingInterview}
+                  className="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold shadow-md transition-all flex items-center gap-1.5"
+                >
+                  <Calendar className="w-4 h-4" />
+                  <span>{savingInterview ? "Saving Schedule..." : "Confirm & Save Schedule"}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Printable Application Form Modal */}
+      <PrintableApplicationModal
+        isOpen={!!selectedApplicantForView}
+        onClose={() => setSelectedApplicantForView(null)}
+        data={selectedApplicantForView?.applicationData || null}
+        applicantEmail={selectedApplicantForView?.email}
+        submissionDate={selectedApplicantForView?.createdAt}
+      />
 
       {/* Printable Section Roster & Grade Sheet Modal */}
       <PrintableSectionModal
