@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import {
   User,
   Course,
@@ -36,6 +36,7 @@ import {
   Video,
   ExternalLink,
   Printer,
+  BookOpen,
 } from "lucide-react";
 import PrintableWeeklyScheduleModal from "@/components/PrintableWeeklyScheduleModal";
 import { SubjectBlock, Program } from "@/lib/types";
@@ -54,6 +55,7 @@ export default function StudentDashboardPage() {
   const [loading, setLoading] = useState(true);
   const [showAccreditedModal, setShowAccreditedModal] = useState(false);
   const [showWeeklyScheduleModal, setShowWeeklyScheduleModal] = useState(false);
+  const [curriculumViewMode, setCurriculumViewMode] = useState<"TO_TAKE" | "ALL">("TO_TAKE");
 
   // Upload simulation modal
   const [uploadingDocType, setUploadingDocType] = useState<string | null>(null);
@@ -147,6 +149,13 @@ export default function StudentDashboardPage() {
   // Handle Register Course Schedule (Triggers Conflict Detector & Prerequisite Guard)
   const handleRegisterSchedule = async (scheduleId: string) => {
     if (!currentUser) return;
+    if (currentUser.enrollmentStatus !== "ENROLLED") {
+      setFeedback({
+        type: "error",
+        msg: `Schedule selection is locked. Only officially ENROLLED students can select class schedules. Current status: ${currentUser.enrollmentStatus || "APPLICANT"}.`,
+      });
+      return;
+    }
     setRegisteringId(scheduleId);
     setFeedback(null);
     try {
@@ -240,6 +249,37 @@ export default function StudentDashboardPage() {
   const workPortfolioUnits = workPortfolioItems.reduce((sum, item) => sum + item.units, 0);
   const torUnits = torItems.reduce((sum, item) => sum + item.units, 0);
   const creditedUnits = totalCreditedUnits;
+
+  const isOfficiallyEnrolled = currentUser?.enrollmentStatus === "ENROLLED";
+
+  // Subjects that the student actually needs to take:
+  // ONLY curriculum courses that are NOT credited in assessments and NOT passed
+  const subjectsToTake = useMemo(() => {
+    return courses.filter((c) => {
+      const asm = assessments.find(
+        (a) => a.courseId === c.id && (!currentUser || a.studentId === currentUser.id)
+      );
+      const enrollment = studentSchedules.find(
+        (ss) => ss.schedule?.courseId === c.id && (!currentUser || ss.studentId === currentUser.id)
+      );
+      const isCredited = asm?.status === "CREDITED";
+      const isPassed = !!enrollment?.passed;
+      return !isCredited && !isPassed;
+    });
+  }, [courses, assessments, studentSchedules, currentUser]);
+
+  const subjectsToTakeIds = useMemo(() => {
+    return new Set(subjectsToTake.map((c) => c.id));
+  }, [subjectsToTake]);
+
+  const totalUnitsToTake = useMemo(() => {
+    return subjectsToTake.reduce((sum, c) => sum + (c.units || 0), 0);
+  }, [subjectsToTake]);
+
+  // Available Schedules in Selector: ONLY schedules for subjects that the student needs to take
+  const availableSchedules = useMemo(() => {
+    return schedules.filter((sched) => subjectsToTakeIds.has(sched.courseId));
+  }, [schedules, subjectsToTakeIds]);
 
   return (
     <div className="space-y-6">
@@ -588,246 +628,404 @@ export default function StudentDashboardPage() {
         </div>
       </div>
 
-      {/* SECTION 2: Curriculum Roadmap (Credited vs To-Take) */}
+      {/* SECTION 2: Subjects to Take (Modular Classes) */}
       <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-4" id="roadmap">
-        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-100 pb-3 gap-3">
           <div>
             <h3 className="font-bold text-slate-900 text-base flex items-center gap-2">
               <Layers className="w-5 h-5 text-blue-900" />
-              <span>BSBA-HRM Curriculum Roadmap: Credited vs. To-Take Modules</span>
+              <span>Subjects You Need to Take (Active Modular Classes)</span>
             </h3>
             <p className="text-xs text-slate-500">
-              Visual roadmap distinguishing accredited prior work competencies from modular subjects required for attendance.
+              Curriculum subjects required for attendance and module completion. Accredited prior learning courses have already been credited.
             </p>
           </div>
-          <span className="text-xs font-bold text-blue-900 bg-blue-50 px-3 py-1 rounded-full border border-blue-200">
-            {creditedAssessments.length} Credited •{" "}
-            {courses.length - creditedAssessments.length} To Take
-          </span>
-        </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          {courses.map((c) => {
-            const asm = assessments.find((a) => a.courseId === c.id);
-            const isCredited = asm?.status === "CREDITED";
-            const enrollment = studentSchedules.find((ss) => ss.schedule?.courseId === c.id);
-            const isPassed = enrollment?.passed;
-            const isEnrolled = !!enrollment;
-
-            return (
-              <div
-                key={c.id}
-                className={`rounded-xl border p-3.5 space-y-2 transition-all ${
-                  isCredited
-                    ? "bg-emerald-50/70 border-emerald-300"
-                    : isPassed
-                    ? "bg-blue-50/70 border-blue-300"
-                    : isEnrolled
-                    ? "bg-amber-50/70 border-amber-300"
-                    : "bg-slate-50/80 border-slate-200"
+          <div className="flex items-center gap-2">
+            <div className="inline-flex rounded-lg bg-slate-100 p-0.5 border border-slate-200 text-xs">
+              <button
+                type="button"
+                onClick={() => setCurriculumViewMode("TO_TAKE")}
+                className={`px-3 py-1 rounded-md font-bold transition-all ${
+                  curriculumViewMode === "TO_TAKE"
+                    ? "bg-white text-blue-950 shadow-xs"
+                    : "text-slate-600 hover:text-slate-900"
                 }`}
               >
-                <div className="flex items-start justify-between">
-                  <span className="font-black text-sm text-slate-900">{c.code}</span>
-                  <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-white/80 border border-slate-200 text-slate-700">
-                    {c.units} Units
-                  </span>
-                </div>
+                Needs to Take ({subjectsToTake.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setCurriculumViewMode("ALL")}
+                className={`px-3 py-1 rounded-md font-bold transition-all ${
+                  curriculumViewMode === "ALL"
+                    ? "bg-white text-blue-950 shadow-xs"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                All Curriculum ({courses.length})
+              </button>
+            </div>
+            <span className="text-xs font-bold text-blue-900 bg-blue-50 px-3 py-1 rounded-full border border-blue-200">
+              {totalUnitsToTake} Units to Take
+            </span>
+          </div>
+        </div>
 
-                <p className="text-xs font-semibold text-slate-800 line-clamp-1">{c.title}</p>
+        {curriculumViewMode === "TO_TAKE" ? (
+          subjectsToTake.length === 0 ? (
+            <div className="p-8 text-center bg-emerald-50/50 rounded-xl border border-emerald-200 space-y-2">
+              <CheckCircle2 className="w-8 h-8 text-emerald-600 mx-auto" />
+              <h4 className="font-extrabold text-sm text-slate-900">
+                All Curriculum Requirements Satisfied!
+              </h4>
+              <p className="text-xs text-slate-600 max-w-md mx-auto">
+                You have zero pending subjects to take. All degree courses have been accredited through recognized prior learning or successfully completed.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              {subjectsToTake.map((c) => {
+                const enrollment = studentSchedules.find((ss) => ss.schedule?.courseId === c.id);
+                const isEnrolled = !!enrollment;
+                const prereqResult = checkPrerequisites(
+                  c,
+                  courses,
+                  assessments,
+                  studentSchedules
+                );
 
-                <div>
-                  {isCredited ? (
-                    <div className="space-y-1.5">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
-                          <BadgeCheck className="w-3.5 h-3.5 text-emerald-600" />
-                          CREDITED ({asm?.grade || "1.25"})
-                        </span>
-                        <span className="text-[10px] font-bold text-slate-700 bg-white/90 px-1.5 py-0.5 rounded border border-slate-200">
-                          {c.units} Units Earned
-                        </span>
-                      </div>
-                      <div>
-                        {asm?.creditSource === "PREVIOUS_TOR" ||
-                        ((asm?.basisExperience || "") + " " + c.code).toLowerCase().includes("tor") ||
-                        ((asm?.basisExperience || "") + " " + c.code).toLowerCase().includes("transcript") ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-900 border border-indigo-200">
-                            <FileText className="w-3 h-3 text-indigo-600 shrink-0" />
-                            <span>Previous TOR Credit</span>
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-900 border border-emerald-200">
-                            <Briefcase className="w-3 h-3 text-emerald-600 shrink-0" />
-                            <span>Work Portfolio Credit</span>
-                          </span>
-                        )}
-                      </div>
+                return (
+                  <div
+                    key={c.id}
+                    className={`rounded-xl border p-3.5 space-y-2 transition-all ${
+                      isEnrolled
+                        ? "bg-blue-50/70 border-blue-300 shadow-xs"
+                        : !prereqResult.isSatisfied
+                        ? "bg-amber-50/40 border-amber-200"
+                        : "bg-white border-slate-200 hover:border-blue-300"
+                    }`}
+                  >
+                    <div className="flex items-start justify-between">
+                      <span className="font-black text-sm text-slate-900">{c.code}</span>
+                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-50 border border-blue-200 text-blue-900">
+                        {c.units} Units
+                      </span>
                     </div>
-                  ) : isPassed ? (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-bold bg-blue-100 text-blue-800 border border-blue-300">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-blue-600" />
-                      PASSED (Grade: {enrollment.grade})
+
+                    <p className="text-xs font-semibold text-slate-800 line-clamp-1">{c.title}</p>
+
+                    <div className="space-y-1.5">
+                      {isEnrolled ? (
+                        <div className="space-y-1">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-bold bg-blue-100 text-blue-900 border border-blue-300">
+                            <Clock className="w-3.5 h-3.5 text-blue-600" />
+                            <span>ENROLLED (In Progress)</span>
+                          </span>
+                          {enrollment.schedule && (
+                            <p className="text-[10px] text-slate-600">
+                              {enrollment.schedule.dayOfWeek} • {enrollment.schedule.startTime}–{enrollment.schedule.endTime}
+                            </p>
+                          )}
+                        </div>
+                      ) : (
+                        <div className="space-y-1">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-bold bg-amber-100 text-amber-900 border border-amber-300">
+                            <BookOpen className="w-3.5 h-3.5 text-amber-700" />
+                            <span>TO TAKE (Requires Modular Class)</span>
+                          </span>
+                          {!prereqResult.isSatisfied ? (
+                            <p className="text-[10px] text-amber-800 font-medium flex items-center gap-1">
+                              <Lock className="w-3 h-3 text-amber-600 shrink-0" />
+                              <span>Prereq: {prereqResult.prerequisiteCourse?.code}</span>
+                            </p>
+                          ) : (
+                            <p className="text-[10px] text-emerald-700 font-semibold flex items-center gap-1">
+                              <CheckCircle2 className="w-3 h-3 text-emerald-600 shrink-0" />
+                              <span>Prerequisites cleared</span>
+                            </p>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            {courses.map((c) => {
+              const asm = assessments.find((a) => a.courseId === c.id);
+              const isCredited = asm?.status === "CREDITED";
+              const enrollment = studentSchedules.find((ss) => ss.schedule?.courseId === c.id);
+              const isPassed = enrollment?.passed;
+              const isEnrolled = !!enrollment;
+
+              return (
+                <div
+                  key={c.id}
+                  className={`rounded-xl border p-3.5 space-y-2 transition-all ${
+                    isCredited
+                      ? "bg-emerald-50/70 border-emerald-300"
+                      : isPassed
+                      ? "bg-blue-50/70 border-blue-300"
+                      : isEnrolled
+                      ? "bg-amber-50/70 border-amber-300"
+                      : "bg-slate-50/80 border-slate-200"
+                  }`}
+                >
+                  <div className="flex items-start justify-between">
+                    <span className="font-black text-sm text-slate-900">{c.code}</span>
+                    <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-white/80 border border-slate-200 text-slate-700">
+                      {c.units} Units
                     </span>
-                  ) : isEnrolled ? (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-300">
-                      <Clock className="w-3.5 h-3.5 text-amber-600" />
-                      ENROLLED (In Progress)
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-slate-200 text-slate-700">
-                      TO TAKE (Module)
-                    </span>
+                  </div>
+
+                  <p className="text-xs font-semibold text-slate-800 line-clamp-1">{c.title}</p>
+
+                  <div>
+                    {isCredited ? (
+                      <div className="space-y-1.5">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
+                            <BadgeCheck className="w-3.5 h-3.5 text-emerald-600" />
+                            CREDITED ({asm?.grade || "1.25"})
+                          </span>
+                          <span className="text-[10px] font-bold text-slate-700 bg-white/90 px-1.5 py-0.5 rounded border border-slate-200">
+                            {c.units} Units Earned
+                          </span>
+                        </div>
+                        <div>
+                          {asm?.creditSource === "PREVIOUS_TOR" ||
+                          ((asm?.basisExperience || "") + " " + c.code).toLowerCase().includes("tor") ||
+                          ((asm?.basisExperience || "") + " " + c.code).toLowerCase().includes("transcript") ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-900 border border-indigo-200">
+                              <FileText className="w-3 h-3 text-indigo-600 shrink-0" />
+                              <span>Previous TOR Credit</span>
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-900 border border-emerald-200">
+                              <Briefcase className="w-3 h-3 text-emerald-600 shrink-0" />
+                              <span>Work Portfolio Credit</span>
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    ) : isPassed ? (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-bold bg-blue-100 text-blue-800 border border-blue-300">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-blue-600" />
+                        PASSED (Grade: {enrollment.grade})
+                      </span>
+                    ) : isEnrolled ? (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-300">
+                        <Clock className="w-3.5 h-3.5 text-amber-600" />
+                        ENROLLED (In Progress)
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-slate-200 text-slate-700">
+                        TO TAKE (Module)
+                      </span>
+                    )}
+                  </div>
+
+                  {asm?.basisExperience && isCredited && (
+                    <p className="text-[10px] text-emerald-900 line-clamp-2 italic pt-1 border-t border-emerald-200">
+                      "{asm.basisExperience}"
+                    </p>
                   )}
                 </div>
-
-                {asm?.basisExperience && isCredited && (
-                  <p className="text-[10px] text-emerald-900 line-clamp-2 italic pt-1 border-t border-emerald-200">
-                    "{asm.basisExperience}"
-                  </p>
-                )}
-              </div>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* SECTION 3: Interactive Schedule Selector with Live Conflict & Prereq Detection */}
       <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-4" id="selector">
-        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-100 pb-3 gap-2">
           <div>
             <h3 className="font-bold text-slate-900 text-base flex items-center gap-2">
               <Calendar className="w-5 h-5 text-amber-500" />
               <span>Interactive Schedule Selector (Block 1 Class Schedules)</span>
             </h3>
             <p className="text-xs text-slate-500">
-              Select class schedules for your accredited degree track. Schedule conflicts and prerequisite requirements are automatically checked.
+              Select class schedules for your required subjects. Schedule conflicts and prerequisite requirements are automatically checked.
             </p>
           </div>
-          <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-700">
-            Block Cap: 5 Subjects Max
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-700">
+              Block Cap: 5 Subjects Max
+            </span>
+            <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-blue-50 text-blue-900 border border-blue-200">
+              {availableSchedules.length} Available Schedule Slots
+            </span>
+          </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {schedules.map((sched) => {
-            const course = courses.find((c) => c.id === sched.courseId);
-            const isAlreadyEnrolled = studentSchedules.some(
-              (ss) => ss.scheduleId === sched.id
-            );
-
-            // Run Live Conflict Check
-            const conflict = detectScheduleConflict(
-              sched,
-              activeEnrolledSchedules
-            );
-
-            // Run Live Prerequisite Check
-            const prereqResult = course
-              ? checkPrerequisites(
-                  course,
-                  courses,
-                  assessments,
-                  studentSchedules
-                )
-              : { isSatisfied: true };
-
-            const isDisabled =
-              isAlreadyEnrolled ||
-              conflict.hasConflict ||
-              !prereqResult.isSatisfied;
-
-            return (
-              <div
-                key={sched.id}
-                className={`rounded-xl border p-4 space-y-3 transition-all ${
-                  isAlreadyEnrolled
-                    ? "bg-blue-50/50 border-blue-300"
-                    : conflict.hasConflict
-                    ? "bg-rose-50/40 border-rose-300"
-                    : !prereqResult.isSatisfied
-                    ? "bg-amber-50/40 border-amber-300"
-                    : "bg-white border-slate-200 hover:border-blue-400"
-                }`}
-              >
-                <div>
-                  <div className="flex items-start justify-between">
-                    <span className="font-black text-blue-900 text-base">
-                      {sched.course?.code}
-                    </span>
-                    <span className="text-xs font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-700">
-                      {sched.course?.units || 3} Units
-                    </span>
-                  </div>
-                  <p className="text-xs font-bold text-slate-800 line-clamp-1 mt-0.5">
-                    {sched.course?.title}
-                  </p>
-                </div>
-
-                <div className="rounded-lg bg-slate-50 p-2.5 text-xs space-y-1">
-                  <div className="flex items-center gap-2 text-slate-700">
-                    <Clock className="w-3.5 h-3.5 text-blue-600" />
-                    <span className="font-bold">{sched.dayOfWeek}</span>
-                    <span>• {sched.startTime} – {sched.endTime}</span>
-                  </div>
-                  <div className="flex items-center gap-2 text-emerald-800 font-semibold">
-                    <Video className="w-3.5 h-3.5 text-emerald-600" />
-                    <span>Google Classroom</span>
-                  </div>
-                </div>
-
-                {/* Validation Banners */}
-                {conflict.hasConflict && (
-                  <div className="p-2 rounded-lg bg-rose-100 border border-rose-200 text-rose-900 text-[11px] font-semibold flex items-start gap-1.5">
-                    <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-                    <span>Time Collision: Conflicts with {conflict.conflictingSchedule?.course?.code} on {sched.dayOfWeek}!</span>
-                  </div>
-                )}
-
-                {!prereqResult.isSatisfied && (
-                  <div className="p-2 rounded-lg bg-amber-100 border border-amber-200 text-amber-900 text-[11px] font-semibold flex items-start gap-1.5">
-                    <Lock className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                    <span>Prerequisite Locked: Requires {prereqResult.prerequisiteCourse?.code} to be CREDITED or passed first.</span>
-                  </div>
-                )}
-
-                {/* Action Button */}
-                <div>
-                  {isAlreadyEnrolled ? (
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-blue-900">
-                        Registered in Schedule
-                      </span>
-                      <button
-                        onClick={() => handleDropSchedule(sched.id)}
-                        className="text-xs text-rose-600 hover:underline font-semibold"
-                      >
-                        Drop
-                      </button>
-                    </div>
-                  ) : (
-                    <button
-                      onClick={() => setConfirmingSchedule(sched)}
-                      disabled={isDisabled || registeringId === sched.id}
-                      className={`w-full py-2 rounded-lg text-xs font-bold transition-all shadow-sm ${
-                        isDisabled
-                          ? "bg-slate-200 text-slate-400 cursor-not-allowed"
-                          : "bg-blue-900 hover:bg-blue-800 text-white hover:scale-105"
-                      }`}
-                    >
-                      {registeringId === sched.id
-                        ? "Validating..."
-                        : conflict.hasConflict
-                        ? "Cannot Select (Time Collision)"
-                        : !prereqResult.isSatisfied
-                        ? "Cannot Select (Prereq Missing)"
-                        : "Choose Schedule Slot"}
-                    </button>
-                  )}
-                </div>
+        {/* Enrollment Lock Notice if not officially ENROLLED */}
+        {!isOfficiallyEnrolled && (
+          <div className="p-4 rounded-xl border border-amber-300 bg-amber-50/90 text-amber-950 flex items-start gap-3 shadow-xs">
+            <Lock className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase bg-amber-200 text-amber-950 border border-amber-300">
+                  Schedule Selection Locked
+                </span>
+                <span className="text-xs font-bold text-amber-800">
+                  Current Status: {currentUser?.enrollmentStatus || "APPLICANT"}
+                </span>
               </div>
-            );
-          })}
+              <h4 className="text-sm font-black text-slate-900">
+                Class Schedule Selection is Reserved for Officially ENROLLED Students
+              </h4>
+              <p className="text-xs text-slate-700 leading-relaxed">
+                Students are only able to select and register for class schedules after they are officially <strong>ENROLLED</strong> and their <strong>Certificate of Registration (COR)</strong> has been issued. Complete your 10 CHED requirements, preliminary interview, and assessment to proceed to official enrollment.
+              </p>
+            </div>
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {availableSchedules.length === 0 ? (
+            <div className="col-span-full p-8 text-center bg-slate-50 border border-dashed border-slate-200 rounded-xl space-y-2">
+              <CheckCircle2 className="w-8 h-8 text-emerald-600 mx-auto" />
+              <h4 className="text-sm font-bold text-slate-800">No Pending Schedules to Select</h4>
+              <p className="text-xs text-slate-500 max-w-md mx-auto">
+                All your required subjects are either credited through recognized prior learning or already registered in your class schedule.
+              </p>
+            </div>
+          ) : (
+            availableSchedules.map((sched) => {
+              const course = courses.find((c) => c.id === sched.courseId);
+              const isAlreadyEnrolled = studentSchedules.some(
+                (ss) => ss.scheduleId === sched.id
+              );
+
+              // Run Live Conflict Check
+              const conflict = detectScheduleConflict(
+                sched,
+                activeEnrolledSchedules
+              );
+
+              // Run Live Prerequisite Check
+              const prereqResult = course
+                ? checkPrerequisites(
+                    course,
+                    courses,
+                    assessments,
+                    studentSchedules
+                  )
+                : { isSatisfied: true };
+
+              const isDisabled =
+                !isOfficiallyEnrolled ||
+                isAlreadyEnrolled ||
+                conflict.hasConflict ||
+                !prereqResult.isSatisfied;
+
+              return (
+                <div
+                  key={sched.id}
+                  className={`rounded-xl border p-4 space-y-3 transition-all ${
+                    isAlreadyEnrolled
+                      ? "bg-blue-50/50 border-blue-300"
+                      : conflict.hasConflict
+                      ? "bg-rose-50/40 border-rose-300"
+                      : !prereqResult.isSatisfied
+                      ? "bg-amber-50/40 border-amber-300"
+                      : !isOfficiallyEnrolled
+                      ? "bg-slate-50/60 border-slate-200 opacity-80"
+                      : "bg-white border-slate-200 hover:border-blue-400"
+                  }`}
+                >
+                  <div>
+                    <div className="flex items-start justify-between">
+                      <span className="font-black text-blue-900 text-base">
+                        {sched.course?.code}
+                      </span>
+                      <span className="text-xs font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-700">
+                        {sched.course?.units || 3} Units
+                      </span>
+                    </div>
+                    <p className="text-xs font-bold text-slate-800 line-clamp-1 mt-0.5">
+                      {sched.course?.title}
+                    </p>
+                  </div>
+
+                  <div className="rounded-lg bg-slate-50 p-2.5 text-xs space-y-1">
+                    <div className="flex items-center gap-2 text-slate-700">
+                      <Clock className="w-3.5 h-3.5 text-blue-600" />
+                      <span className="font-bold">{sched.dayOfWeek}</span>
+                      <span>• {sched.startTime} – {sched.endTime}</span>
+                    </div>
+                    <div className="flex items-center gap-2 text-emerald-800 font-semibold">
+                      <Video className="w-3.5 h-3.5 text-emerald-600" />
+                      <span>Google Classroom</span>
+                    </div>
+                  </div>
+
+                  {/* Validation Banners */}
+                  {!isOfficiallyEnrolled ? (
+                    <div className="p-2 rounded-lg bg-slate-100 border border-slate-200 text-slate-700 text-[11px] font-semibold flex items-start gap-1.5">
+                      <Lock className="w-4 h-4 text-slate-500 shrink-0 mt-0.5" />
+                      <span>Locked: Requires official enrollment status (COR issued).</span>
+                    </div>
+                  ) : conflict.hasConflict ? (
+                    <div className="p-2 rounded-lg bg-rose-100 border border-rose-200 text-rose-900 text-[11px] font-semibold flex items-start gap-1.5">
+                      <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                      <span>Time Collision: Conflicts with {conflict.conflictingSchedule?.course?.code} on {sched.dayOfWeek}!</span>
+                    </div>
+                  ) : !prereqResult.isSatisfied ? (
+                    <div className="p-2 rounded-lg bg-amber-100 border border-amber-200 text-amber-900 text-[11px] font-semibold flex items-start gap-1.5">
+                      <Lock className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                      <span>Prerequisite Locked: Requires {prereqResult.prerequisiteCourse?.code} to be CREDITED or passed first.</span>
+                    </div>
+                  ) : null}
+
+                  {/* Action Button */}
+                  <div>
+                    {isAlreadyEnrolled ? (
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-blue-900">
+                          Registered in Schedule
+                        </span>
+                        <button
+                          onClick={() => handleDropSchedule(sched.id)}
+                          className="text-xs text-rose-600 hover:underline font-semibold"
+                        >
+                          Drop
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        onClick={() => {
+                          if (!isOfficiallyEnrolled) return;
+                          setConfirmingSchedule(sched);
+                        }}
+                        disabled={isDisabled || registeringId === sched.id}
+                        className={`w-full py-2 rounded-lg text-xs font-bold transition-all shadow-sm ${
+                          isDisabled
+                            ? "bg-slate-200 text-slate-400 cursor-not-allowed"
+                            : "bg-blue-900 hover:bg-blue-800 text-white hover:scale-105"
+                        }`}
+                      >
+                        {registeringId === sched.id
+                          ? "Validating..."
+                          : !isOfficiallyEnrolled
+                          ? "Locked (Enrollment Required)"
+                          : conflict.hasConflict
+                          ? "Cannot Select (Time Collision)"
+                          : !prereqResult.isSatisfied
+                          ? "Cannot Select (Prereq Missing)"
+                          : "Choose Schedule Slot"}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })
+          )}
         </div>
       </div>
 

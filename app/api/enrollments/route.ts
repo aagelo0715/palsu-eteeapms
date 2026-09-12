@@ -30,6 +30,22 @@ export async function POST(req: Request) {
       );
     }
 
+    // 0. ENROLLMENT GUARD: Students are only able to select class schedules after enrolled
+    const student = await db.getUserById(studentId);
+    if (!student) {
+      return NextResponse.json({ error: "Student not found" }, { status: 404 });
+    }
+
+    if (student.enrollmentStatus !== "ENROLLED") {
+      return NextResponse.json(
+        {
+          error: `Schedule selection is locked. Only officially ENROLLED students can select class schedules. Current status: ${student.enrollmentStatus || "APPLICANT"}.`,
+          code: "NOT_ENROLLED",
+        },
+        { status: 403 }
+      );
+    }
+
     // 1. Fetch candidate schedule
     const allSchedules = await db.getSchedules();
     const candidateSchedule = allSchedules.find((s) => s.id === scheduleId);
@@ -47,7 +63,35 @@ export async function POST(req: Request) {
     const studentAssessments = await db.getAssessments(studentId);
     const existingEnrollments = await db.getStudentSchedules(studentId);
 
-    // Check if already registered
+    // Check if targetCourse is already CREDITED via prior learning / TOR
+    const isCredited = studentAssessments.some(
+      (a) => a.courseId === targetCourse.id && a.status === "CREDITED"
+    );
+    if (isCredited) {
+      return NextResponse.json(
+        {
+          error: `Cannot register for ${targetCourse.code}. This subject has already been CREDITED to you via recognized prior learning / TOR equivalency.`,
+          code: "ALREADY_CREDITED",
+        },
+        { status: 400 }
+      );
+    }
+
+    // Check if targetCourse is already PASSED
+    const isAlreadyPassed = existingEnrollments.some(
+      (e) => e.schedule?.courseId === targetCourse.id && e.passed
+    );
+    if (isAlreadyPassed) {
+      return NextResponse.json(
+        {
+          error: `Cannot register for ${targetCourse.code}. You have already completed and passed this subject.`,
+          code: "ALREADY_PASSED",
+        },
+        { status: 400 }
+      );
+    }
+
+    // Check if already registered in this exact schedule
     const alreadyEnrolled = existingEnrollments.some(
       (e) => e.scheduleId === scheduleId
     );
