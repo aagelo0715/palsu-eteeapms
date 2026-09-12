@@ -1,6 +1,7 @@
 "use client";
 
-import React from "react";
+import React, { useState, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { ETEEAPApplicationFormData } from "@/lib/types";
 import { Printer, X, Download, ShieldCheck, CheckCircle2, User, FileText } from "lucide-react";
 
@@ -19,7 +20,13 @@ export default function PrintableApplicationModal({
   applicantEmail,
   submissionDate,
 }: PrintableApplicationModalProps) {
-  if (!isOpen || !data) return null;
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  if (!isOpen || !mounted || !data) return null;
 
   const handlePrint = () => {
     window.print();
@@ -46,8 +53,90 @@ export default function PrintableApplicationModal({
         day: "numeric",
       });
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-2 sm:p-4 overflow-y-auto print:static print:inset-auto print:p-0 print:m-0 print:bg-white print:overflow-visible print:block print:w-full print:h-auto">
+  return createPortal(
+    <div
+      id="printable-application-modal-portal"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-2 sm:p-4 overflow-y-auto print:static print:inset-auto print:p-0 print:m-0 print:bg-white print:overflow-visible print:block print:w-full print:h-auto"
+    >
+      {/* Strict Print Isolation Stylesheet for Application Form */}
+      <style dangerouslySetInnerHTML={{ __html: `
+        @media print {
+          @page {
+            size: portrait !important;
+            margin: 8mm 10mm !important;
+          }
+
+          html, body {
+            background: #ffffff !important;
+            color: #0f172a !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            width: 100% !important;
+            height: auto !important;
+            min-height: 0 !important;
+            overflow: visible !important;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+          }
+
+          /* Hide everything outside this modal portal */
+          body > *:not(#printable-application-modal-portal) {
+            display: none !important;
+          }
+
+          #printable-application-modal-portal {
+            display: block !important;
+            position: static !important;
+            width: 100% !important;
+            height: auto !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            background: #ffffff !important;
+            overflow: visible !important;
+            visibility: visible !important;
+          }
+
+          #printable-application-modal-portal * {
+            visibility: visible !important;
+          }
+
+          #printable-application-modal-portal > div {
+            display: block !important;
+            position: static !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            height: auto !important;
+            max-height: none !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            background: #ffffff !important;
+            border: none !important;
+            box-shadow: none !important;
+            border-radius: 0 !important;
+            overflow: visible !important;
+          }
+
+          #eteeap-printable-form {
+            display: block !important;
+            position: static !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            border: none !important;
+            box-shadow: none !important;
+            background: #ffffff !important;
+            overflow: visible !important;
+          }
+
+          .print-hidden,
+          .print\\:hidden,
+          [data-print-hide="true"] {
+            display: none !important;
+          }
+        }
+      ` }} />
+
       <div className="relative w-full max-w-5xl rounded-2xl bg-white shadow-2xl border border-slate-300 max-h-[94vh] flex flex-col overflow-hidden print:static print:max-w-none print:w-full print:max-h-none print:h-auto print:border-none print:shadow-none print:rounded-none print:overflow-visible print:block">
         
         {/* Top Header Controls (Hidden during Print) */}
@@ -723,6 +812,7 @@ export default function PrintableApplicationModal({
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

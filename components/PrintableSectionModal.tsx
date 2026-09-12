@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { Schedule, StudentSchedule, User, Program } from "@/lib/types";
 import { evaluateAdmissionStatus } from "@/lib/business-logic";
 import {
@@ -119,8 +120,13 @@ export default function PrintableSectionModal({
   initialFormType = "ROSTER",
   programs: propPrograms,
 }: PrintableSectionModalProps) {
+  const [mounted, setMounted] = useState(false);
   const [formType, setFormType] = useState<PrintableFormType>(initialFormType);
   const [programs, setPrograms] = useState<Program[]>(propPrograms || []);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   useEffect(() => {
     if (propPrograms && propPrograms.length > 0) {
@@ -141,7 +147,7 @@ export default function PrintableSectionModal({
     }
   }, [initialFormType, isOpen]);
 
-  if (!isOpen || !schedule) return null;
+  if (!isOpen || !mounted || !schedule) return null;
 
   const handlePrint = () => {
     window.print();
@@ -179,8 +185,99 @@ export default function PrintableSectionModal({
   const admittedStudents = enrolledStudents.filter((ss) => ss.teacherAdmitted === true);
   const admittedCount = admittedStudents.length;
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-2 sm:p-4 overflow-y-auto print:static print:inset-auto print:p-0 print:m-0 print:bg-white print:overflow-visible print:block print:w-full print:h-auto">
+  return createPortal(
+    <div
+      id="printable-section-modal-portal"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-2 sm:p-4 overflow-y-auto print:static print:inset-auto print:p-0 print:m-0 print:bg-white print:overflow-visible print:block print:w-full print:h-auto"
+    >
+      {/* Strict Print Isolation Stylesheet for Class Roster & Grade Sheet */}
+      <style dangerouslySetInnerHTML={{ __html: `
+        @media print {
+          @page {
+            size: portrait !important;
+            margin: 8mm 10mm !important;
+          }
+
+          html, body {
+            background: #ffffff !important;
+            color: #0f172a !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            width: 100% !important;
+            height: auto !important;
+            min-height: 0 !important;
+            overflow: visible !important;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+          }
+
+          /* Hide everything outside this modal portal */
+          body > *:not(#printable-section-modal-portal) {
+            display: none !important;
+          }
+
+          #printable-section-modal-portal {
+            display: block !important;
+            position: static !important;
+            width: 100% !important;
+            height: auto !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            background: #ffffff !important;
+            overflow: visible !important;
+            visibility: visible !important;
+          }
+
+          #printable-section-modal-portal * {
+            visibility: visible !important;
+          }
+
+          #printable-section-modal-portal > div {
+            display: block !important;
+            position: static !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            height: auto !important;
+            max-height: none !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            background: #ffffff !important;
+            border: none !important;
+            box-shadow: none !important;
+            border-radius: 0 !important;
+            overflow: visible !important;
+          }
+
+          #printable-document {
+            display: block !important;
+            position: static !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            border: none !important;
+            box-shadow: none !important;
+            background: #ffffff !important;
+            overflow: visible !important;
+          }
+
+          .print-hidden,
+          .print\\:hidden,
+          [data-print-hide="true"] {
+            display: none !important;
+          }
+
+          table {
+            page-break-inside: auto !important;
+          }
+
+          tr {
+            page-break-inside: avoid !important;
+            break-inside: avoid !important;
+          }
+        }
+      ` }} />
+
       {/* Container Card */}
       <div className="relative w-full max-w-4xl rounded-2xl bg-white shadow-2xl border border-slate-300 max-h-[94vh] flex flex-col overflow-hidden print:static print:max-w-none print:w-full print:max-h-none print:h-auto print:border-none print:shadow-none print:rounded-none print:overflow-visible print:block">
         
@@ -685,6 +782,7 @@ export default function PrintableSectionModal({
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
