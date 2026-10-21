@@ -175,7 +175,7 @@ export default function LoginPage() {
             </div>
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white p-0.5 border border-slate-200 shadow-sm">
               <img
-                src="/eteeap-logo.png"
+                src="/eteeap-logo.png?v=3"
                 alt="ETEEAP Logo"
                 className="h-full w-full object-contain"
               />
@@ -227,7 +227,7 @@ export default function LoginPage() {
                   </div>
                   <div className="p-1 rounded-xl bg-white/10 backdrop-blur border border-white/20 shadow-md inline-block shrink-0">
                     <img
-                      src="/eteeap-logo.png"
+                      src="/eteeap-logo.png?v=3"
                       alt="ETEEAP Logo"
                       className="w-12 h-12 object-contain"
                     />

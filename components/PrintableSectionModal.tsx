@@ -370,7 +370,7 @@ export default function PrintableSectionModal({
                       </span>
                     </div>
                     <img
-                      src="/eteeap-logo.png"
+                      src="/eteeap-logo.png?v=3"
                       alt="ETEEAP Logo"
                       className="w-14 h-14 object-contain shrink-0"
                     />
@@ -559,7 +559,7 @@ export default function PrintableSectionModal({
                       </span>
                     </div>
                     <img
-                      src="/eteeap-logo.png"
+                      src="/eteeap-logo.png?v=3"
                       alt="ETEEAP Logo"
                       className="w-14 h-14 object-contain shrink-0"
                     />

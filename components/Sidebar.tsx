@@ -415,7 +415,7 @@ export default function Sidebar({
         <div className="p-3 border-t border-slate-200 bg-slate-50/50">
           <div className="flex items-center gap-2 mb-2">
             <img src="/palsu-logo.png" alt="PalSU" className="w-6 h-6 object-contain" />
-            <img src="/eteeap-logo.png" alt="ETEEAP" className="w-6 h-6 object-contain" />
+            <img src="/eteeap-logo.png?v=3" alt="ETEEAP" className="w-6 h-6 object-contain" />
           </div>
           <div className="text-[11px] text-slate-500 flex items-center justify-between">
             <span>Palawan State University</span>

@@ -12,8 +12,8 @@
 
 ## 📖 Quick Links
 - **[Comprehensive Project Documentation (Architecture, Engines & APIs)](./PROJECT_DOCUMENTATION.md)**
+- **[Vercel Serverless Deployment Guide](./VERCEL_DEPLOYMENT_GUIDE.md)**
 - **[Google Cloud Platform (GCP) Deployment Guide](./GCP_DEPLOYMENT_GUIDE.md)**
-- **[Walkthrough & Implementation Log](./walkthrough.md)**
 
 ---
 
@@ -226,6 +226,7 @@ For production deployment on GCP Compute Engine or Cloud Run, refer to the compl
 
 ## 📄 Documentation & References
 - **Detailed Architectural Specification**: [PROJECT_DOCUMENTATION.md](./PROJECT_DOCUMENTATION.md)
+- **Vercel Serverless Deployment Guide**: [VERCEL_DEPLOYMENT_GUIDE.md](./VERCEL_DEPLOYMENT_GUIDE.md)
 - **GCP Production Setup Guide**: [GCP_DEPLOYMENT_GUIDE.md](./GCP_DEPLOYMENT_GUIDE.md)
 
 ---

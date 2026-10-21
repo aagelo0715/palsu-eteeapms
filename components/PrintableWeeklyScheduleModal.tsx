@@ -374,7 +374,7 @@ export default function PrintableWeeklyScheduleModal({
               </div>
 
               <img
-                src="/eteeap-logo.png"
+                src="/eteeap-logo.png?v=3"
                 alt="PalSU ETEEAP Logo"
                 width={48}
                 height={48}

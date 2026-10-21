@@ -127,7 +127,7 @@ export default function HomePage() {
               </div>
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white p-0.5 border border-slate-200 shadow-sm hidden sm:flex">
                 <img
-                  src="/eteeap-logo.png"
+                  src="/eteeap-logo.png?v=3"
                   alt="ETEEAP Logo"
                   className="h-full w-full object-contain"
                 />
@@ -183,7 +183,7 @@ export default function HomePage() {
               </div>
               <div className="p-2 rounded-2xl bg-white/10 backdrop-blur border border-white/20 shadow-xl inline-block">
                 <img
-                  src="/eteeap-logo.png"
+                  src="/eteeap-logo.png?v=3"
                   alt="ETEEAP Logo"
                   className="w-20 h-20 sm:w-24 sm:h-24 object-contain drop-shadow-md mx-auto"
                 />
