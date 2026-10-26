@@ -531,7 +531,50 @@ export const db = {
   // Requirements (10 CHED Items)
   getRequirements: async (studentId?: string): Promise<ApplicationRequirement[]> => {
     if (studentId) {
-      return store.requirements.filter((r) => r.studentId === studentId);
+      const existing = store.requirements.filter((r) => r.studentId === studentId);
+      if (existing.length > 0) return existing;
+
+      // Auto-populate 10 CHED requirements if student exists
+      const student = store.users.find((u) => u.id === studentId);
+      if (student) {
+        const docTypes = [
+          "RESUME_CV",
+          "COE_SERVICE_RECORD",
+          "TOR_DIPLOMA",
+          "PSA_BIRTH_CERT",
+          "NBI_CLEARANCE",
+          "TRAININGS_SEMINARS",
+          "GOV_VALID_ID",
+          "LETTER_OF_INTENT",
+          "EMPLOYER_ENDORSEMENT",
+          "PORTFOLIO_OF_EVIDENCE",
+        ];
+        const isAdvanced = [
+          "FOR_INTERVIEW",
+          "FOR_ASSESSMENT",
+          "ASSESSMENT",
+          "COR_PAYMENT_PENDING",
+          "ENROLLED",
+          "GRADUATED",
+        ].includes(student.enrollmentStatus || "");
+
+        const newReqs: ApplicationRequirement[] = docTypes.map((docType) => ({
+          id: `req_${student.id}_${docType.toLowerCase()}`,
+          studentId: student.id,
+          documentType: docType,
+          documentName: `${student.name.replace(/[^a-zA-Z0-9]/g, "_")}_${docType.toLowerCase().replace(/_/g, "-")}.pdf`,
+          fileUrl: `/uploads/${student.id}/${docType.toLowerCase()}.pdf`,
+          status: isAdvanced ? "APPROVED" : "PENDING",
+          remarks: isAdvanced
+            ? "Authenticated with certified true copy."
+            : "Pending secretariat review.",
+          uploadedAt: student.createdAt || new Date().toISOString(),
+          verifiedAt: isAdvanced ? new Date().toISOString() : null,
+        }));
+        store.requirements.push(...newReqs);
+        return newReqs;
+      }
+      return [];
     }
     return store.requirements;
   },

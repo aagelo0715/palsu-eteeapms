@@ -10,8 +10,13 @@ import {
   SubjectAssessment,
   AssessmentStatus,
   CreditSource,
+  ApplicationRequirement,
+  Program,
 } from "@/lib/types";
-import { canTeacherSubmitGrades } from "@/lib/business-logic";
+import {
+  canTeacherSubmitGrades,
+  ETEEAP_10_REQUIREMENTS,
+} from "@/lib/business-logic";
 import {
   BookOpen,
   Clock,
@@ -46,11 +51,15 @@ import {
   HelpCircle,
   BadgeCheck,
   Video,
+  Eye,
+  Download,
+  FolderOpen,
+  XCircle,
+  Paperclip,
 } from "lucide-react";
 import PrintableSectionModal from "@/components/PrintableSectionModal";
 import PrintableApplicationModal from "@/components/PrintableApplicationModal";
 import PrintableWeeklyScheduleModal from "@/components/PrintableWeeklyScheduleModal";
-import { Program } from "@/lib/types";
 
 const PHILIPPINE_GRADES = [
   { value: "1.00", label: "1.00 — Excellent (97-100%)", isPassing: true },
@@ -155,6 +164,13 @@ export default function TeacherDashboardPage() {
   // Accreditation & Faculty Assessment states
   const [selectedCandidateId, setSelectedCandidateId] = useState<string>("");
   const [viewingApplicantForm, setViewingApplicantForm] = useState<User | null>(null);
+
+  // Candidate Documents & 10-Point CHED Evidence Portfolio states
+  const [candidateRequirements, setCandidateRequirements] = useState<ApplicationRequirement[]>([]);
+  const [loadingRequirements, setLoadingRequirements] = useState(false);
+  const [previewingDoc, setPreviewingDoc] = useState<ApplicationRequirement | null>(null);
+  const [documentFilter, setDocumentFilter] = useState<"ALL" | "APPROVED" | "PENDING">("ALL");
+  const [documentsExpanded, setDocumentsExpanded] = useState(true);
 
   // Subject Evaluation Modal state
   const [evaluatingCourse, setEvaluatingCourse] = useState<Course | null>(null);
@@ -716,6 +732,79 @@ export default function TeacherDashboardPage() {
   const candidateRequiredUnits = useMemo(() => {
     return candidateCourses.reduce((sum, c) => sum + (c.units || 0), 0);
   }, [candidateCourses]);
+
+  // Fetch candidate requirements whenever selectedCandidate changes
+  const fetchCandidateRequirements = async (studentId: string) => {
+    if (!studentId) {
+      setCandidateRequirements([]);
+      return;
+    }
+    setLoadingRequirements(true);
+    try {
+      const res = await fetch(`/api/requirements?studentId=${studentId}`, { cache: "no-store" });
+      const data = await res.json();
+      if (data.requirements) {
+        setCandidateRequirements(data.requirements);
+      } else {
+        setCandidateRequirements([]);
+      }
+    } catch (err) {
+      console.error("Failed to fetch candidate requirements:", err);
+    } finally {
+      setLoadingRequirements(false);
+    }
+  };
+
+  useEffect(() => {
+    if (selectedCandidate?.id) {
+      fetchCandidateRequirements(selectedCandidate.id);
+    } else {
+      setCandidateRequirements([]);
+    }
+  }, [selectedCandidate?.id]);
+
+  // Candidate Document & Evidence Statistics (based on 10 CHED Items)
+  const candidateApprovedDocsCount = useMemo(() => {
+    const approvedTypes = new Set(
+      candidateRequirements.filter((r) => r.status === "APPROVED").map((r) => r.documentType)
+    );
+    return approvedTypes.size;
+  }, [candidateRequirements]);
+
+  const candidatePendingDocsCount = useMemo(() => {
+    const pendingTypes = new Set(
+      candidateRequirements.filter((r) => r.status === "PENDING").map((r) => r.documentType)
+    );
+    return pendingTypes.size;
+  }, [candidateRequirements]);
+
+  const candidateRejectedDocsCount = useMemo(() => {
+    const rejectedTypes = new Set(
+      candidateRequirements.filter((r) => r.status === "REJECTED").map((r) => r.documentType)
+    );
+    return rejectedTypes.size;
+  }, [candidateRequirements]);
+
+  const candidateMissingDocsCount = useMemo(() => {
+    const submittedTypes = new Set(candidateRequirements.map((r) => r.documentType));
+    return Math.max(0, ETEEAP_10_REQUIREMENTS.length - submittedTypes.size);
+  }, [candidateRequirements]);
+
+  const filteredCandidateRequirementsList = useMemo(() => {
+    return ETEEAP_10_REQUIREMENTS.map((item) => {
+      const matching =
+        candidateRequirements.find((r) => r.documentType === item.type && r.status === "APPROVED") ||
+        candidateRequirements.find((r) => r.documentType === item.type);
+      return {
+        item,
+        req: matching || null,
+      };
+    }).filter(({ req }) => {
+      if (documentFilter === "APPROVED") return req?.status === "APPROVED";
+      if (documentFilter === "PENDING") return req?.status === "PENDING";
+      return true;
+    });
+  }, [candidateRequirements, documentFilter]);
 
   const handleOpenEvaluationModal = (course: Course) => {
     const existing = candidateAssessments.find((a) => a.courseId === course.id);
@@ -1631,6 +1720,248 @@ export default function TeacherDashboardPage() {
                       <div className="text-[10px] text-purple-600">Requires your evaluation</div>
                     </div>
                   </div>
+                </div>
+              )}
+
+              {/* Candidate Documents & Evidence Portfolio (10-Point CHED Checklist) */}
+              {selectedCandidate && (
+                <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden space-y-0">
+                  <div className="p-4 sm:p-5 border-b border-slate-200 bg-gradient-to-r from-slate-50 via-blue-50/30 to-amber-50/20 flex flex-col md:flex-row md:items-center justify-between gap-3">
+                    <div className="flex items-start gap-3">
+                      <div className="w-10 h-10 rounded-xl bg-amber-100 border border-amber-300 text-amber-800 flex items-center justify-center shrink-0 shadow-2xs mt-0.5">
+                        <FolderOpen className="w-5 h-5 text-amber-700" />
+                      </div>
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="font-bold text-slate-900 text-base">
+                            Candidate Documents &amp; Evidence Portfolio (10-Point CHED Checklist)
+                          </h3>
+                          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-blue-100 text-blue-900 border border-blue-200">
+                            {candidateApprovedDocsCount}/10 Verified
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-500 mt-0.5">
+                          Inspect certified Certificate of Employment (COE), TOR, Resume, and evidence portfolios to establish equivalency justifications.
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 self-start md:self-auto shrink-0">
+                      {/* Filter pills */}
+                      <div className="flex items-center bg-slate-100 p-0.5 rounded-lg border border-slate-200 text-xs">
+                        <button
+                          type="button"
+                          onClick={() => setDocumentFilter("ALL")}
+                          className={`px-2.5 py-1 rounded-md font-bold transition-all ${
+                            documentFilter === "ALL"
+                              ? "bg-white text-blue-950 shadow-2xs"
+                              : "text-slate-600 hover:text-slate-900"
+                          }`}
+                        >
+                          All (10)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDocumentFilter("APPROVED")}
+                          className={`px-2.5 py-1 rounded-md font-bold transition-all ${
+                            documentFilter === "APPROVED"
+                              ? "bg-white text-emerald-800 shadow-2xs"
+                              : "text-slate-600 hover:text-slate-900"
+                          }`}
+                        >
+                          Cleared ({candidateApprovedDocsCount})
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDocumentFilter("PENDING")}
+                          className={`px-2.5 py-1 rounded-md font-bold transition-all ${
+                            documentFilter === "PENDING"
+                              ? "bg-white text-amber-800 shadow-2xs"
+                              : "text-slate-600 hover:text-slate-900"
+                          }`}
+                        >
+                          Pending ({candidatePendingDocsCount})
+                        </button>
+                      </div>
+
+                      {/* Reload button */}
+                      <button
+                        type="button"
+                        onClick={() => selectedCandidate && fetchCandidateRequirements(selectedCandidate.id)}
+                        disabled={loadingRequirements}
+                        className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 text-xs shadow-2xs transition-colors"
+                        title="Reload documents"
+                      >
+                        <RotateCcw className={`w-3.5 h-3.5 text-blue-800 ${loadingRequirements ? "animate-spin" : ""}`} />
+                      </button>
+
+                      {/* Expand/Collapse Toggle */}
+                      <button
+                        type="button"
+                        onClick={() => setDocumentsExpanded(!documentsExpanded)}
+                        className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 shadow-2xs transition-colors"
+                      >
+                        {documentsExpanded ? "Collapse View" : "Expand All (10)"}
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Documents Grid / Content */}
+                  {loadingRequirements ? (
+                    <div className="p-8 text-center space-y-2 text-slate-500 bg-slate-50/50">
+                      <div className="w-8 h-8 border-2 border-blue-900 border-t-transparent rounded-full animate-spin mx-auto" />
+                      <p className="text-xs font-semibold">Loading candidate credential documents...</p>
+                    </div>
+                  ) : documentsExpanded ? (
+                    <div className="p-4 sm:p-5 bg-slate-50/40">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                        {filteredCandidateRequirementsList.map(({ item, req }) => {
+                          const isApproved = req?.status === "APPROVED";
+                          const isPending = req?.status === "PENDING";
+                          const isRejected = req?.status === "REJECTED";
+                          const isMissing = !req;
+
+                          return (
+                            <div
+                              key={item.type}
+                              className={`p-4 rounded-xl border transition-all flex flex-col justify-between gap-3 ${
+                                isApproved
+                                  ? "bg-emerald-50/30 border-emerald-200/90 hover:border-emerald-300"
+                                  : isPending
+                                  ? "bg-amber-50/30 border-amber-200/90 hover:border-amber-300"
+                                  : isRejected
+                                  ? "bg-rose-50/30 border-rose-200/90 hover:border-rose-300"
+                                  : "bg-white border-slate-200/80 hover:border-slate-300"
+                              }`}
+                            >
+                              <div className="space-y-1.5">
+                                <div className="flex items-start justify-between gap-2">
+                                  <div className="flex items-center gap-1.5">
+                                    <FileText className={`w-4 h-4 shrink-0 ${
+                                      isApproved ? "text-emerald-700" : isPending ? "text-amber-700" : isRejected ? "text-rose-700" : "text-slate-400"
+                                    }`} />
+                                    <h4 className="font-bold text-xs text-slate-900 leading-snug">
+                                      {item.title}
+                                    </h4>
+                                  </div>
+
+                                  {isApproved && (
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-black bg-emerald-100 text-emerald-800 border border-emerald-300 shrink-0">
+                                      <BadgeCheck className="w-3 h-3 text-emerald-600" />
+                                      <span>APPROVED</span>
+                                    </span>
+                                  )}
+                                  {isPending && (
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300 shrink-0">
+                                      <Clock className="w-3 h-3 text-amber-600" />
+                                      <span>IN REVIEW</span>
+                                    </span>
+                                  )}
+                                  {isRejected && (
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-300 shrink-0">
+                                      <AlertCircle className="w-3 h-3 text-rose-600" />
+                                      <span>REJECTED</span>
+                                    </span>
+                                  )}
+                                  {isMissing && (
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-500 border border-slate-200 shrink-0">
+                                      <span>NOT SUBMITTED</span>
+                                    </span>
+                                  )}
+                                </div>
+
+                                <p className="text-[11px] text-slate-500 leading-relaxed">
+                                  {item.description}
+                                </p>
+
+                                {req?.documentName && (
+                                  <div className="p-2 rounded-lg bg-white/90 border border-slate-200/80 space-y-1">
+                                    <div className="flex items-center justify-between text-[11px] font-mono text-slate-800">
+                                      <span className="font-bold truncate max-w-[200px]" title={req.documentName}>
+                                        {req.documentName}
+                                      </span>
+                                      {req.uploadedAt && (
+                                        <span className="text-[10px] text-slate-400 shrink-0 font-sans">
+                                          {new Date(req.uploadedAt).toLocaleDateString()}
+                                        </span>
+                                      )}
+                                    </div>
+                                    {req.remarks && (
+                                      <p className="text-[11px] text-slate-600 italic border-t border-slate-100 pt-1">
+                                        Staff Remark: "{req.remarks}"
+                                      </p>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+
+                              {/* Card Action footer */}
+                              <div className="pt-2 border-t border-slate-200/60 flex items-center justify-between gap-2">
+                                {req ? (
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={() => setPreviewingDoc(req)}
+                                      className="px-3 py-1.5 rounded-lg bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold shadow-2xs hover:shadow-xs transition-all flex items-center gap-1.5"
+                                    >
+                                      <Eye className="w-3.5 h-3.5 text-amber-400" />
+                                      <span>View Document</span>
+                                    </button>
+
+                                    {req.fileUrl && (
+                                      <a
+                                        href={req.fileUrl}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center gap-1 transition-colors"
+                                        title="Open file in a new browser tab"
+                                      >
+                                        <ExternalLink className="w-3.5 h-3.5 text-slate-500" />
+                                        <span>Open Link</span>
+                                      </a>
+                                    )}
+                                  </>
+                                ) : (
+                                  <span className="text-[11px] text-slate-400 italic">
+                                    Candidate has not uploaded this requirement yet.
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ) : (
+                    /* Summary Bar when Collapsed */
+                    <div className="p-3.5 px-5 bg-slate-50 flex items-center justify-between text-xs text-slate-600">
+                      <div className="flex items-center gap-4">
+                        <span className="font-semibold">
+                          Submitted: <strong className="text-slate-900">{candidateRequirements.length}/10</strong>
+                        </span>
+                        <span>•</span>
+                        <span className="font-semibold text-emerald-800">
+                          Cleared by Staff: <strong>{candidateApprovedDocsCount}</strong>
+                        </span>
+                        {candidatePendingDocsCount > 0 && (
+                          <>
+                            <span>•</span>
+                            <span className="font-semibold text-amber-800">
+                              Pending Review: <strong>{candidatePendingDocsCount}</strong>
+                            </span>
+                          </>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setDocumentsExpanded(true)}
+                        className="text-xs font-bold text-blue-900 hover:underline flex items-center gap-1"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                        <span>Show All Documents</span>
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -2558,6 +2889,85 @@ export default function TeacherDashboardPage() {
                     </p>
                   </div>
 
+                  {/* Candidate Evidence Documents Quick Inspection Bar */}
+                  <div className="space-y-2 p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+                      <label className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+                        <FolderOpen className="w-3.5 h-3.5 text-blue-900" />
+                        <span>Candidate Evidence Documents &amp; Credentials</span>
+                      </label>
+                      <span className="text-[10px] text-slate-500 font-medium">
+                        Click document to inspect evidence while assessing
+                      </span>
+                    </div>
+
+                    {candidateRequirements.length === 0 ? (
+                      <p className="text-xs text-slate-400 italic">No requirement documents on file.</p>
+                    ) : (
+                      <div className="space-y-2">
+                        <div className="flex flex-wrap gap-1.5 pt-0.5">
+                          {candidateRequirements.map((r) => {
+                            const isApproved = r.status === "APPROVED";
+                            return (
+                              <button
+                                key={r.id}
+                                type="button"
+                                onClick={() => setPreviewingDoc(r)}
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold border transition-all bg-white hover:bg-blue-50 text-slate-700 hover:text-blue-950 border-slate-300 hover:border-blue-400 shadow-2xs"
+                                title={`Inspect ${r.documentName}`}
+                              >
+                                <Eye className="w-3 h-3 text-blue-700 shrink-0" />
+                                <span>{r.documentType.replace(/_/g, " ")}</span>
+                                {isApproved ? (
+                                  <BadgeCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                                ) : (
+                                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
+                                )}
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        {/* Quick Citation Helpers */}
+                        <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-slate-200/60 text-[11px]">
+                          <span className="text-slate-500 font-semibold text-[10px] uppercase">
+                            Insert Citation:
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const citation = "Accredited based on verified Certificate of Employment (COE) confirming 5+ years of relevant industry experience and verified duties in the field.";
+                              setEvalBasis((prev) => (prev ? `${prev}\n\n${citation}` : citation));
+                            }}
+                            className="px-2 py-0.5 rounded bg-blue-100 hover:bg-blue-200 text-blue-900 font-bold text-[10px] transition-colors"
+                          >
+                            + Cite COE
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const citation = "Accredited based on official Transcript of Records (TOR) with earned passing collegiate grades in equivalent course outcomes.";
+                              setEvalBasis((prev) => (prev ? `${prev}\n\n${citation}` : citation));
+                            }}
+                            className="px-2 py-0.5 rounded bg-indigo-100 hover:bg-indigo-200 text-indigo-900 font-bold text-[10px] transition-colors"
+                          >
+                            + Cite TOR
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const citation = "Accredited based on comprehensive Portfolio of Evidence, project deliverables, and verified professional certificates.";
+                              setEvalBasis((prev) => (prev ? `${prev}\n\n${citation}` : citation));
+                            }}
+                            className="px-2 py-0.5 rounded bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold text-[10px] transition-colors"
+                          >
+                            + Cite Portfolio
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
                   {/* Basis of Experience / Competency Justification */}
                   <div className="space-y-1.5">
                     <label className="text-xs font-bold text-slate-700 uppercase tracking-wider block">
@@ -2621,6 +3031,357 @@ export default function TeacherDashboardPage() {
                     : "Save as To Be Taken"}
                 </span>
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Assessor Candidate Document & Evidence Dossier Viewer Modal */}
+      {previewingDoc && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/70 backdrop-blur-sm p-3 sm:p-5 overflow-y-auto animate-in fade-in duration-150">
+          <div className="relative w-full max-w-4xl rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]">
+            {/* Modal Header */}
+            <div className="p-4 sm:p-5 border-b border-slate-200 bg-gradient-to-r from-blue-950 via-slate-900 to-indigo-950 text-white flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-amber-400/20 text-amber-300 border border-amber-400/30 flex items-center justify-center shrink-0">
+                  <FileText className="w-5 h-5 text-amber-400" />
+                </div>
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="font-extrabold text-base text-white line-clamp-1">
+                      {ETEEAP_10_REQUIREMENTS.find((r) => r.type === previewingDoc.documentType)?.title ||
+                        previewingDoc.documentType.replace(/_/g, " ")}
+                    </h3>
+                    <span
+                      className={`px-2 py-0.5 rounded text-[10px] font-black tracking-wider uppercase ${
+                        previewingDoc.status === "APPROVED"
+                          ? "bg-emerald-500/20 text-emerald-300 border border-emerald-400/30"
+                          : previewingDoc.status === "REJECTED"
+                          ? "bg-rose-500/20 text-rose-300 border border-rose-400/30"
+                          : "bg-amber-500/20 text-amber-300 border border-amber-400/30"
+                      }`}
+                    >
+                      {previewingDoc.status === "APPROVED"
+                        ? "CLEARED & VERIFIED"
+                        : previewingDoc.status}
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-300 line-clamp-1 mt-0.5">
+                    Candidate: <strong className="text-white">{selectedCandidate?.name || "Candidate"}</strong>
+                    {selectedCandidate?.studentIdNumber && (
+                      <span className="font-mono text-amber-300"> • ID: {selectedCandidate.studentIdNumber}</span>
+                    )}
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setPreviewingDoc(null)}
+                className="p-1.5 rounded-xl text-slate-400 hover:text-white hover:bg-white/10 transition-colors shrink-0"
+                title="Close viewer"
+              >
+                <XCircle className="w-6 h-6" />
+              </button>
+            </div>
+
+            {/* Verification Metadata Banner */}
+            <div className="px-5 py-2.5 bg-slate-100 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs">
+              <div className="flex flex-wrap items-center gap-3 text-slate-600">
+                <span className="flex items-center gap-1 font-mono font-bold text-slate-800">
+                  <Paperclip className="w-3.5 h-3.5 text-blue-700" />
+                  <span>{previewingDoc.documentName}</span>
+                </span>
+                <span>•</span>
+                <span>
+                  Uploaded:{" "}
+                  <strong>
+                    {previewingDoc.uploadedAt
+                      ? new Date(previewingDoc.uploadedAt).toLocaleDateString()
+                      : "Recently"}
+                  </strong>
+                </span>
+                {previewingDoc.verifiedAt && (
+                  <>
+                    <span>•</span>
+                    <span className="text-emerald-800 font-semibold">
+                      Verified: {new Date(previewingDoc.verifiedAt).toLocaleDateString()}
+                    </span>
+                  </>
+                )}
+              </div>
+
+              {previewingDoc.remarks && (
+                <div className="text-[11px] text-slate-700 italic bg-white px-2.5 py-1 rounded-md border border-slate-300 max-w-md truncate">
+                  <span className="font-bold text-slate-900 not-italic">Staff Note:</span> "{previewingDoc.remarks}"
+                </div>
+              )}
+            </div>
+
+            {/* Document Content Canvas */}
+            <div className="p-4 sm:p-6 overflow-y-auto flex-1 bg-slate-50 space-y-4">
+              {previewingDoc.fileUrl.startsWith("data:image/") ? (
+                <div className="flex justify-center p-2 bg-white rounded-xl border border-slate-200 shadow-sm">
+                  <img
+                    src={previewingDoc.fileUrl}
+                    alt={previewingDoc.documentName}
+                    className="max-h-[60vh] object-contain rounded-lg"
+                  />
+                </div>
+              ) : previewingDoc.fileUrl.startsWith("data:application/pdf") ? (
+                <iframe
+                  src={previewingDoc.fileUrl}
+                  className="w-full h-[62vh] rounded-xl border border-slate-200 shadow-sm bg-white"
+                  title="PDF Preview"
+                />
+              ) : (
+                /* Authentic PalSU ETEEAP Certified Evidence Document Dossier View */
+                <div className="rounded-2xl border border-slate-300 bg-white shadow-sm p-6 sm:p-8 space-y-6 max-w-3xl mx-auto">
+                  {/* Institutional Header */}
+                  <div className="border-b-2 border-blue-900 pb-4 text-center space-y-1">
+                    <p className="text-[11px] font-bold text-slate-500 uppercase tracking-widest">
+                      Republic of the Philippines
+                    </p>
+                    <h3 className="text-lg font-black text-blue-950 uppercase tracking-wide">
+                      Palawan State University
+                    </h3>
+                    <p className="text-xs font-semibold text-slate-600">
+                      Expanded Tertiary Education Equivalency and Accreditation Program (ETEEAP)
+                    </p>
+                    <p className="text-[11px] font-bold text-amber-700 uppercase tracking-wider pt-0.5">
+                      ETEEAP Center of Excellence • Faculty Assessor Credential Inspection
+                    </p>
+                  </div>
+
+                  {/* Certified Dossier Stamp */}
+                  <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="space-y-1">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                        Official Evidence Verification Record
+                      </span>
+                      <h4 className="text-base font-black text-slate-900">
+                        {ETEEAP_10_REQUIREMENTS.find((r) => r.type === previewingDoc.documentType)?.title ||
+                          previewingDoc.documentType}
+                      </h4>
+                      <p className="text-xs text-slate-600">
+                        {ETEEAP_10_REQUIREMENTS.find((r) => r.type === previewingDoc.documentType)?.description}
+                      </p>
+                    </div>
+
+                    <div className="text-right shrink-0">
+                      <span
+                        className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black border ${
+                          previewingDoc.status === "APPROVED"
+                            ? "bg-emerald-100 text-emerald-900 border-emerald-300"
+                            : previewingDoc.status === "REJECTED"
+                            ? "bg-rose-100 text-rose-900 border-rose-300"
+                            : "bg-amber-100 text-amber-900 border-amber-300"
+                        }`}
+                      >
+                        <BadgeCheck className="w-4 h-4 text-emerald-700" />
+                        <span>{previewingDoc.status === "APPROVED" ? "VERIFIED VALID" : previewingDoc.status}</span>
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Candidate Profile Details */}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3.5 rounded-xl bg-blue-50/40 border border-blue-100 text-xs">
+                    <div>
+                      <span className="text-slate-400 block text-[10px] uppercase font-bold">Candidate Name</span>
+                      <strong className="text-slate-900">{selectedCandidate?.name}</strong>
+                    </div>
+                    <div>
+                      <span className="text-slate-400 block text-[10px] uppercase font-bold">Student ID</span>
+                      <span className="font-mono font-bold text-blue-900">
+                        {selectedCandidate?.studentIdNumber || "On File"}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-slate-400 block text-[10px] uppercase font-bold">Degree Program</span>
+                      <span className="font-bold text-slate-800">
+                        {selectedCandidate?.programId?.toUpperCase() || "BSBA - HRM"}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-slate-400 block text-[10px] uppercase font-bold">Audit Status</span>
+                      <span className="font-bold text-emerald-800">
+                        {selectedCandidate?.enrollmentStatus || "FOR_ASSESSMENT"}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Contextual Application Data Preview if Available */}
+                  {selectedCandidate?.applicationData && (
+                    <div className="space-y-3 pt-2">
+                      {/* Work Experiences for COE or Resume */}
+                      {["COE_SERVICE_RECORD", "RESUME_CV"].includes(previewingDoc.documentType) &&
+                        selectedCandidate.applicationData.workExperiences &&
+                        selectedCandidate.applicationData.workExperiences.length > 0 && (
+                          <div className="space-y-2">
+                            <h5 className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+                              <Briefcase className="w-4 h-4 text-blue-800" />
+                              <span>Verified Employment History &amp; Professional Service Record</span>
+                            </h5>
+                            <div className="rounded-xl border border-slate-200 overflow-hidden divide-y divide-slate-100 text-xs">
+                              {selectedCandidate.applicationData.workExperiences.map((exp, idx) => (
+                                <div key={idx} className="p-3 bg-white space-y-1">
+                                  <div className="flex items-start justify-between">
+                                    <span className="font-bold text-slate-900">{exp.designation}</span>
+                                    <span className="text-[11px] font-semibold text-slate-500">
+                                      {exp.fromDate && exp.toDate ? `${exp.fromDate} - ${exp.toDate}` : exp.fromDate || "Present"}
+                                    </span>
+                                  </div>
+                                  <p className="text-slate-600 font-medium">{exp.companyNameAddress}</p>
+                                  {exp.actualFunctions && (
+                                    <p className="text-[11px] text-slate-500 italic mt-0.5">
+                                      "{exp.actualFunctions}"
+                                    </p>
+                                  )}
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                      {/* Formal Education for TOR/Diploma */}
+                      {previewingDoc.documentType === "TOR_DIPLOMA" &&
+                        selectedCandidate.applicationData.formalEducation &&
+                        selectedCandidate.applicationData.formalEducation.length > 0 && (
+                          <div className="space-y-2">
+                            <h5 className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+                              <GraduationCap className="w-4 h-4 text-blue-800" />
+                              <span>Verified Formal Education Background (TOR)</span>
+                            </h5>
+                            <div className="rounded-xl border border-slate-200 overflow-hidden divide-y divide-slate-100 text-xs">
+                              {selectedCandidate.applicationData.formalEducation.map((edu, idx) => (
+                                <div key={idx} className="p-3 bg-white space-y-1">
+                                  <div className="flex items-start justify-between">
+                                    <span className="font-bold text-slate-900">{edu.courseDegree}</span>
+                                    <span className="text-[11px] font-semibold text-slate-500">{edu.inclusiveDates}</span>
+                                  </div>
+                                  <p className="text-slate-600">{edu.schoolNameAddress}</p>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                      {/* Trainings & Seminars */}
+                      {previewingDoc.documentType === "TRAININGS_SEMINARS" &&
+                        selectedCandidate.applicationData.nonFormalEducation &&
+                        selectedCandidate.applicationData.nonFormalEducation.length > 0 && (
+                          <div className="space-y-2">
+                            <h5 className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+                              <Award className="w-4 h-4 text-blue-800" />
+                              <span>Documented Non-Formal Trainings &amp; Professional Seminars</span>
+                            </h5>
+                            <div className="rounded-xl border border-slate-200 overflow-hidden divide-y divide-slate-100 text-xs">
+                              {selectedCandidate.applicationData.nonFormalEducation.map((trn, idx) => (
+                                <div key={idx} className="p-3 bg-white space-y-1">
+                                  <div className="flex items-start justify-between">
+                                    <span className="font-bold text-slate-900">{trn.trainingTitle}</span>
+                                    <span className="text-[11px] font-semibold text-slate-500">{trn.inclusiveDates}</span>
+                                  </div>
+                                  {trn.certificateTitle && (
+                                    <p className="text-slate-600">{trn.certificateTitle}</p>
+                                  )}
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                      {/* Portfolio of Evidence or Creative Works */}
+                      {previewingDoc.documentType === "PORTFOLIO_OF_EVIDENCE" &&
+                        selectedCandidate.applicationData.synthesisEssay && (
+                          <div className="space-y-2">
+                            <h5 className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+                              <Sparkles className="w-4 h-4 text-blue-800" />
+                              <span>Candidate Synthesis of Learning &amp; Portfolio Statement</span>
+                            </h5>
+                            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 leading-relaxed italic">
+                              "{selectedCandidate.applicationData.synthesisEssay}"
+                            </div>
+                          </div>
+                        )}
+                    </div>
+                  )}
+
+                  {/* Certified Authenticity Footer */}
+                  <div className="pt-4 border-t border-slate-200 text-[11px] text-slate-500 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                      <span>Official Electronic Archive: </span>
+                      <span className="font-mono text-slate-700 font-bold">{previewingDoc.fileUrl}</span>
+                    </div>
+                    <span className="text-slate-400">
+                      Evaluated under CHED CMO No. 8, s. 2008
+                    </span>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Modal Footer */}
+            <div className="p-4 border-t border-slate-200 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                {previewingDoc.fileUrl && (
+                  <a
+                    href={previewingDoc.fileUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold shadow-xs transition-all"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5 text-amber-400" />
+                    <span>Open Raw Document File</span>
+                  </a>
+                )}
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-bold transition-all"
+                >
+                  <Printer className="w-3.5 h-3.5 text-slate-600" />
+                  <span>Print Dossier</span>
+                </button>
+              </div>
+
+              {/* Document Paging Navigation */}
+              <div className="flex items-center gap-2">
+                {candidateRequirements.length > 1 && (
+                  <div className="flex items-center gap-1 mr-2 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const currentIndex = candidateRequirements.findIndex((r) => r.id === previewingDoc.id);
+                        const prevIndex = (currentIndex - 1 + candidateRequirements.length) % candidateRequirements.length;
+                        setPreviewingDoc(candidateRequirements[prevIndex]);
+                      }}
+                      className="px-2.5 py-1.5 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-100 text-xs font-bold"
+                    >
+                      ← Prev
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const currentIndex = candidateRequirements.findIndex((r) => r.id === previewingDoc.id);
+                        const nextIndex = (currentIndex + 1) % candidateRequirements.length;
+                        setPreviewingDoc(candidateRequirements[nextIndex]);
+                      }}
+                      className="px-2.5 py-1.5 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-100 text-xs font-bold"
+                    >
+                      Next →
+                    </button>
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => setPreviewingDoc(null)}
+                  className="px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-sm"
+                >
+                  Close Viewer
+                </button>
+              </div>
             </div>
           </div>
         </div>
