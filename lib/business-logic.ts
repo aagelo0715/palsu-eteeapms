@@ -8,6 +8,7 @@ import {
   GraduationAuditItem,
   User,
   Program,
+  Role,
 } from "./types";
 
 export const ETEEAP_10_REQUIREMENTS = [
@@ -270,6 +271,78 @@ export function evaluateAdmissionStatus(
     badgeClass: "bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-950/60 dark:text-amber-300",
     isConfirmed: false,
   };
+}
+
+export type AdmissionAction = "GRANT_KEY_1" | "REVOKE_KEY_1" | "GRANT_KEY_2" | "REVOKE_KEY_2";
+
+export interface AdmissionTransitionCheck {
+  allowed: boolean;
+  reason?: string;
+  resultingState?: {
+    directorApproved: boolean;
+    teacherAdmitted: boolean;
+  };
+}
+
+/**
+ * Enforces business constraints and role permissions across two-key admission transitions.
+ */
+export function validateAdmissionTransition(
+  currentState: { directorApproved: boolean; teacherAdmitted: boolean },
+  action: AdmissionAction,
+  actorRole: Role,
+  isAssignedTeacher: boolean = false
+): AdmissionTransitionCheck {
+  const { directorApproved, teacherAdmitted } = currentState;
+
+  switch (action) {
+    case "GRANT_KEY_1": {
+      if (actorRole !== "ETEEAP_DIRECTOR" && actorRole !== "SYSTEM_ADMIN") {
+        return { allowed: false, reason: "Forbidden: Only the ETEEAP Director or System Administrator can grant Key 1 (Director Clearance)." };
+      }
+      return {
+        allowed: true,
+        resultingState: { directorApproved: true, teacherAdmitted }
+      };
+    }
+
+    case "REVOKE_KEY_1": {
+      if (actorRole !== "ETEEAP_DIRECTOR" && actorRole !== "SYSTEM_ADMIN") {
+        return { allowed: false, reason: "Forbidden: Only the ETEEAP Director or System Administrator can revoke Key 1." };
+      }
+      // Revoking Key 1 cascades and automatically invalidates Key 2 for data consistency
+      return {
+        allowed: true,
+        resultingState: { directorApproved: false, teacherAdmitted: false }
+      };
+    }
+
+    case "GRANT_KEY_2": {
+      if (actorRole !== "SYSTEM_ADMIN" && (actorRole !== "TEACHER" || !isAssignedTeacher)) {
+        return { allowed: false, reason: "Forbidden: Only the designated section Faculty or System Admin can grant Key 2." };
+      }
+      if (!directorApproved) {
+        return { allowed: false, reason: "Precondition Failed: Cannot admit student to roster. Key 1 (Director Approval) must be granted first." };
+      }
+      return {
+        allowed: true,
+        resultingState: { directorApproved: true, teacherAdmitted: true }
+      };
+    }
+
+    case "REVOKE_KEY_2": {
+      if (actorRole !== "SYSTEM_ADMIN" && (actorRole !== "TEACHER" || !isAssignedTeacher)) {
+        return { allowed: false, reason: "Forbidden: Only the designated section Faculty or System Admin can revoke Key 2." };
+      }
+      return {
+        allowed: true,
+        resultingState: { directorApproved, teacherAdmitted: false }
+      };
+    }
+
+    default:
+      return { allowed: false, reason: "Invalid admission action requested." };
+  }
 }
 
 /**
