@@ -2788,6 +2788,7 @@ export const INITIAL_USERS: User[] = [
     "department": "ETEEAP Working Professional Candidate",
     "phone": "+63 912 902 4818",
     "enrollmentStatus": "FOR_ASSESSMENT",
+    "assignedAssessorId": "usr_teacher",
     "programId": "prog_mm",
     "studentIdNumber": "2025-02-1046",
     "corReceiptNo": "OR-2025-88046",

@@ -37,7 +37,13 @@ export default function DashboardLayout({
       STUDENT: "/dashboard/student",
     };
     const targetPath = roleMap[newUser.role] || "/dashboard/student";
-    window.location.href = targetPath;
+    if (typeof window !== "undefined") {
+      if (window.location.pathname === targetPath) {
+        window.location.reload();
+      } else {
+        window.location.href = targetPath;
+      }
+    }
   };
 
   if (loading) {

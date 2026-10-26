@@ -372,6 +372,9 @@ export default function DirectorDashboardPage() {
           type: "success",
           msg: `Assessor ${targetTeacher?.name || "Faculty"} assigned! Candidate ${data.user.name} is now in FOR_ASSESSMENT stage.`,
         });
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(new CustomEvent("users-updated"));
+        }
         setAssigningStudent(null);
         setSelectedAssessorId("");
       } else {

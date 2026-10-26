@@ -17,6 +17,7 @@ import {
   Clock,
   Users,
   Award,
+  UserCheck,
   CheckCircle2,
   AlertCircle,
   Calendar,
@@ -74,10 +75,13 @@ export default function TeacherDashboardPage() {
     (StudentSchedule & { schedule?: Schedule })[]
   >([]);
   const [students, setStudents] = useState<User[]>([]);
+  const [teachers, setTeachers] = useState<User[]>([]);
   const [courses, setCourses] = useState<Course[]>([]);
   const [assessments, setAssessments] = useState<SubjectAssessment[]>([]);
   const [programs, setPrograms] = useState<Program[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshingQueue, setRefreshingQueue] = useState(false);
+  const [selectedAssessorScope, setSelectedAssessorScope] = useState<string>("MY_ASSIGNED");
 
   // Tab navigation: 'overview' | 'rosters' | 'grades' | 'schedules' | 'assessments'
   const [activeTab, setActiveTab] = useState<
@@ -175,18 +179,19 @@ export default function TeacherDashboardPage() {
 
   const fetchData = async () => {
     try {
-      const [uRes, sRes, bRes, ssRes, stRes, cRes, aRes, pRes] = await Promise.all([
-        fetch("/api/auth/session"),
-        fetch("/api/schedules"),
-        fetch("/api/blocks"),
-        fetch("/api/enrollments"),
-        fetch("/api/users?role=STUDENT"),
-        fetch("/api/courses"),
-        fetch("/api/assessments"),
-        fetch("/api/programs"),
+      const [uRes, sRes, bRes, ssRes, stRes, cRes, aRes, pRes, tRes] = await Promise.all([
+        fetch("/api/auth/session", { cache: "no-store" }),
+        fetch("/api/schedules", { cache: "no-store" }),
+        fetch("/api/blocks", { cache: "no-store" }),
+        fetch("/api/enrollments", { cache: "no-store" }),
+        fetch("/api/users?role=STUDENT", { cache: "no-store" }),
+        fetch("/api/courses", { cache: "no-store" }),
+        fetch("/api/assessments", { cache: "no-store" }),
+        fetch("/api/programs", { cache: "no-store" }),
+        fetch("/api/users?role=TEACHER", { cache: "no-store" }),
       ]);
 
-      const [uData, sData, bData, ssData, stData, cData, aData, pData] = await Promise.all([
+      const [uData, sData, bData, ssData, stData, cData, aData, pData, tData] = await Promise.all([
         uRes.json(),
         sRes.json(),
         bRes.json(),
@@ -195,9 +200,11 @@ export default function TeacherDashboardPage() {
         cRes.json(),
         aRes.json(),
         pRes.json(),
+        tRes.json(),
       ]);
 
       if (uData.user) setCurrentUser(uData.user);
+      if (tData.users) setTeachers(tData.users);
       if (pData.programs) setPrograms(pData.programs);
       if (sData.schedules) {
         setSchedules(sData.schedules);
@@ -232,6 +239,51 @@ export default function TeacherDashboardPage() {
   useEffect(() => {
     fetchData();
   }, []);
+
+  // Automatically re-fetch whenever the assessor switches to the assessments tab
+  useEffect(() => {
+    if (activeTab === "assessments") {
+      fetchData();
+    }
+  }, [activeTab]);
+
+  // Listen for real-time user updates across portals (e.g. Director assigning assessor)
+  useEffect(() => {
+    const handleUsersUpdated = () => {
+      fetchData();
+    };
+    window.addEventListener("users-updated", handleUsersUpdated);
+    return () => window.removeEventListener("users-updated", handleUsersUpdated);
+  }, []);
+
+  // Manual refresh queue handler with loading indicator
+  const handleRefreshQueue = async () => {
+    setRefreshingQueue(true);
+    await fetchData();
+    setRefreshingQueue(false);
+  };
+
+  // Instant 1-click evaluator persona switch right on the Faculty Assessor Workstation
+  const handleSwitchEvaluatorPersona = async (teacherId: string) => {
+    setRefreshingQueue(true);
+    try {
+      const res = await fetch("/api/auth/session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId: teacherId }),
+      });
+      const data = await res.json();
+      if (data.user) {
+        setCurrentUser(data.user);
+        setSelectedAssessorScope("MY_ASSIGNED");
+        await fetchData();
+      }
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setRefreshingQueue(false);
+    }
+  };
 
   // 1. Claim Open Schedule Slot (Bidding)
   const handleClaimSchedule = async (scheduleId: string) => {
@@ -589,11 +641,41 @@ export default function TeacherDashboardPage() {
     }).length;
   }, [roster, gradeInputs, savedGrades]);
 
-  // Candidate Accreditation & Assessment computed data (strictly scoped to this assessor)
+  // Candidate Accreditation & Assessment computed data (with Assessor Scoping)
   const assignedCandidates = useMemo(() => {
     if (!currentUser) return [];
-    return students.filter((s) => s.assignedAssessorId === currentUser.id);
+    if (selectedAssessorScope === "ALL_FOR_ASSESSMENT") {
+      return students.filter(
+        (s) => s.enrollmentStatus === "FOR_ASSESSMENT" || !!s.assignedAssessorId
+      );
+    }
+    const targetAssessorId =
+      selectedAssessorScope === "MY_ASSIGNED"
+        ? currentUser.id
+        : selectedAssessorScope;
+    return students.filter((s) => s.assignedAssessorId === targetAssessorId);
+  }, [students, currentUser, selectedAssessorScope]);
+
+  // Candidates assigned to the currently logged in teacher
+  const myAssignedCandidatesCount = useMemo(() => {
+    if (!currentUser) return 0;
+    return students.filter((s) => s.assignedAssessorId === currentUser.id).length;
   }, [students, currentUser]);
+
+  // Candidates assigned to other faculty evaluators
+  const candidatesAssignedToOthers = useMemo(() => {
+    if (!currentUser) return [];
+    return students.filter(
+      (s) => !!s.assignedAssessorId && s.assignedAssessorId !== currentUser.id
+    );
+  }, [students, currentUser]);
+
+  // All candidates in FOR_ASSESSMENT stage or with an assigned assessor
+  const allDepartmentAssessmentCandidates = useMemo(() => {
+    return students.filter(
+      (s) => s.enrollmentStatus === "FOR_ASSESSMENT" || !!s.assignedAssessorId
+    );
+  }, [students]);
 
   const selectedCandidate = useMemo(() => {
     if (assignedCandidates.length === 0) return null;
@@ -1159,13 +1241,21 @@ export default function TeacherDashboardPage() {
       {/* TAB: ACCREDITATION & ASSESSMENTS */}
       {activeTab === "assessments" && (
         <div className="space-y-6" id="assessments">
-          {/* Header Card */}
-          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+          {/* Header Card with Evaluator Identity, Scope Tabs, and Refresh */}
+          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div>
-                <div className="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-300 text-xs font-bold mb-1">
-                  <Award className="w-3.5 h-3.5 text-amber-600" />
-                  <span>PalSU Faculty Assessor Workstation</span>
+                <div className="flex flex-wrap items-center gap-2 mb-1.5">
+                  <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-300 text-xs font-bold">
+                    <Award className="w-3.5 h-3.5 text-amber-600" />
+                    <span>PalSU Faculty Assessor Workstation</span>
+                  </div>
+                  {currentUser && (
+                    <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-purple-50 text-purple-900 border border-purple-200 text-xs font-semibold">
+                      <BookOpen className="w-3.5 h-3.5 text-purple-600" />
+                      <span>Evaluator: <strong>{currentUser.name}</strong> ({currentUser.department || "Faculty Specialist"})</span>
+                    </div>
+                  )}
                 </div>
                 <h2 className="text-xl font-black text-slate-900">
                   ETEEAP Competency Accreditation &amp; Subject Crediting
@@ -1175,7 +1265,17 @@ export default function TeacherDashboardPage() {
                 </p>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={handleRefreshQueue}
+                  disabled={refreshingQueue}
+                  className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition-all flex items-center gap-1.5 shadow-2xs"
+                  title="Refresh evaluation candidate queue from Director allocations"
+                >
+                  <RotateCcw className={`w-3.5 h-3.5 text-blue-700 ${refreshingQueue ? "animate-spin" : ""}`} />
+                  <span>{refreshingQueue ? "Refreshing..." : "Refresh Queue"}</span>
+                </button>
                 <span className="px-3 py-1.5 rounded-lg bg-blue-50 border border-blue-200 text-blue-900 text-xs font-black flex items-center gap-1.5 shadow-2xs">
                   <Users className="w-4 h-4 text-blue-700" />
                   <span>
@@ -1184,24 +1284,156 @@ export default function TeacherDashboardPage() {
                 </span>
               </div>
             </div>
+
+            {/* Evaluator Scope Pills: Allows switching between My Queue, other Faculty Assessors, and All Candidates */}
+            <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3 text-xs">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                  Queue Scope:
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedAssessorScope("MY_ASSIGNED")}
+                  className={`px-3 py-1 rounded-lg text-xs font-bold transition-all border flex items-center gap-1.5 ${
+                    selectedAssessorScope === "MY_ASSIGNED"
+                      ? "bg-blue-900 text-white border-blue-900 shadow-2xs"
+                      : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
+                  }`}
+                >
+                  <UserCheck className="w-3.5 h-3.5" />
+                  <span>My Queue ({currentUser ? students.filter((s) => s.assignedAssessorId === currentUser.id).length : 0})</span>
+                </button>
+
+                {teachers
+                  .filter((t) => t.id !== currentUser?.id)
+                  .map((otherTeacher) => {
+                    const count = students.filter((s) => s.assignedAssessorId === otherTeacher.id).length;
+                    const isSelected = selectedAssessorScope === otherTeacher.id;
+                    return (
+                      <button
+                        key={otherTeacher.id}
+                        type="button"
+                        onClick={() => setSelectedAssessorScope(otherTeacher.id)}
+                        className={`px-3 py-1 rounded-lg text-xs font-bold transition-all border flex items-center gap-1.5 ${
+                          isSelected
+                            ? "bg-purple-900 text-white border-purple-900 shadow-2xs"
+                            : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
+                        }`}
+                      >
+                        <BookOpen className="w-3.5 h-3.5" />
+                        <span>{otherTeacher.name} ({count})</span>
+                      </button>
+                    );
+                  })}
+
+                <button
+                  type="button"
+                  onClick={() => setSelectedAssessorScope("ALL_FOR_ASSESSMENT")}
+                  className={`px-3 py-1 rounded-lg text-xs font-bold transition-all border flex items-center gap-1.5 ${
+                    selectedAssessorScope === "ALL_FOR_ASSESSMENT"
+                      ? "bg-slate-900 text-white border-slate-900 shadow-2xs"
+                      : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
+                  }`}
+                >
+                  <Users className="w-3.5 h-3.5" />
+                  <span>All Candidates ({allDepartmentAssessmentCandidates.length})</span>
+                </button>
+              </div>
+
+              {/* Quick switch active evaluator persona button */}
+              {teachers.some((t) => t.id !== currentUser?.id) && (
+                <div className="flex items-center gap-1.5 text-slate-500 text-[11px]">
+                  <span>Switch Evaluator:</span>
+                  {teachers
+                    .filter((t) => t.id !== currentUser?.id)
+                    .map((otherTeacher) => (
+                      <button
+                        key={otherTeacher.id}
+                        type="button"
+                        onClick={() => handleSwitchEvaluatorPersona(otherTeacher.id)}
+                        className="font-bold text-blue-900 hover:underline px-2 py-0.5 rounded bg-blue-50 border border-blue-200 text-[11px]"
+                      >
+                        Login as {otherTeacher.name.split(" ")[0]} {otherTeacher.name.split(" ").slice(-1)[0]}
+                      </button>
+                    ))}
+                </div>
+              )}
+            </div>
           </div>
 
           {/* If No Candidates Assigned */}
           {assignedCandidates.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50/70 p-12 text-center space-y-4">
+            <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50/70 p-10 text-center space-y-4">
               <div className="w-16 h-16 rounded-2xl bg-amber-100 border border-amber-200 text-amber-700 flex items-center justify-center mx-auto shadow-xs">
                 <Award className="w-8 h-8" />
               </div>
               <div className="max-w-md mx-auto space-y-1">
                 <h3 className="text-lg font-bold text-slate-900">
-                  No Candidates Assigned to You Yet
+                  No Candidates Assigned to {selectedAssessorScope === "MY_ASSIGNED" ? (currentUser?.name || "You") : "This Evaluator"} Yet
                 </h3>
                 <p className="text-xs text-slate-500 leading-relaxed">
-                  Only candidates specifically assigned to you by the ETEEAP Director after completing their initial interview will appear in your evaluation queue.
+                  Only candidates specifically assigned by the ETEEAP Director after completing their initial interview appear in this queue.
                 </p>
               </div>
-              <div className="pt-2">
+
+              {/* Informative helper if other assessors have candidates */}
+              {candidatesAssignedToOthers.length > 0 && selectedAssessorScope === "MY_ASSIGNED" && (
+                <div className="max-w-xl mx-auto p-4 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-950 text-left space-y-2.5 shadow-2xs">
+                  <div className="flex items-center gap-2 font-bold text-amber-900">
+                    <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
+                    <span>Candidate Allocations Detected in Other Evaluator Queues:</span>
+                  </div>
+                  <p className="text-[11px] text-amber-800 leading-relaxed">
+                    There are {candidatesAssignedToOthers.length} candidate(s) currently assigned to other faculty evaluators. If the Director assigned a candidate to another assessor (e.g., Dr. Teresa L. Aquino, CPA), you can view their queue or switch active evaluator profile below:
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                    {teachers
+                      .filter((t) => t.id !== currentUser?.id)
+                      .map((t) => {
+                        const count = students.filter((s) => s.assignedAssessorId === t.id).length;
+                        if (count === 0) return null;
+                        return (
+                          <div key={t.id} className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setSelectedAssessorScope(t.id)}
+                              className="px-3 py-1.5 rounded-lg bg-white border border-amber-300 text-amber-950 font-bold hover:bg-amber-100 text-xs shadow-2xs transition-all"
+                            >
+                              View {t.name}'s Queue ({count})
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleSwitchEvaluatorPersona(t.id)}
+                              className="px-2.5 py-1.5 rounded-lg bg-blue-900 text-white font-bold hover:bg-blue-800 text-xs shadow-2xs transition-all"
+                            >
+                              Switch to {t.name.split(" ")[0]}
+                            </button>
+                          </div>
+                        );
+                      })}
+                    <button
+                      type="button"
+                      onClick={() => setSelectedAssessorScope("ALL_FOR_ASSESSMENT")}
+                      className="px-3 py-1.5 rounded-lg bg-slate-900 text-white font-bold hover:bg-slate-800 text-xs shadow-2xs"
+                    >
+                      View All Assessment Candidates ({allDepartmentAssessmentCandidates.length})
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              <div className="pt-2 flex items-center justify-center gap-3">
                 <button
+                  type="button"
+                  onClick={handleRefreshQueue}
+                  disabled={refreshingQueue}
+                  className="px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-800 text-xs font-bold shadow-xs transition-all inline-flex items-center gap-2"
+                >
+                  <RotateCcw className={`w-3.5 h-3.5 text-blue-700 ${refreshingQueue ? "animate-spin" : ""}`} />
+                  <span>{refreshingQueue ? "Refreshing..." : "Refresh Candidate Queue"}</span>
+                </button>
+                <button
+                  type="button"
                   onClick={() => setActiveTab("schedules")}
                   className="px-4 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold shadow-xs transition-all inline-flex items-center gap-2"
                 >

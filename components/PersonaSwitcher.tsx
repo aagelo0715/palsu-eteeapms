@@ -172,17 +172,35 @@ export default function PersonaSwitcher({
   const CurrentIcon = currentConfig.icon;
 
   // Filter distinct personas for the 5 roles
-  const roleOrder: Role[] = [
-    "SYSTEM_ADMIN",
-    "ETEEAP_DIRECTOR",
-    "OFFICE_STAFF",
-    "TEACHER",
-    "STUDENT",
-  ];
+  const primaryRoleUsers = useMemo(() => {
+    const list: User[] = [];
+    const admin = users.find((u) => u.role === "SYSTEM_ADMIN");
+    if (admin) list.push(admin);
 
-  const primaryRoleUsers = roleOrder
-    .map((r) => users.find((u) => u.role === r))
-    .filter((u): u is User => !!u);
+    const director = users.find((u) => u.role === "ETEEAP_DIRECTOR");
+    if (director) list.push(director);
+
+    const staff = users.find((u) => u.role === "OFFICE_STAFF");
+    if (staff) list.push(staff);
+
+    // Include all faculty assessors
+    const teachers = users.filter((u) => u.role === "TEACHER");
+    list.push(...teachers);
+
+    // Primary candidate student
+    const student =
+      users.find((u) => u.role === "STUDENT" && u.enrollmentStatus === "ENROLLED") ||
+      users.find((u) => u.role === "STUDENT");
+    if (student) list.push(student);
+
+    // Candidate in evaluation / assessment stage
+    const evalCand = users.find((u) => u.enrollmentStatus === "FOR_ASSESSMENT");
+    if (evalCand && !list.some((u) => u.id === evalCand.id)) {
+      list.push(evalCand);
+    }
+
+    return list;
+  }, [users]);
 
   // Filtered list for "ALL" accounts view
   const filteredAllUsers = users.filter((u) => {
@@ -263,7 +281,7 @@ export default function PersonaSwitcher({
                     : "text-slate-600 hover:bg-slate-200/60"
                 }`}
               >
-                Core Roles (5)
+                Core Personas ({primaryRoleUsers.length})
               </button>
               <button
                 onClick={() => setViewMode("ALL")}

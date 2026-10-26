@@ -7,7 +7,14 @@ export async function GET() {
   try {
     const user = await db.getCurrentUser();
     const allUsers = await db.getUsers();
-    return NextResponse.json({ user, allUsers });
+    return NextResponse.json(
+      { user, allUsers },
+      {
+        headers: {
+          "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate",
+        },
+      }
+    );
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
