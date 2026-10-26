@@ -172,6 +172,10 @@ export default function TeacherDashboardPage() {
   const [documentFilter, setDocumentFilter] = useState<"ALL" | "APPROVED" | "PENDING">("ALL");
   const [documentsExpanded, setDocumentsExpanded] = useState(true);
 
+  // Subject Search and Filter states for Equivalency Matrix
+  const [subjectSearch, setSubjectSearch] = useState("");
+  const [subjectStatusFilter, setSubjectStatusFilter] = useState<"ALL" | "PENDING" | "CREDITED" | "TO_TAKE">("ALL");
+
   // Subject Evaluation Modal state
   const [evaluatingCourse, setEvaluatingCourse] = useState<Course | null>(null);
   const [evalStatus, setEvalStatus] = useState<AssessmentStatus>("CREDITED");
@@ -732,6 +736,35 @@ export default function TeacherDashboardPage() {
   const candidateRequiredUnits = useMemo(() => {
     return candidateCourses.reduce((sum, c) => sum + (c.units || 0), 0);
   }, [candidateCourses]);
+
+  const candidatePendingCount = useMemo(() => {
+    return Math.max(0, candidateCourses.length - candidateCreditedCount - candidateToTakeCount);
+  }, [candidateCourses.length, candidateCreditedCount, candidateToTakeCount]);
+
+  const filteredCandidateCourses = useMemo(() => {
+    return candidateCourses.filter((course) => {
+      // 1. Search term match (Code, Title, or Justification)
+      if (subjectSearch.trim()) {
+        const query = subjectSearch.toLowerCase().trim();
+        const codeMatch = course.code.toLowerCase().includes(query);
+        const titleMatch = course.title.toLowerCase().includes(query);
+        const assessment = candidateAssessments.find((a) => a.courseId === course.id);
+        const basisMatch = assessment?.basisExperience?.toLowerCase().includes(query);
+        if (!codeMatch && !titleMatch && !basisMatch) return false;
+      }
+
+      // 2. Status filter match
+      if (subjectStatusFilter !== "ALL") {
+        const assessment = candidateAssessments.find((a) => a.courseId === course.id);
+        const status = assessment?.status || "PENDING";
+        if (subjectStatusFilter === "CREDITED" && status !== "CREDITED") return false;
+        if (subjectStatusFilter === "TO_TAKE" && status !== "TO_TAKE") return false;
+        if (subjectStatusFilter === "PENDING" && (status === "CREDITED" || status === "TO_TAKE")) return false;
+      }
+
+      return true;
+    });
+  }, [candidateCourses, candidateAssessments, subjectSearch, subjectStatusFilter]);
 
   // Fetch candidate requirements whenever selectedCandidate changes
   const fetchCandidateRequirements = async (studentId: string) => {
@@ -1967,20 +2000,116 @@ export default function TeacherDashboardPage() {
 
               {/* Course Matrix & Subject Crediting Table */}
               <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-                <div className="p-5 border-b border-slate-200 bg-slate-50/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div>
-                    <h3 className="font-bold text-slate-900 text-base flex items-center gap-2">
-                      <BookOpen className="w-5 h-5 text-blue-900" />
-                      <span>Degree Curriculum Subjects &amp; Competency Equivalency Matrix</span>
-                    </h3>
-                    <p className="text-xs text-slate-500">
-                      Credit subjects via Prior Learning / Work Experience Portfolio or Previous College TOR with official grades.
-                    </p>
+                <div className="p-4 sm:p-5 border-b border-slate-200 bg-slate-50/80 space-y-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <h3 className="font-bold text-slate-900 text-base flex items-center gap-2">
+                        <BookOpen className="w-5 h-5 text-blue-900" />
+                        <span>Degree Curriculum Subjects &amp; Competency Equivalency Matrix</span>
+                      </h3>
+                      <p className="text-xs text-slate-500">
+                        Credit subjects via Prior Learning / Work Experience Portfolio or Previous College TOR with official grades.
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-2 self-start sm:self-auto shrink-0">
+                      <span className="text-xs font-bold px-3 py-1 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300">
+                        {candidateCreditedUnits} / {candidateRequiredUnits} Units Credited
+                      </span>
+                    </div>
                   </div>
 
-                  <span className="text-xs font-bold px-3 py-1 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300 self-start sm:self-auto">
-                    {candidateCreditedUnits} / {candidateRequiredUnits} Units Credited
-                  </span>
+                  {/* Searchbar and Status Filter Bar */}
+                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pt-1">
+                    {/* Search Input Bar */}
+                    <div className="relative flex-1 max-w-md">
+                      <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        value={subjectSearch}
+                        onChange={(e) => setSubjectSearch(e.target.value)}
+                        placeholder="Search subjects by course code (e.g. HRM 101), title, or keywords..."
+                        className="w-full pl-9 pr-8 py-2 rounded-xl border border-slate-300 text-xs text-slate-900 bg-white placeholder-slate-400 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 shadow-2xs font-medium"
+                      />
+                      {subjectSearch && (
+                        <button
+                          type="button"
+                          onClick={() => setSubjectSearch("")}
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5 rounded-full"
+                          title="Clear search"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Status Filter Tabs */}
+                    <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                      <button
+                        type="button"
+                        onClick={() => setSubjectStatusFilter("ALL")}
+                        className={`px-3 py-1.5 rounded-lg font-bold transition-all border ${
+                          subjectStatusFilter === "ALL"
+                            ? "bg-blue-900 text-white border-blue-900 shadow-2xs"
+                            : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
+                        }`}
+                      >
+                        All Subjects ({candidateCourses.length})
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setSubjectStatusFilter("PENDING")}
+                        className={`px-3 py-1.5 rounded-lg font-bold transition-all border flex items-center gap-1.5 ${
+                          subjectStatusFilter === "PENDING"
+                            ? "bg-purple-900 text-white border-purple-900 shadow-2xs"
+                            : "bg-white text-purple-900 border-purple-200 hover:bg-purple-50"
+                        }`}
+                      >
+                        <span className="w-1.5 h-1.5 rounded-full bg-purple-500" />
+                        <span>Pending Evaluation ({candidatePendingCount})</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setSubjectStatusFilter("CREDITED")}
+                        className={`px-3 py-1.5 rounded-lg font-bold transition-all border flex items-center gap-1.5 ${
+                          subjectStatusFilter === "CREDITED"
+                            ? "bg-emerald-800 text-white border-emerald-800 shadow-2xs"
+                            : "bg-white text-emerald-900 border-emerald-200 hover:bg-emerald-50"
+                        }`}
+                      >
+                        <CheckCircle2 className="w-3 h-3 text-emerald-500" />
+                        <span>Credited ({candidateCreditedCount})</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setSubjectStatusFilter("TO_TAKE")}
+                        className={`px-3 py-1.5 rounded-lg font-bold transition-all border flex items-center gap-1.5 ${
+                          subjectStatusFilter === "TO_TAKE"
+                            ? "bg-amber-800 text-white border-amber-800 shadow-2xs"
+                            : "bg-white text-amber-900 border-amber-200 hover:bg-amber-50"
+                        }`}
+                      >
+                        <Clock className="w-3 h-3 text-amber-500" />
+                        <span>To Take ({candidateToTakeCount})</span>
+                      </button>
+
+                      {(subjectSearch || subjectStatusFilter !== "ALL") && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSubjectSearch("");
+                            setSubjectStatusFilter("ALL");
+                          }}
+                          className="px-2.5 py-1 text-slate-500 hover:text-rose-600 font-bold hover:underline text-[11px]"
+                        >
+                          Reset
+                        </button>
+                      )}
+                    </div>
+                  </div>
                 </div>
 
                 <div className="overflow-x-auto">
@@ -1996,14 +2125,34 @@ export default function TeacherDashboardPage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
-                      {candidateCourses.length === 0 ? (
+                      {filteredCandidateCourses.length === 0 ? (
                         <tr>
-                          <td colSpan={6} className="px-5 py-8 text-center text-slate-400">
-                            No curriculum courses loaded for this candidate's program.
+                          <td colSpan={6} className="px-5 py-10 text-center text-slate-500 space-y-2">
+                            <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
+                              <Search className="w-5 h-5" />
+                            </div>
+                            <p className="font-bold text-sm text-slate-800">
+                              No curriculum subjects match your search or filter.
+                            </p>
+                            <p className="text-xs text-slate-400 max-w-sm mx-auto">
+                              Try searching with another keyword or reset the status filters to view all {candidateCourses.length} subjects in this degree program.
+                            </p>
+                            {(subjectSearch || subjectStatusFilter !== "ALL") && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSubjectSearch("");
+                                  setSubjectStatusFilter("ALL");
+                                }}
+                                className="px-3.5 py-1.5 rounded-lg bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold shadow-2xs mt-2"
+                              >
+                                Clear Search &amp; Show All
+                              </button>
+                            )}
                           </td>
                         </tr>
                       ) : (
-                        candidateCourses.map((course) => {
+                        filteredCandidateCourses.map((course) => {
                           const assessment = candidateAssessments.find(
                             (a) => a.courseId === course.id
                           );
