@@ -413,9 +413,18 @@ export default function Sidebar({
 
         {/* Footer info */}
         <div className="p-3 border-t border-slate-200 bg-slate-50/50">
-          <div className="flex items-center gap-2 mb-2">
-            <img src="/palsu-logo.png" alt="PalSU" className="w-6 h-6 object-contain" />
-            <img src="/eteeap-logo.png?v=3" alt="ETEEAP" className="w-6 h-6 object-contain" />
+          <div className="flex items-center justify-between mb-2">
+            <div className="flex items-center gap-2">
+              <img src="/palsu-logo.png" alt="PalSU" className="w-6 h-6 object-contain" />
+              <img src="/eteeap-logo.png?v=3" alt="ETEEAP" className="w-6 h-6 object-contain" />
+            </div>
+            <Link
+              href="/about"
+              className="text-[11px] font-bold text-blue-900 hover:text-blue-700 hover:underline flex items-center gap-1"
+              title="PalSU Vision, Mission & Core Values"
+            >
+              <span>About PalSU</span>
+            </Link>
           </div>
           <div className="text-[11px] text-slate-500 flex items-center justify-between">
             <span>Palawan State University</span>

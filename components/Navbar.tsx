@@ -82,6 +82,13 @@ export default function Navbar({
       {/* Right side: Quick Persona Switcher & Portal launcher */}
       <div className="flex items-center gap-2">
         <Link
+          href="/about"
+          title="About PalSU Vision, Mission, Quality Policy & Core Values"
+          className="hidden md:inline-flex items-center px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-xs font-semibold text-slate-700 transition-colors"
+        >
+          About PalSU
+        </Link>
+        <Link
           href="/apply"
           title="ETEEAP Online Application Form"
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold transition-all shadow-xs"
