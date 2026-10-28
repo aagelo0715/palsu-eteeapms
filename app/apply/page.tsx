@@ -33,8 +33,10 @@ import {
   ShieldCheck,
   Building,
   Info,
+  RotateCcw,
 } from "lucide-react";
 
+// Clean, completely unpopulated form template for fresh applicant entry
 const INITIAL_FORM: ETEEAPApplicationFormData = {
   prefixTitle: "",
   firstName: "",
@@ -43,21 +45,85 @@ const INITIAL_FORM: ETEEAPApplicationFormData = {
   nameExtension: "",
   suffixTitle: "",
   address: "",
-  zipCode: "5300",
+  zipCode: "",
   telephoneNo: "",
-  birthDate: "1995-01-15",
-  birthPlace: "Puerto Princesa City, Palawan",
-  civilStatus: "Single",
-  sex: "Male",
-  nationality: "Filipino",
-  languages: "Filipino, English",
+  birthDate: "",
+  birthPlace: "",
+  civilStatus: "",
+  sex: "",
+  nationality: "",
+  languages: "",
   firstPriorityProgramId: "",
   firstPriorityProgramTitle: "",
+  secondPriority: "",
+  thirdPriority: "",
+  goalsStatement: "",
+  learningTimeCommitment: "",
+  overseasPlan: "",
+  completionTimeline: "1_YEAR",
+  formalEducation: [
+    {
+      courseDegree: "",
+      schoolNameAddress: "",
+      inclusiveDates: "",
+    },
+  ],
+  nonFormalEducation: [],
+  certificationExams: [],
+  workExperiences: [
+    {
+      designation: "",
+      fromDate: "",
+      toDate: "",
+      companyNameAddress: "",
+      employmentStatus: "",
+      immediateSupervisor: "",
+      reasonForLeaving: "",
+      actualFunctions: "",
+    },
+  ],
+  selfEmploymentReferences: ["", "", ""],
+  awards: [],
+  creativeWorks: [],
+  hobbies: "",
+  specialSkills: "",
+  workRelatedActivities: "",
+  volunteerActivities: "",
+  travels: "",
+  synthesisEssay: "",
+  declarationLocation: "",
+  declarationDate: new Date().toISOString().split("T")[0],
+  ctcNumber: "",
+  ctcIssuedDate: "",
+  ctcIssuedPlace: "",
+};
+
+// Rich sample dataset for optional testing via "Auto-Fill Sample Data" button
+const SAMPLE_FORM_DATA: ETEEAPApplicationFormData = {
+  prefixTitle: "Engr.",
+  firstName: "Gabriel",
+  middleName: "Santos",
+  lastName: "Mercado",
+  nameExtension: "",
+  suffixTitle: "PECE",
+  address: "Purok Rosal, Barangay Tiniguiban, Puerto Princesa City, Palawan",
+  zipCode: "5300",
+  telephoneNo: "+63 917 888 4321",
+  birthDate: "1994-08-22",
+  birthPlace: "Puerto Princesa City, Palawan",
+  civilStatus: "Married",
+  sex: "Male",
+  nationality: "Filipino",
+  languages: "Filipino, English, Cuyonon",
+  firstPriorityProgramId: "prog_hrm",
+  firstPriorityProgramTitle: "Bachelor of Science in Business Administration major in Human Resource Management",
   secondPriority: "BSBA - Marketing Management",
   thirdPriority: "Not Applicable",
-  goalsStatement: "",
-  learningTimeCommitment: "15 to 20 hours per week dedicated to modular study.",
-  overseasPlan: "",
+  goalsStatement:
+    "To obtain an accredited baccalaureate degree recognizing my 7+ years of human resource coordination and organizational management experience for professional promotion.",
+  learningTimeCommitment:
+    "18 hours weekly during weekday evenings and full Saturday modular sessions.",
+  overseasPlan: "Not Applicable (Based locally in Puerto Princesa, Palawan)",
   completionTimeline: "1_YEAR",
   formalEducation: [
     {
@@ -87,14 +153,18 @@ const INITIAL_FORM: ETEEAPApplicationFormData = {
       fromDate: "2020-01",
       toDate: "Present",
       companyNameAddress: "Palawan Sustainable Ventures Corp., Puerto Princesa City",
-      employmentStatus: "Permanent / Full-Time",
-      immediateSupervisor: "Engr. Roberto San Juan",
-      reasonForLeaving: "N/A - Current Employer",
+      employmentStatus: "Permanent Full-Time",
+      immediateSupervisor: "Engr. Roberto San Juan (Vice President for Operations)",
+      reasonForLeaving: "N/A - Current Employer (Seeking promotion upon degree conferment)",
       actualFunctions:
         "Directs day-to-day administrative operations, coordinates with government regulatory agencies, supervises junior field staff, and monitors project budgeting.",
     },
   ],
-  selfEmploymentReferences: ["", "", ""],
+  selfEmploymentReferences: [
+    "Atty. Fernando Cruz - Legal Counsel (Puerto Princesa City, 0917-555-1234)",
+    "Ms. Elena Valenzuela - Palawan Chamber of Commerce Director (0918-777-9876)",
+    "Engr. Danilo Ramos - General Contractor & Project Lead (0920-333-4567)",
+  ],
   awards: [
     {
       category: "ACADEMIC",
@@ -152,14 +222,20 @@ export default function ApplyPage() {
       .then((data) => {
         if (data.programs && data.programs.length > 0) {
           setPrograms(data.programs);
-          setFormData((prev) => ({
-            ...prev,
-            firstPriorityProgramId: prev.firstPriorityProgramId || data.programs[0].id,
-            firstPriorityProgramTitle: prev.firstPriorityProgramTitle || data.programs[0].title,
-          }));
         }
       })
       .catch(() => {});
+  }, []);
+
+  // Listen for reset events when users click "Apply for ETEEAP" anywhere in the application
+  useEffect(() => {
+    const handleReset = () => {
+      setFormData(INITIAL_FORM);
+      setStep(1);
+      setErrorMsg(null);
+    };
+    window.addEventListener("reset-eteeap-application", handleReset);
+    return () => window.removeEventListener("reset-eteeap-application", handleReset);
   }, []);
 
   const handleProgramSelect = (progId: string) => {
@@ -171,52 +247,18 @@ export default function ApplyPage() {
     }));
   };
 
+  // Clear all pre-filled fields back to blank state
+  const handleClearForm = () => {
+    setFormData(INITIAL_FORM);
+    setStep(1);
+    setErrorMsg(null);
+  };
+
   const handleFillSample = () => {
     setFormData({
-      ...INITIAL_FORM,
-      prefixTitle: "Engr.",
-      firstName: "Gabriel",
-      middleName: "Santos",
-      lastName: "Mercado",
-      nameExtension: "",
-      suffixTitle: "PECE",
-      address: "Purok Rosal, Barangay Tiniguiban, Puerto Princesa City, Palawan",
-      zipCode: "5300",
-      telephoneNo: "+63 917 888 4321",
-      birthDate: "1994-08-22",
-      birthPlace: "Puerto Princesa City",
-      civilStatus: "Married",
-      sex: "Male",
-      nationality: "Filipino",
-      languages: "Filipino, English, Cuyonon",
-      firstPriorityProgramId: programs[0]?.id || "prog_hrm",
-      firstPriorityProgramTitle: programs[0]?.title || "Bachelor of Science in Business Administration major in Human Resource Management",
-      secondPriority: "BSBA - Marketing Management",
-      thirdPriority: "Not Applicable",
-      goalsStatement:
-        "To obtain an accredited baccalaureate degree recognizing my 7+ years of human resource coordination and organizational management experience for professional promotion.",
-      learningTimeCommitment:
-        "18 hours weekly during weekday evenings and full Saturday modular sessions.",
-      overseasPlan: "Not Applicable (Based locally in Puerto Princesa, Palawan)",
-      completionTimeline: "1_YEAR",
-      selfEmploymentReferences: [
-        "Atty. Fernando Cruz - Legal Counsel (Puerto Princesa City, 0917-555-1234)",
-        "Ms. Elena Valenzuela - Palawan Chamber of Commerce Director (0918-777-9876)",
-        "Engr. Danilo Ramos - General Contractor & Project Lead (0920-333-4567)",
-      ],
-      workExperiences: [
-        {
-          designation: "Operations & Administrative Supervisor",
-          fromDate: "2020-01",
-          toDate: "Present",
-          companyNameAddress: "Palawan Sustainable Ventures Corp., Puerto Princesa City",
-          employmentStatus: "Permanent Full-Time",
-          immediateSupervisor: "Engr. Roberto San Juan (Vice President for Operations)",
-          reasonForLeaving: "N/A - Current Employer (Seeking promotion upon degree conferment)",
-          actualFunctions:
-            "Directs day-to-day administrative operations, coordinates with government regulatory agencies, supervises junior field staff, and monitors project budgeting.",
-        },
-      ],
+      ...SAMPLE_FORM_DATA,
+      firstPriorityProgramId: programs[0]?.id || SAMPLE_FORM_DATA.firstPriorityProgramId,
+      firstPriorityProgramTitle: programs[0]?.title || SAMPLE_FORM_DATA.firstPriorityProgramTitle,
     });
   };
 
@@ -512,15 +554,27 @@ export default function ApplyPage() {
                     </p>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={handleFillSample}
-                    className="self-start sm:self-auto inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-amber-300 border border-white/20 text-xs font-bold transition-all shadow-sm"
-                    title="Fill form with sample professional candidate data for testing"
-                  >
-                    <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-                    <span>Auto-Fill Sample Data</span>
-                  </button>
+                  <div className="self-start sm:self-auto flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={handleClearForm}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 hover:text-white border border-white/20 text-xs font-bold transition-all shadow-sm"
+                      title="Clear all fields and reset form back to blank"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5 text-slate-300" />
+                      <span>Clear Form</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={handleFillSample}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-amber-300 border border-white/20 text-xs font-bold transition-all shadow-sm"
+                      title="Fill form with sample professional candidate data for testing"
+                    >
+                      <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                      <span>Auto-Fill Sample Data</span>
+                    </button>
+                  </div>
                 </div>
 
                 {/* Stepper Tabs */}
@@ -731,6 +785,7 @@ export default function ApplyPage() {
                           onChange={(e) => setFormData({ ...formData, civilStatus: e.target.value })}
                           className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-600 font-medium"
                         >
+                          <option value="">-- Select Civil Status --</option>
                           <option value="Single">Single</option>
                           <option value="Married">Married</option>
                           <option value="Widowed">Widowed</option>
@@ -746,6 +801,7 @@ export default function ApplyPage() {
                           onChange={(e) => setFormData({ ...formData, sex: e.target.value })}
                           className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-600 font-medium"
                         >
+                          <option value="">-- Select Sex --</option>
                           <option value="Male">Male</option>
                           <option value="Female">Female</option>
                         </select>
@@ -797,6 +853,7 @@ export default function ApplyPage() {
                             onChange={(e) => handleProgramSelect(e.target.value)}
                             className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-600 font-bold text-blue-900 bg-white"
                           >
+                            <option value="">-- Select Target Degree Program --</option>
                             {programs.map((p) => (
                               <option key={p.id} value={p.id}>
                                 {p.code} - {p.title}
@@ -871,6 +928,7 @@ export default function ApplyPage() {
                             onChange={(e: any) => setFormData({ ...formData, completionTimeline: e.target.value })}
                             className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-600 font-medium bg-white"
                           >
+                            <option value="">-- Select Target Completion Time --</option>
                             <option value="LESS_THAN_1_YEAR">Less than one (1) year</option>
                             <option value="1_YEAR">1 year</option>
                             <option value="2_YEARS">2 years</option>

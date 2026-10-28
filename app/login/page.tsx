@@ -76,17 +76,6 @@ const DEMO_ACCOUNTS = [
     avatar: "https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=150&auto=format&fit=crop&q=80",
     redirect: "/dashboard/teacher",
   },
-  {
-    role: "STUDENT",
-    name: "Juan Dela Cruz",
-    email: "student@palsu.edu.ph",
-    title: "Working Professional Candidate",
-    badge: "Candidate Hub",
-    badgeColor: "bg-blue-100 text-blue-800 border-blue-300",
-    icon: UserCheck,
-    avatar: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&auto=format&fit=crop&q=80",
-    redirect: "/dashboard/student",
-  },
 ];
 
 export default function LoginPage() {

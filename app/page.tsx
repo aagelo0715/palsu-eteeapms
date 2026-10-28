@@ -84,15 +84,15 @@ const PERSONAS = [
     avatar: "https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=150&auto=format&fit=crop&q=80",
   },
   {
-    id: "usr_student",
+    id: "candidate_apply",
     role: "STUDENT",
-    name: "Juan Dela Cruz",
-    title: "Working Professional Candidate",
-    desc: "10 document upload hub, curriculum roadmap, schedule selector with live conflict detection and prerequisite guard.",
-    badge: "Candidate Hub",
+    name: "ETEEAP Candidate Hub",
+    title: "Application & Student Portal",
+    desc: "Submit your comprehensive online application, upload documentary requirements, track equivalency evaluation, and manage enrollment.",
+    badge: "Apply / Candidate Portal",
     badgeColor: "bg-blue-100 text-blue-800 border-blue-300",
     icon: UserCheck,
-    href: "/dashboard/student",
+    href: "/apply",
     avatar: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&auto=format&fit=crop&q=80",
   },
 ];
@@ -102,6 +102,10 @@ export default function HomePage() {
   const [switching, setSwitching] = useState<string | null>(null);
 
   const handleLaunchPersona = async (persona: typeof PERSONAS[0]) => {
+    if (persona.href === "/apply") {
+      router.push("/apply");
+      return;
+    }
     setSwitching(persona.id);
     try {
       await fetch("/api/auth/session", {
@@ -229,6 +233,11 @@ export default function HomePage() {
           <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3">
             <Link
               href="/apply"
+              onClick={() => {
+                if (typeof window !== "undefined") {
+                  window.dispatchEvent(new Event("reset-eteeap-application"));
+                }
+              }}
               className="w-full sm:w-auto px-6 py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-950 font-black text-sm shadow-xl transition-all hover:scale-105 flex items-center justify-center gap-2"
             >
               <FileText className="w-4 h-4 text-slate-900" />

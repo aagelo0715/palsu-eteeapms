@@ -90,6 +90,11 @@ export default function Navbar({
         </Link>
         <Link
           href="/apply"
+          onClick={() => {
+            if (typeof window !== "undefined") {
+              window.dispatchEvent(new Event("reset-eteeap-application"));
+            }
+          }}
           title="ETEEAP Online Application Form"
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold transition-all shadow-xs"
         >

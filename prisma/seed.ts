@@ -1,9 +1,9 @@
-import { PrismaClient, Role, RequirementStatus, AssessmentStatus, EnrollmentStatus } from "@prisma/client";
+import { PrismaClient, Role } from "@prisma/client";
 
 const prisma = new PrismaClient();
 
 async function main() {
-  console.log("🌱 Seeding PalSU ETEEAP Database...");
+  console.log("🌱 Seeding PalSU ETEEAP Institutional Core Database...");
 
   // 1. Clean existing records in reverse dependency order
   await prisma.studentSchedule.deleteMany();
@@ -23,7 +23,7 @@ async function main() {
       code: "BSBA-HRM",
       title: "Bachelor of Science in Business Administration major in Human Resource Management",
       description: "CHED-recognized ETEEAP program for working HR professionals.",
-      totalUnits: 24, // 8 courses x 3 units
+      totalUnits: 120,
     },
   });
 
@@ -33,7 +33,7 @@ async function main() {
       code: "BSBA-MM",
       title: "Bachelor of Science in Business Administration major in Marketing Management",
       description: "Accreditation program for sales, marketing, and advertising executives.",
-      totalUnits: 9, // 3 courses x 3 units
+      totalUnits: 120,
     },
   });
 
@@ -43,13 +43,13 @@ async function main() {
       code: "BSPE",
       title: "Bachelor of Science in Physical Education",
       description: "Equivalency degree for coaches, athletic trainers, and PE specialists.",
-      totalUnits: 6, // 2 courses x 3 units
+      totalUnits: 120,
     },
   });
 
   console.log("✅ Seeded 3 Academic Programs");
 
-  // 3. Seed Users (1 for each role + additional)
+  // 3. Seed Institutional Staff and Faculty Users (Zero mock students)
   const adminUser = await prisma.user.create({
     data: {
       id: "usr_admin",
@@ -105,23 +105,7 @@ async function main() {
     },
   });
 
-  const studentUser = await prisma.user.create({
-    data: {
-      id: "usr_student",
-      name: "Juan Dela Cruz",
-      email: "student@palsu.edu.ph",
-      role: Role.STUDENT,
-      department: "ETEEAP Working Professional Candidate",
-      phone: "+63 918 555 1234",
-      enrollmentStatus: EnrollmentStatus.ENROLLED,
-      programId: progHrm.id,
-      corReceiptNo: "OR-2025-88912",
-      corPaidAmount: 18500.0,
-      corPaidDate: new Date("2025-08-10T14:30:00.000Z"),
-    },
-  });
-
-  console.log("✅ Seeded Users for all 5 roles");
+  console.log("✅ Seeded Institutional Users for Admin, Director, Staff, and Faculty Assessors");
 
   // 4. Seed Courses with Prerequisite Chains
   // Level 1 Courses (no prereq)
@@ -214,7 +198,7 @@ async function main() {
     },
   });
 
-  console.log("✅ Seeded Courses with Prerequisite Chains");
+  console.log("✅ Seeded Core Curriculum Courses with Prerequisite Chains");
 
   // 5. Seed Academic Year & Subject Blocks
   const ay = await prisma.academicYear.create({
@@ -255,7 +239,7 @@ async function main() {
   console.log("✅ Seeded Academic Year and 2 Subject Blocks");
 
   // 6. Seed Class Schedules
-  const sched1 = await prisma.schedule.create({
+  await prisma.schedule.create({
     data: {
       id: "sch_1",
       courseId: hrm311.id,
@@ -269,7 +253,7 @@ async function main() {
     },
   });
 
-  const sched2 = await prisma.schedule.create({
+  await prisma.schedule.create({
     data: {
       id: "sch_2",
       courseId: hrm322.id,
@@ -283,7 +267,7 @@ async function main() {
     },
   });
 
-  const sched3 = await prisma.schedule.create({
+  await prisma.schedule.create({
     data: {
       id: "sch_3",
       courseId: hrm211.id,
@@ -297,7 +281,7 @@ async function main() {
     },
   });
 
-  const sched4 = await prisma.schedule.create({
+  await prisma.schedule.create({
     data: {
       id: "sch_4",
       courseId: fin201.id,
@@ -311,7 +295,7 @@ async function main() {
     },
   });
 
-  const sched5 = await prisma.schedule.create({
+  await prisma.schedule.create({
     data: {
       id: "sch_5",
       courseId: bus400.id,
@@ -340,102 +324,8 @@ async function main() {
     },
   });
 
-  console.log("✅ Seeded Schedules for working adult evening/weekend timeslots");
-
-  // 7. Seed Student's 10 Requirements
-  const reqTypes = [
-    "RESUME_CV",
-    "COE_SERVICE_RECORD",
-    "TOR_DIPLOMA",
-    "PSA_BIRTH_CERT",
-    "NBI_CLEARANCE",
-    "TRAININGS_SEMINARS",
-    "GOV_VALID_ID",
-    "LETTER_OF_INTENT",
-    "EMPLOYER_ENDORSEMENT",
-    "PORTFOLIO_OF_EVIDENCE",
-  ];
-
-  for (const t of reqTypes) {
-    await prisma.applicationRequirement.create({
-      data: {
-        studentId: studentUser.id,
-        documentType: t,
-        documentName: `${t}_Document.pdf`,
-        fileUrl: `/uploads/${t.toLowerCase()}.pdf`,
-        status: RequirementStatus.APPROVED,
-        remarks: "Verified and authenticated by ETEEAP Office Staff.",
-      },
-    });
-  }
-
-  // 8. Seed Subject Assessments (Accreditation / Equivalency)
-  await prisma.subjectAssessment.create({
-    data: {
-      studentId: studentUser.id,
-      courseId: hrm101.id,
-      assessorId: directorUser.id,
-      status: AssessmentStatus.CREDITED,
-      basisExperience: "Accredited via 8 years senior HR management practice.",
-      grade: "1.25",
-    },
-  });
-
-  await prisma.subjectAssessment.create({
-    data: {
-      studentId: studentUser.id,
-      courseId: mgt101.id,
-      assessorId: directorUser.id,
-      status: AssessmentStatus.CREDITED,
-      basisExperience: "Accredited via corporate supervisory portfolio.",
-      grade: "1.50",
-    },
-  });
-
-  await prisma.subjectAssessment.create({
-    data: {
-      studentId: studentUser.id,
-      courseId: hrm211.id,
-      assessorId: teacherUser.id,
-      status: AssessmentStatus.CREDITED,
-      basisExperience: "Certified Payroll & Compensation credentials.",
-      grade: "1.50",
-    },
-  });
-
-  await prisma.subjectAssessment.create({
-    data: {
-      studentId: studentUser.id,
-      courseId: hrm311.id,
-      assessorId: directorUser.id,
-      status: AssessmentStatus.TO_TAKE,
-      basisExperience: "Requires coursework in organizational culture.",
-    },
-  });
-
-  // 9. Seed Student Schedule (Two-Key admission testing)
-  await prisma.studentSchedule.create({
-    data: {
-      studentId: studentUser.id,
-      scheduleId: sched1.id, // HRM 311
-      directorApproved: true,
-      teacherAdmitted: false, // 1/2 Keys
-      passed: false,
-    },
-  });
-
-  await prisma.studentSchedule.create({
-    data: {
-      studentId: studentUser.id,
-      scheduleId: sched2.id, // HRM 322
-      directorApproved: true,
-      teacherAdmitted: true, // 2/2 Keys -> CONFIRMED
-      grade: "1.75",
-      passed: true,
-    },
-  });
-
-  console.log("🎉 Seeding completed successfully!");
+  console.log("✅ Seeded Schedules for working adult evening/weekend timeslots (all 0 enrolled)");
+  console.log("🎉 Clean Institutional Seeding completed successfully — ready for actual data!");
 }
 
 main()

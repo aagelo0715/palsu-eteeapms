@@ -193,60 +193,8 @@ function buildCourseList() {
   });
 }
 
-// 3. GENERATE STUDENTS (Total: 170 students, including 25 new applicants)
-const firstNames = [
-  "Juan", "Maria", "Roberto", "Angela", "Carlos", "Clarissa", "Gabriel", "Patricia", "Eduardo",
-  "Kristine", "Dominic", "Rosario", "Fernando", "Jessica", "Antonio", "Beatriz", "Ricardo",
-  "Theresa", "Ramon", "Lourdes", "Alejandro", "Camille", "Victor", "Stephanie", "Manuel",
-  "Grace", "Danilo", "Janice", "Javier", "Maricor", "Salvador", "Daphne", "Emilio", "Rowena",
-  "Bernardo", "Carmela", "Federico", "Joanna", "Leonardo", "Regina", "Renato", "Sheryl", "Alfonso",
-  "Melanie", "Rodolfo", "Aileen", "Teodoro", "Glenda", "Vicente", "Rochelle"
-];
-
-const lastNames = [
-  "Dela Cruz", "Santos", "Reyes", "Fernandez", "San Jose", "Aquino", "Bautista", "Villanueva",
-  "Mendoza", "Soriano", "Alvarez", "Castillo", "Tolentino", "Navarro", "Del Rosario", "Valdez",
-  "Pascual", "Manalo", "Mercado", "De Leon", "Guerrero", "Ramos", "Espino", "Corpuz", "Velasco",
-  "Salazar", "Rivera", "Cordero", "Marquez", "Domingo", "Gomez", "Lagman", "Rosales", "Magno",
-  "Agoncillo", "Padilla", "Cervantes", "Balagtas", "Feliciano", "Enriquez"
-];
-
-const palawanCompanies = [
-  "Palawan Palm Oil & Agricultural Holdings Inc.",
-  "Eco-Lodge Resorts & Hospitality Group Palawan",
-  "Palawan Logistics & Cargo Freight Hub",
-  "Puerto Princesa City Water District",
-  "Rio Tuba Nickel Mining Corporation",
-  "Coron Island Leisure & Marina Resort",
-  "Palawan Electric Cooperative (PALECO)",
-  "San Vicente Eco-Tourism Development Corp.",
-  "El Nido Resorts & Island Destinations Inc.",
-  "Palawan Commercial Banking Corporation",
-  "Provincial Government of Palawan - Administration",
-  "City Government of Puerto Princesa - City Hall"
-];
-
-const palawanBarangays = [
-  "Brgy. Sta. Monica, Puerto Princesa City",
-  "Brgy. San Pedro, Puerto Princesa City",
-  "Brgy. San Jose, Puerto Princesa City",
-  "Brgy. Tiniguiban, Puerto Princesa City",
-  "Brgy. Mandaragat, Puerto Princesa City",
-  "Brgy. Bancao-Bancao, Puerto Princesa City",
-  "Brgy. Irawan, Puerto Princesa City",
-  "Brgy. Sicsican, Puerto Princesa City",
-  "Coron Proper, Coron, Palawan",
-  "Barangay Buena Suerte, El Nido, Palawan",
-  "Poblacion, Brooke's Point, Palawan",
-  "Poblacion, Roxas, Palawan"
-];
-
-const programIds = ["prog_hrm", "prog_mm", "prog_pe"];
-
-const middleInitials = [
-  "A.", "B.", "C.", "D.", "E.", "F.", "G.", "H.", "M.", "L.", "P.", "R.", "S.", "T.", "V."
-];
-
+// 3. INSTITUTIONAL USERS (Core Staff, Faculty Assessors & Administrator)
+// Candidate students are omitted so real-world applicants can register cleanly
 function generateAllUsers() {
   const users: any[] = [
     {
@@ -336,325 +284,12 @@ function generateAllUsers() {
     },
   ];
 
-  for (let i = 1; i <= 170; i++) {
-    const fn = firstNames[(i * 7) % firstNames.length];
-    const ln = lastNames[(i * 11) % lastNames.length];
-    const mn = middleInitials[(i * 3) % middleInitials.length];
-    const prefix = i % 5 === 0 ? "Engr." : i % 7 === 0 ? "Atty." : i % 9 === 0 ? "Dr." : i % 11 === 0 ? "Prof." : i % 2 === 0 ? "Ms." : "Mr.";
-    const ext = i % 17 === 0 ? "Jr." : i % 29 === 0 ? "III" : null;
-    const suff = i % 4 === 0 ? "CPA" : i % 6 === 0 ? "MBA" : i % 8 === 0 ? "CHRA" : i % 10 === 0 ? "PECE" : null;
-
-    let fullName = `${prefix} ${fn} ${mn} ${ln}`;
-    if (ext) fullName += ` ${ext}`;
-    if (suff) fullName += `, ${suff}`;
-
-    const progId = programIds[i % 3];
-    const progCode = progId === "prog_hrm" ? "bsbahrm" : progId === "prog_mm" ? "bsbamm" : "bspe";
-    const studentIdNo = `2025-0${(i % 3) + 1}-${String(1000 + i).padStart(4, "0")}`;
-    const email = `${fn.toLowerCase()}.${ln.toLowerCase().replace(/\s+/g, "")}${i}@palsu.edu.ph`;
-    const company = palawanCompanies[i % palawanCompanies.length];
-    const brgy = palawanBarangays[i % palawanBarangays.length];
-    const phone = `+63 91${(i % 9) + 1} ${String(100 + (i * 37) % 900)} ${String(1000 + (i * 83) % 9000)}`;
-
-    let status = "ENROLLED";
-    let isApproved = true;
-    let corReceiptNo = `OR-2025-${String(88000 + i)}`;
-    let corPaidAmount = 18500.0;
-    let corPaidDate = "2025-08-10T14:30:00.000Z";
-
-    if (i >= 5 && i <= 26) {
-      status = i % 2 === 0 ? "APPLICANT" : "DOCUMENT_VERIFICATION";
-      isApproved = false;
-      corReceiptNo = null as any;
-      corPaidAmount = null as any;
-      corPaidDate = null as any;
-    } else if (i >= 27 && i <= 45) {
-      status = "ASSESSMENT";
-    } else if (i >= 46 && i <= 55) {
-      status = "FOR_ASSESSMENT";
-    } else if (i >= 56 && i <= 65) {
-      status = "FOR_INTERVIEW";
-    } else if (i >= 66 && i <= 70) {
-      status = "GRADUATED";
-    }
-
-    if (i === 1) {
-      users.push({
-        id: "usr_student",
-        prefixTitle: "Mr.",
-        firstName: "Juan",
-        middleName: "Protacio",
-        lastName: "Dela Cruz",
-        nameExtension: null,
-        suffixTitle: null,
-        name: "Mr. Juan Protacio Dela Cruz",
-        email: "student@palsu.edu.ph",
-        role: "STUDENT",
-        department: "ETEEAP Working Professional Candidate",
-        phone: "+63 918 555 1234",
-        enrollmentStatus: "ENROLLED",
-        programId: "prog_hrm",
-        studentIdNumber: "2024-01-0842",
-        corReceiptNo: "OR-2025-88912",
-        corPaidAmount: 18500.0,
-        corPaidDate: "2025-08-10T14:30:00.000Z",
-        avatar: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&auto=format&fit=crop&q=80",
-        createdAt: "2024-06-10T09:00:00.000Z",
-        isApproved: true,
-        passwordSet: true,
-      });
-      continue;
-    }
-
-    if (i === 2) {
-      users.push({
-        id: "usr_student_2",
-        prefixTitle: "Ms.",
-        firstName: "Angela",
-        middleName: "Nicole",
-        lastName: "Reyes",
-        nameExtension: null,
-        suffixTitle: null,
-        name: "Ms. Angela Nicole Reyes",
-        email: "angela.reyes@palsu.edu.ph",
-        role: "STUDENT",
-        department: "ETEEAP Working Professional Candidate",
-        phone: "+63 919 666 4321",
-        enrollmentStatus: "DOCUMENT_VERIFICATION",
-        programId: "prog_mm",
-        studentIdNumber: "2024-02-1109",
-        avatar: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150&auto=format&fit=crop&q=80",
-        createdAt: "2024-07-01T10:00:00.000Z",
-        isApproved: true,
-        passwordSet: true,
-      });
-      continue;
-    }
-
-    if (i === 3) {
-      users.push({
-        id: "usr_cand_interview",
-        prefixTitle: "Engr.",
-        firstName: "Roberto",
-        middleName: "Carlos",
-        lastName: "San Jose",
-        nameExtension: null,
-        suffixTitle: "ME",
-        name: "Engr. Roberto Carlos San Jose, ME",
-        email: "2026_bsbahrm002@palsu.edu.ph",
-        applicantEmail: "2026_bsbahrm002@palsu.edu.ph",
-        role: "STUDENT",
-        department: "ETEEAP Candidate Applicant",
-        phone: "+63 917 888 7766",
-        enrollmentStatus: "FOR_INTERVIEW",
-        programId: "prog_hrm",
-        studentIdNumber: "2026-01-1002",
-        isApproved: true,
-        passwordSet: true,
-        avatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80",
-        createdAt: "2026-09-08T09:00:00.000Z",
-      });
-      continue;
-    }
-
-    if (i === 4) {
-      users.push({
-        id: "usr_cand_assessment",
-        prefixTitle: "Atty.",
-        firstName: "Maria Clarissa",
-        middleName: "Elena",
-        lastName: "Fernandez",
-        nameExtension: null,
-        suffixTitle: "CPA",
-        name: "Atty. Maria Clarissa Elena Fernandez, CPA",
-        email: "2026_bsbahrm003@palsu.edu.ph",
-        applicantEmail: "2026_bsbahrm003@palsu.edu.ph",
-        role: "STUDENT",
-        department: "ETEEAP Candidate Applicant",
-        phone: "+63 921 555 9900",
-        enrollmentStatus: "FOR_ASSESSMENT",
-        programId: "prog_hrm",
-        studentIdNumber: "2026-01-1003",
-        assignedAssessorId: "usr_teacher_2",
-        isApproved: true,
-        passwordSet: true,
-        avatar: "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=150&auto=format&fit=crop&q=80",
-        createdAt: "2026-09-06T09:00:00.000Z",
-      });
-      continue;
-    }
-
-    const applicationData = {
-      prefixTitle: prefix,
-      firstName: fn,
-      middleName: mn.replace(".", ""),
-      lastName: ln,
-      nameExtension: ext || "",
-      suffixTitle: suff || "",
-      address: brgy,
-      zipCode: "5300",
-      telephoneNo: phone,
-      birthDate: "1988-06-15",
-      birthPlace: "Puerto Princesa City, Palawan",
-      civilStatus: "Married",
-      sex: i % 2 === 0 ? "Female" : "Male",
-      nationality: "Filipino",
-      languages: "Filipino, English, Tagalog, Cuyonon",
-      firstPriorityProgramId: progId,
-      firstPriorityProgramTitle: programs.find((p) => p.id === progId)?.title,
-      secondPriority: "BSBA-MM",
-      thirdPriority: "None",
-      goalsStatement: `To formalize my ${6 + (i % 12)} years of executive supervisory experience at ${company} into an official collegiate degree under PalSU ETEEAP.`,
-      learningTimeCommitment: "15 to 20 hours weekly modular online instruction.",
-      completionTimeline: "1_YEAR",
-      formalEducation: [
-        {
-          courseDegree: "Associate in Commercial Science / High School Diploma",
-          schoolNameAddress: "Palawan State University / Palawan National High",
-          inclusiveDates: "2008 - 2012",
-        },
-      ],
-      nonFormalEducation: [
-        {
-          trainingTitle: "Advanced Project Operations & Management Seminar",
-          certificateTitle: "Certificate of Professional Mastery",
-          inclusiveDates: "March 2022",
-        },
-      ],
-      certificationExams: [
-        {
-          examTitle: "Civil Service Eligibility (Professional)",
-          certifyingAgency: "Civil Service Commission Region IV-B",
-          dateCertified: "2018",
-          rating: "85.20%",
-        },
-      ],
-      workExperiences: [
-        {
-          designation: "Department Supervisor / Division Specialist",
-          fromDate: "2018",
-          toDate: "Present",
-          companyNameAddress: company,
-          employmentStatus: "Permanent Full-Time",
-          immediateSupervisor: "Director of Operations",
-          reasonForLeaving: "Current Employment",
-          actualFunctions: "Oversees modular operations, operational budgeting, personnel compliance, and stakeholder reporting.",
-        },
-      ],
-      awards: [],
-      creativeWorks: [],
-      hobbies: "Community mentoring, sports, technical reading.",
-      specialSkills: "Team leadership, statutory compliance, operations analysis.",
-      workRelatedActivities: "Spearheaded organizational process efficiency and staff training.",
-      volunteerActivities: "Red Cross Palawan volunteer responder.",
-      travels: "Manila, Cebu, and Davao industry conventions.",
-      synthesisEssay: "Having practiced in the industry for over a decade, completing this ETEEAP degree will formally recognize my practical competencies and qualify me for top executive promotion.",
-      declarationLocation: "Puerto Princesa City",
-      declarationDate: "2026-09-01",
-      ctcNumber: `CTC-2026-00${String(10000 + i)}`,
-      ctcIssuedDate: "2026-01-15",
-      ctcIssuedPlace: "Puerto Princesa City",
-    };
-
-    users.push({
-      id: `usr_student_${i}`,
-      prefixTitle: prefix,
-      firstName: fn,
-      middleName: mn,
-      lastName: ln,
-      nameExtension: ext,
-      suffixTitle: suff,
-      name: fullName,
-      email,
-      applicantEmail: email,
-      role: "STUDENT",
-      department: "ETEEAP Working Professional Candidate",
-      phone,
-      enrollmentStatus: status,
-      programId: progId,
-      studentIdNumber: studentIdNo,
-      corReceiptNo,
-      corPaidAmount,
-      corPaidDate,
-      isApproved,
-      passwordSet: true,
-      avatar: `https://images.unsplash.com/photo-${1500000000000 + (i * 1234567) % 500000000}?w=150&auto=format&fit=crop&q=80`,
-      createdAt: new Date(Date.now() - (170 - i) * 86400000).toISOString(),
-      applicationData: status === "APPLICANT" || status === "DOCUMENT_VERIFICATION" || status === "FOR_INTERVIEW" ? applicationData : undefined,
-    });
-  }
-
   return users;
 }
 
-// 4. Generate requirements for applicants
+// 4. Requirements list (Empty for real candidate submissions)
 function generateRequirements(users: any[]) {
-  const docTypes = [
-    "RESUME_CV",
-    "COE_SERVICE_RECORD",
-    "TOR_DIPLOMA",
-    "PSA_BIRTH_CERT",
-    "NBI_CLEARANCE",
-    "TRAININGS_SEMINARS",
-    "GOV_VALID_ID",
-    "LETTER_OF_INTENT",
-    "EMPLOYER_ENDORSEMENT",
-    "PORTFOLIO_OF_EVIDENCE",
-  ];
-
-  const requirements: any[] = [];
-
-  // Seed for special users first
-  // Juan Dela Cruz
-  docTypes.forEach((docType, idx) => {
-    requirements.push({
-      id: `req_jdc_${idx + 1}`,
-      studentId: "usr_student",
-      documentType: docType,
-      documentName: `Juan_Dela_Cruz_${docType.toLowerCase().replace(/_/g, "-")}.pdf`,
-      fileUrl: `/documents/${docType.toLowerCase()}.pdf`,
-      status: "APPROVED",
-      remarks: "Verified authentic by Admissions Staff.",
-      uploadedAt: "2024-06-12T10:00:00.000Z",
-      verifiedAt: "2024-06-15T14:20:00.000Z",
-    });
-  });
-
-  // Angela Reyes
-  docTypes.forEach((docType, idx) => {
-    requirements.push({
-      id: `req_ang_${idx + 1}`,
-      studentId: "usr_student_2",
-      documentType: docType,
-      documentName: `Angela_Reyes_${docType.toLowerCase().replace(/_/g, "-")}.pdf`,
-      fileUrl: `/documents/${docType.toLowerCase()}.pdf`,
-      status: idx < 2 ? "APPROVED" : idx === 2 ? "REJECTED" : "PENDING",
-      remarks: idx === 2 ? "Blurred copy. Please upload high resolution." : "Pending review.",
-      uploadedAt: "2024-07-02T10:00:00.000Z",
-      verifiedAt: idx < 3 ? "2024-07-05T14:20:00.000Z" : null,
-    });
-  });
-
-  // For applicants (usr_student_5 to usr_student_26)
-  const applicants = users.filter((u) => u.enrollmentStatus === "APPLICANT" || u.enrollmentStatus === "DOCUMENT_VERIFICATION");
-  applicants.forEach((app, aIdx) => {
-    docTypes.forEach((docType, dIdx) => {
-      const isPending = dIdx >= 5 || app.enrollmentStatus === "APPLICANT";
-      requirements.push({
-        id: `req_app_${app.id}_${dIdx + 1}`,
-        studentId: app.id,
-        documentType: docType,
-        documentName: `${app.name.replace(/\s+/g, "_")}_${docType.toLowerCase().replace(/_/g, "-")}.pdf`,
-        fileUrl: `/uploads/${app.id}/${docType.toLowerCase()}.pdf`,
-        status: isPending ? "PENDING" : "APPROVED",
-        remarks: isPending ? "Submitted for office review." : "Authenticated with certified true copy.",
-        uploadedAt: new Date(Date.now() - (30 - aIdx) * 86400000).toISOString(),
-        verifiedAt: isPending ? null : new Date(Date.now() - (25 - aIdx) * 86400000).toISOString(),
-      });
-    });
-  });
-
-  return requirements;
+  return [];
 }
 
 // 5. Build full seed-data.ts content
@@ -671,7 +306,7 @@ function findCourseId(programId: string, code: string): string {
   return match.id;
 }
 
-// Ongoing Class Schedules for Block 1 (Aug 31 to Oct 3, 2025) and Upcoming Block 2
+// Ongoing Class Schedules for Block 1 and Upcoming Block 2 (All with 0 enrolled count initially)
 const schedules = [
   // Block 1 (Ongoing classes in session, Monday - Sunday)
   {
@@ -916,143 +551,16 @@ const schedules = [
   },
 ];
 
-// Student schedules list
+// Student schedules list (clean for actual enrollments)
 const studentSchedules: any[] = [];
-
-// 1. Primary demo student: Juan Dela Cruz (usr_student, BSBA-HRM)
-// Enrolled in 3 ongoing Block 1 modular classes (classes ongoing since Aug 31)
-const primaryStudentSchedules = [
-  {
-    id: "ssch_1",
-    studentId: "usr_student",
-    scheduleId: "sch_1", // HRM 311 (Mon 18:00 - 21:00)
-    directorApproved: true,
-    teacherAdmitted: true,
-    grade: null, // Ongoing in session
-    passed: false,
-    createdAt: "2025-08-25T08:30:00.000Z",
-  },
-  {
-    id: "ssch_2",
-    studentId: "usr_student",
-    scheduleId: "sch_3", // HRM 211 (Tue 18:00 - 21:00)
-    directorApproved: true,
-    teacherAdmitted: true,
-    grade: null, // Ongoing in session
-    passed: false,
-    createdAt: "2025-08-25T08:35:00.000Z",
-  },
-  {
-    id: "ssch_3",
-    studentId: "usr_student",
-    scheduleId: "sch_5", // HRM 322 (Wed 18:00 - 21:00)
-    directorApproved: true,
-    teacherAdmitted: true,
-    grade: null, // Ongoing in session
-    passed: false,
-    createdAt: "2025-08-25T08:40:00.000Z",
-  },
-];
-studentSchedules.push(...primaryStudentSchedules);
-
-// 2. High-volume student enrollments for all other ENROLLED students (Total 100 students)
-// Distribute across ongoing Block 1 classes (sch_1 to sch_14) so every class has 20-30 enrolled students
-const otherEnrolledStudents = users.filter((u) => u.enrollmentStatus === "ENROLLED" && u.id !== "usr_student");
-
-// Pool of all 14 ongoing Block 1 modular classes
-const block1ClassIds = [
-  "sch_1", "sch_2", "sch_3", "sch_4", "sch_5", "sch_6", "sch_7",
-  "sch_8", "sch_9", "sch_10", "sch_11", "sch_12", "sch_13", "sch_14"
-];
-
-let sschCounter = 4;
-otherEnrolledStudents.forEach((student, idx) => {
-  // Each student takes 3 or 4 subjects (average 3.5 subjects per student)
-  // gcd(3, 14) = 1, ensuring uniform enrollment across all 14 schedules
-  const numSubjects = idx % 2 === 0 ? 4 : 3;
-  for (let s = 0; s < numSubjects; s++) {
-    const schedId = block1ClassIds[(idx * 3 + s) % block1ClassIds.length];
-    
-    // Avoid duplicate schedule for same student
-    const alreadyEnrolled = studentSchedules.some(
-      (ss) => ss.studentId === student.id && ss.scheduleId === schedId
-    );
-    if (!alreadyEnrolled) {
-      studentSchedules.push({
-        id: `ssch_${sschCounter++}`,
-        studentId: student.id,
-        scheduleId: schedId,
-        directorApproved: true,
-        teacherAdmitted: true, // Both keys confirmed — classes are ongoing!
-        grade: null, // Classes started Aug 31 and are ongoing in session
-        passed: false,
-        createdAt: new Date(new Date("2025-08-25T08:00:00.000Z").getTime() + idx * 3600000).toISOString(),
-      });
-    }
-  }
-});
 
 // Sync schedule enrolledCount dynamically with the exact number of enrolled students
 schedules.forEach((sch) => {
   sch.enrolledCount = studentSchedules.filter((ss) => ss.scheduleId === sch.id).length;
 });
 
-// Subject Assessments for demo student Juan Dela Cruz (usr_student)
-const assessments = [
-  {
-    id: "asm_1",
-    studentId: "usr_student",
-    courseId: findCourseId("prog_hrm", "HRM 101"),
-    assessorId: "usr_director",
-    status: "CREDITED",
-    creditSource: "WORK_PORTFOLIO",
-    basisExperience: "Accredited via Prior Work Portfolio — 8 years senior HR management and generalist recruitment practice.",
-    grade: "1.25",
-    assessedAt: "2024-07-10T14:00:00.000Z",
-  },
-  {
-    id: "asm_2",
-    studentId: "usr_student",
-    courseId: findCourseId("prog_hrm", "MGT 101"),
-    assessorId: "usr_director",
-    status: "CREDITED",
-    creditSource: "PREVIOUS_TOR",
-    basisExperience: "Accredited via Previous TOR (Transcript of Records) — Transferred credited units for Principles of Management.",
-    grade: "1.50",
-    assessedAt: "2024-07-10T14:15:00.000Z",
-  },
-  {
-    id: "asm_3",
-    studentId: "usr_student",
-    courseId: findCourseId("prog_hrm", "HRM 211"),
-    assessorId: "usr_teacher",
-    status: "CREDITED",
-    creditSource: "WORK_PORTFOLIO",
-    basisExperience: "Accredited via Prior Work Portfolio — Certified Payroll & Compensation Specialist industry portfolio.",
-    grade: "1.50",
-    assessedAt: "2024-07-10T14:30:00.000Z",
-  },
-  {
-    id: "asm_4",
-    studentId: "usr_student",
-    courseId: findCourseId("prog_hrm", "HRM 311"),
-    assessorId: "usr_director",
-    status: "TO_TAKE",
-    basisExperience: "Requires classroom modular assessment on organizational culture change theory.",
-    grade: null,
-    assessedAt: "2024-07-10T14:45:00.000Z",
-  },
-  {
-    id: "asm_5",
-    studentId: "usr_student",
-    courseId: findCourseId("prog_hrm", "HRM 322"),
-    assessorId: "usr_director",
-    status: "TO_TAKE",
-    basisExperience: "Needs modular update on DOLE Department Orders 174 & collective bargaining arbitration.",
-    grade: null,
-    assessedAt: "2024-07-10T15:00:00.000Z",
-  },
-];
+// Subject Assessments (clean for actual candidate accreditations)
+const assessments: any[] = [];
 
 const fileContent = `import {
   User,
@@ -1118,10 +626,11 @@ export const INITIAL_STUDENT_SCHEDULES: StudentSchedule[] = ${JSON.stringify(stu
 `;
 
 fs.writeFileSync(path.join(process.cwd(), "lib", "seed-data.ts"), fileContent, "utf-8");
-console.log("Successfully regenerated lib/seed-data.ts with:");
+console.log("Successfully regenerated lib/seed-data.ts with clean database ready for actual data:");
 console.log("- Programs:", programs.length, "each with 120 units");
 console.log("- Courses:", courses.length, "(40 courses per program)");
-console.log("- Total Users:", users.length);
+console.log("- Total Users:", users.length, "(Institutional staff & faculty)");
 console.log("- Students:", users.filter(u => u.role === 'STUDENT').length);
-console.log("- New Applicants:", users.filter(u => u.enrollmentStatus === 'APPLICANT' || u.enrollmentStatus === 'DOCUMENT_VERIFICATION').length);
 console.log("- Requirements:", requirements.length);
+console.log("- Assessments:", assessments.length);
+console.log("- Student Schedules:", studentSchedules.length);
