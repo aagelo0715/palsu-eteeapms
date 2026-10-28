@@ -60,7 +60,7 @@ const INITIAL_FORM: ETEEAPApplicationFormData = {
   goalsStatement: "",
   learningTimeCommitment: "",
   overseasPlan: "",
-  completionTimeline: "1_YEAR",
+  completionTimeline: "",
   formalEducation: [
     {
       courseDegree: "",

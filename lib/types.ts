@@ -90,7 +90,7 @@ export interface ETEEAPApplicationFormData {
   goalsStatement: string;
   learningTimeCommitment: string;
   overseasPlan?: string;
-  completionTimeline: "LESS_THAN_1_YEAR" | "1_YEAR" | "2_YEARS" | "3_YEARS";
+  completionTimeline: "LESS_THAN_1_YEAR" | "1_YEAR" | "2_YEARS" | "3_YEARS" | "";
   
   // Education
   formalEducation: FormalEducationItem[];
