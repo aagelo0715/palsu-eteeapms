@@ -1650,9 +1650,9 @@ export default function TeacherDashboardPage() {
                         <p className="text-xs text-blue-950 font-bold flex items-center gap-1.5 pt-0.5">
                           <GraduationCap className="w-3.5 h-3.5 text-blue-700" />
                           <span>
-                            {selectedCandidate.programId === "prog_hrm"
-                              ? `BSBA major in Human Resource Management (${candidateRequiredUnits} Units)`
-                              : `${selectedCandidate.programId?.toUpperCase() || "BSBA - HRM"} (${candidateRequiredUnits} Units)`}
+                            {programs.find((p) => p.id === selectedCandidate.programId)?.title
+                              ? `${programs.find((p) => p.id === selectedCandidate.programId)?.title} (${candidateRequiredUnits} Units)`
+                              : `${selectedCandidate.programId?.toUpperCase() || "BSBA-HRM"} (${candidateRequiredUnits} Units)`}
                           </span>
                         </p>
                       </div>
@@ -2169,9 +2169,9 @@ export default function TeacherDashboardPage() {
                                 <div className="font-semibold text-slate-800">
                                   {course.title}
                                 </div>
-                                {course.prerequisiteCourseId && (
+                                {(course.prerequisiteText || course.prerequisiteCourseId) && (
                                   <div className="text-[10px] text-slate-400 mt-0.5">
-                                    Prerequisite: {course.prerequisiteCourse?.code || "Required"}
+                                    Prerequisite: {course.prerequisiteText || course.prerequisiteCourse?.code || "Required"}
                                   </div>
                                 )}
                               </td>
@@ -3348,7 +3348,9 @@ export default function TeacherDashboardPage() {
                     <div>
                       <span className="text-slate-400 block text-[10px] uppercase font-bold">Degree Program</span>
                       <span className="font-bold text-slate-800">
-                        {selectedCandidate?.programId?.toUpperCase() || "BSBA - HRM"}
+                        {programs.find((p) => p.id === selectedCandidate?.programId)?.code ||
+                          selectedCandidate?.programId?.toUpperCase() ||
+                          "BSBA-HRM"}
                       </span>
                     </div>
                     <div>

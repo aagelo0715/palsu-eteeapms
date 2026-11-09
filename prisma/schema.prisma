@@ -84,10 +84,10 @@ model User {
 
 model Program {
   id          String   @id @default(cuid())
-  code        String   @unique // e.g. "BSBA-HRM", "BSBA-MM", "BSPE"
-  title       String   // e.g. "Bachelor of Science in Business Administration major in Human Resource Management"
+  code        String   @unique // e.g. "BSBA-BE", "BSBA-FM", "BSBA-HRM", "BSBA-MM", "BSPetE"
+  title       String   // e.g. "Bachelor of Science in Business Administration (Major in Human Resource Management)"
   description String?
-  totalUnits  Int      // e.g. 120
+  totalUnits  Int      // e.g. 146, 155, 212
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 

@@ -198,7 +198,7 @@ npm run db:push
 npm run db:seed
 ```
 *This populates your live database with:*
-- **3 Academic Programs** (`BSBA-HRM`, `BSBA-MM`, `BSPE`).
+- **5 Academic Programs** (`BSBA-BE`, `BSBA-FM`, `BSBA-HRM`, `BSBA-MM`, `BSPetE`).
 - **5 Institutional Role Personas** (System Admin, Director, Staff, Faculty, Student).
 - **Curriculum Courses & Prerequisites**.
 - **AY 2025–2026 Academic Blocks & Modular Schedules** with Google Classroom links.

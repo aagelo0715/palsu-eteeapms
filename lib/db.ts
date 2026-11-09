@@ -57,11 +57,13 @@ interface AppStore {
   currentSessionUserId: string;
 }
 
+const SEED_VERSION = "psu-cur-2018-2019-v1";
+
 const globalForStore = globalThis as unknown as {
-  appStore: AppStore | undefined;
+  appStore: (AppStore & { seedVersion?: string }) | undefined;
 };
 
-function createInitialStore(): AppStore {
+function createInitialStore(): AppStore & { seedVersion: string } {
   const initialCourses: Course[] = JSON.parse(JSON.stringify(INITIAL_COURSES));
   const initialPrograms: Program[] = JSON.parse(JSON.stringify(INITIAL_PROGRAMS)).map((p: Program) => {
     const progCourses = initialCourses.filter((c) => c.programId === p.id);
@@ -73,6 +75,7 @@ function createInitialStore(): AppStore {
   });
 
   return {
+    seedVersion: SEED_VERSION,
     users: JSON.parse(JSON.stringify(INITIAL_USERS)),
     programs: initialPrograms,
     courses: initialCourses,
@@ -90,10 +93,29 @@ function createInitialStore(): AppStore {
 }
 
 export const store: AppStore =
-  globalForStore.appStore ?? createInitialStore();
+  globalForStore.appStore?.seedVersion === SEED_VERSION
+    ? globalForStore.appStore
+    : createInitialStore();
 
 if (process.env.NODE_ENV !== "production") {
-  globalForStore.appStore = store;
+  globalForStore.appStore = store as AppStore & { seedVersion: string };
+}
+
+function getProgramTrackCode(programId?: string | null): string {
+  switch (programId) {
+    case "prog_be":
+      return "01";
+    case "prog_fm":
+      return "02";
+    case "prog_hrm":
+      return "03";
+    case "prog_mm":
+      return "04";
+    case "prog_pete":
+      return "05";
+    default:
+      return "01";
+  }
 }
 
 export const db = {
@@ -184,7 +206,7 @@ export const db = {
       studentIdNumber:
         userData.studentIdNumber ||
         (userData.role === "STUDENT" || !userData.role
-          ? `${new Date().getFullYear()}-${userData.programId === "prog_mm" ? "02" : userData.programId === "prog_pe" ? "03" : "01"}-${String(Math.floor(1000 + Math.random() * 9000))}`
+          ? `${new Date().getFullYear()}-${getProgramTrackCode(userData.programId)}-${String(Math.floor(1000 + Math.random() * 9000))}`
           : null),
       avatar: userData.avatar || `https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80`,
       createdAt: new Date().toISOString(),
@@ -295,7 +317,7 @@ export const db = {
       `${formData.firstName} ${formData.middleName ? formData.middleName + " " : ""}${formData.lastName}`.trim();
     
     // Generate clean student id number for future use (YYYY-##-####)
-    const trackCode = formData.firstPriorityProgramId === "prog_mm" ? "02" : formData.firstPriorityProgramId === "prog_pe" ? "03" : "01";
+    const trackCode = getProgramTrackCode(formData.firstPriorityProgramId);
     const studentIdNo = `${currentYear}-${trackCode}-${String(1000 + nextCount).padStart(4, "0")}`;
 
     const newApplicant: User = {

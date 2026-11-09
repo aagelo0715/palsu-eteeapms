@@ -346,12 +346,17 @@ export default function StudentDashboardPage() {
               {currentUser?.enrollmentStatus === "APPLICANT"
                 ? "Candidate Application Record • 10-Point CHED Document Checklist"
                 : `${
-                    currentUser?.programId === "prog_mm"
-                      ? "BSBA major in Marketing Management"
-                      : currentUser?.programId === "prog_pe"
-                      ? "Bachelor of Science in Physical Education"
-                      : "BSBA major in Human Resource Management"
-                  } (${courses.reduce((sum, c) => sum + (c.units || 0), 0) || 24} Units) • Accelerated Modular Program`}
+                    programs.find((p) => p.id === currentUser?.programId)?.title ||
+                    (currentUser?.programId === "prog_be"
+                      ? "Bachelor of Science in Business Administration (Major in Business Economics)"
+                      : currentUser?.programId === "prog_fm"
+                      ? "Bachelor of Science in Business Administration (Major in Financial Management)"
+                      : currentUser?.programId === "prog_mm"
+                      ? "Bachelor of Science in Business Administration (Major in Marketing Management)"
+                      : currentUser?.programId === "prog_pete"
+                      ? "Bachelor of Science in Petroleum Engineering"
+                      : "Bachelor of Science in Business Administration (Major in Human Resource Management)")
+                  } (${courses.reduce((sum, c) => sum + (c.units || 0), 0) || 146} Units) • Accelerated Modular Program`}
             </p>
           </div>
 

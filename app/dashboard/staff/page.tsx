@@ -993,7 +993,14 @@ export default function StaffDashboardPage() {
                   type="button"
                   onClick={() => {
                     const yr = new Date().getFullYear();
-                    const trk = selectedStudent?.programId === "prog_mm" ? "02" : selectedStudent?.programId === "prog_pe" ? "03" : "01";
+                    const trkMap: Record<string, string> = {
+                      prog_be: "01",
+                      prog_fm: "02",
+                      prog_hrm: "03",
+                      prog_mm: "04",
+                      prog_pete: "05",
+                    };
+                    const trk = (selectedStudent?.programId && trkMap[selectedStudent.programId]) || "01";
                     const rnd = Math.floor(1000 + Math.random() * 9000);
                     setCorStudentIdNumber(`${yr}-${trk}-${rnd}`);
                   }}
@@ -1226,7 +1233,7 @@ export default function StaffDashboardPage() {
                     <span className="text-xs text-slate-500 block">{st.email}</span>
                   </td>
                   <td className="px-4 py-3 text-xs font-semibold text-blue-900">
-                    {st.programId ? "BSBA-HRM" : "General Track"}
+                    {programs.find((p) => p.id === st.programId)?.code || (st.programId ? "BSBA-HRM" : "General Track")}
                   </td>
                   <td className="px-4 py-3">
                     <span

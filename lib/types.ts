@@ -204,6 +204,10 @@ export interface Course {
   code: string;
   title: string;
   units: number;
+  unitsDisplay?: string | null;
+  yearLevel?: string | null;
+  semester?: string | null;
+  prerequisiteText?: string | null;
   prerequisiteCourseId?: string | null;
   prerequisiteCourse?: Course | null;
 }

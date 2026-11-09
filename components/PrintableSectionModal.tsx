@@ -44,8 +44,11 @@ export function formatStudentIdNumber(
     ? new Date(student.createdAt).getFullYear()
     : 2024;
   let trackCode = "01";
-  if (student?.programId === "prog_mm") trackCode = "02";
-  else if (student?.programId === "prog_pe") trackCode = "03";
+  if (student?.programId === "prog_be") trackCode = "01";
+  else if (student?.programId === "prog_fm") trackCode = "02";
+  else if (student?.programId === "prog_hrm") trackCode = "03";
+  else if (student?.programId === "prog_mm") trackCode = "04";
+  else if (student?.programId === "prog_pete") trackCode = "05";
 
   // Deterministic 4-digit serial based on student ID string or index
   let hash = 0;
@@ -65,17 +68,21 @@ export function getProgramDisplay(
   if (programId && programsList && programsList.length > 0) {
     const found = programsList.find((p) => p.id === programId);
     if (found) {
+      if (found.code === "BSBA-BE") return "BSBA - Business Economics";
+      if (found.code === "BSBA-FM") return "BSBA - Financial Management";
       if (found.code === "BSBA-HRM") return "BSBA - Human Resource Management";
       if (found.code === "BSBA-MM") return "BSBA - Marketing Management";
-      if (found.code === "BSPE")
-        return "Bachelor of Science in Physical Education";
+      if (found.code === "BSPetE")
+        return "BS in Petroleum Engineering";
       return found.title || found.code;
     }
   }
+  if (programId === "prog_be") return "BSBA - Business Economics";
+  if (programId === "prog_fm") return "BSBA - Financial Management";
   if (programId === "prog_hrm") return "BSBA - Human Resource Management";
   if (programId === "prog_mm") return "BSBA - Marketing Management";
-  if (programId === "prog_pe")
-    return "Bachelor of Science in Physical Education";
+  if (programId === "prog_pete")
+    return "BS in Petroleum Engineering";
   return "BSBA - Human Resource Management";
 }
 

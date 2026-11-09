@@ -140,8 +140,8 @@ The platform is pre-hydrated with a comprehensive, realistic university dataset 
 
 | Metric | Required / Standard | Seeded Count | Details |
 | :--- | :--- | :--- | :--- |
-| **Degree Programs** | $\ge 120$ units per program | **3 Programs (120 units each)** | BSBA-HRM (120 units), BSBA-MM (120 units), BSPE (120 units) |
-| **Curriculum Courses** | 40 courses per program | **120 Courses** | 12 GE, 8 Core, 20 Major/Capstone courses with prerequisite chains |
+| **Degree Programs** | Official PalSU Curricula (SY 2018-2019) | **5 Programs** | BSBA-BE (146 units), BSBA-FM (146 units), BSBA-HRM (146 units), BSBA-MM (155 units), BSPetE (212 units) |
+| **Curriculum Courses** | Complete BOR Res. No. 62, s. 2019 | **270 Courses** | Full 1st–4th Year & Summer subjects with enforced prerequisite chains |
 | **Total Enrolled / Registered Students**| $\ge 160$ students | **170 Students** | 101 Enrolled, 19 in Assessment, 11 for Interview, 11 for Assessment, 5 Graduated |
 | **New Applicants** | $\ge 20$ applicants | **23 Applicants** | 11 `APPLICANT`, 12 `DOCUMENT_VERIFICATION` with 10-point CHED requirements |
 | **Total Institutional Users** | All 5 User Roles | **175 Users** | 1 Admin, 1 Director, 1 Staff, 2 Faculty Teachers, 170 Students |

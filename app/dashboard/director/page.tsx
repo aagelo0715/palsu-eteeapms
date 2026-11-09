@@ -846,20 +846,25 @@ export default function DirectorDashboardPage() {
                     return (
                       <tr key={c.id} className="hover:bg-slate-50/70 transition-colors">
                         <td className="px-4 py-3 font-bold text-blue-900">
-                          {c.code}
+                          <div>{c.code}</div>
+                          {(c.yearLevel || c.semester) && (
+                            <span className="text-[10px] font-medium text-slate-400 block">
+                              {[c.yearLevel, c.semester].filter(Boolean).join(" • ")}
+                            </span>
+                          )}
                         </td>
                         <td className="px-4 py-3 font-medium text-slate-800">
                           {c.title}
                         </td>
                         <td className="px-4 py-3">
                           <span className="inline-block px-2 py-0.5 rounded text-xs font-semibold bg-slate-100 text-slate-700">
-                            {c.units} Units
+                            {c.unitsDisplay ? `${c.units} Units (${c.unitsDisplay})` : `${c.units} Units`}
                           </span>
                         </td>
                         <td className="px-4 py-3">
-                          {prereq ? (
+                          {prereq || c.prerequisiteText ? (
                             <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-300">
-                              <span>Prereq: {prereq.code}</span>
+                              <span>Prereq: {c.prerequisiteText || prereq?.code}</span>
                             </span>
                           ) : (
                             <span className="text-xs text-slate-400 italic">None (Entry Level)</span>

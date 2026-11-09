@@ -307,23 +307,23 @@ The application includes three dedicated printable modal systems built for offic
 
 To support rigorous user acceptance testing, faculty evaluations, and registrar demonstrations, the system includes a robust, pre-seeded academic dataset:
 
-### 10.1 Degree Programs (120 Units Each)
-Every degree program contains an accredited 40-course curriculum yielding exactly **120 units**:
-1. **Bachelor of Science in Business Administration major in Human Resource Management (`BSBA-HRM`)**
-   - 12 General Education Courses (36 units)
-   - 8 Business Core Courses (24 units)
-   - 20 Major, Capstone, and ETEEAP Practicum Courses (60 units)
-   - Total: **40 courses = 120 units**
-2. **Bachelor of Science in Business Administration major in Marketing Management (`BSBA-MM`)**
-   - 12 General Education Courses (36 units)
-   - 8 Business Core Courses (24 units)
-   - 20 Major, Capstone, and ETEEAP Marketing Practicum Courses (60 units)
-   - Total: **40 courses = 120 units**
-3. **Bachelor of Science in Physical Education (`BSPE`)**
-   - 12 General Education Courses (36 units)
-   - 8 Applied Movement and Sports Science Foundation Courses (24 units)
-   - 20 Professional Coaching, Athletics, and Practicum Courses (60 units)
-   - Total: **40 courses = 120 units**
+### 10.1 Degree Programs (Effective SY 2018-2019 • BOR Resolution No. 62, s. 2019)
+The platform features the 5 official Palawan State University curriculum programs of study:
+1. **Bachelor of Science in Business Administration (Major in Business Economics) (`BSBA-BE`)**
+   - Doc. Ref. No: `PSU-CIM-CUR-007.1B`
+   - Total: **49 courses = 146 units**
+2. **Bachelor of Science in Business Administration (Major in Financial Management) (`BSBA-FM`)**
+   - Doc. Ref. No: `PSU-CIM-CUR-007.2B`
+   - Total: **49 courses = 146 units**
+3. **Bachelor of Science in Business Administration (Major in Human Resource Management) (`BSBA-HRM`)**
+   - Doc. Ref. No: `PSU-CIM-CUR-007.3B`
+   - Total: **49 courses = 146 units**
+4. **Bachelor of Science in Business Administration (Major in Marketing Management) (`BSBA-MM`)**
+   - Doc. Ref. No: `PSU-CIM-CUR-007.4B`
+   - Total: **52 courses = 155 units**
+5. **Bachelor of Science in Petroleum Engineering (`BSPetE`)**
+   - Doc. Ref. No: `PSU-CIM-CUR-015B`
+   - Total: **71 courses = 212 units**
 
 ### 10.2 Candidate Students Population (170 Students)
 Surpasses the 160-student requirement with complete demographic profiles, Palawan-based enterprises (e.g. Rio Tuba Nickel, Palawan Electric Cooperative, El Nido Resorts, City Government of Puerto Princesa), and contact records across diverse workflow statuses:
@@ -343,7 +343,7 @@ Surpasses the 20-applicant requirement. Each candidate profile includes:
 ### 10.4 Modular Academic Blocks & Term Schedules (AY 2025–2026)
 - **1st Academic Block (`blk_1`)**: **Aug. 31, 2025 – Oct. 3, 2025** *(Active & Ongoing)*
   - Grading & Encoding Deadline: **Oct. 17, 2025**
-  - **14 Ongoing Modular Classes**: Spans Sunday through Saturday across BSBA-HRM, BSBA-MM, and BSPE disciplines.
+  - **14 Ongoing Modular Classes**: Spans Sunday through Saturday across BSBA-BE, BSBA-FM, BSBA-HRM, BSBA-MM, and BSPetE disciplines.
   - **Classroom Environment**: Fully integrated with active Google Classroom meet and material URLs.
   - **Student Enrollment Density**: Each class holds **21 to 30 actively attending students** (353 total active enrollments across 101 enrolled students) with confirmed two-key clearances from both the ETEEAP Director and Assigned Faculty.
 - **2nd Academic Block (`blk_2`)**: **Oct. 13, 2025 – Dec. 5, 2025** *(Upcoming)*
