@@ -53,6 +53,21 @@ export async function POST(req: Request) {
     // Create applicant in database with generated institutional email: YYYY_PPPP###@palsu.edu.ph
     const result = await db.createApplicant(formData);
 
+    // If initial uploaded documents are provided with the application, save them to requirements
+    const uploadedDocuments: Record<string, { fileName: string; fileUrl: string }> = body.uploadedDocuments;
+    if (uploadedDocuments && typeof uploadedDocuments === "object") {
+      for (const [docType, docData] of Object.entries(uploadedDocuments)) {
+        if (docData && docData.fileName) {
+          await db.uploadRequirement(
+            result.user.id,
+            docType,
+            docData.fileName,
+            docData.fileUrl || `/uploads/${result.user.id}/${docType.toLowerCase()}.pdf`
+          );
+        }
+      }
+    }
+
     return NextResponse.json({
       success: true,
       user: result.user,

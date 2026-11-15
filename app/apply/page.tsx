@@ -34,7 +34,12 @@ import {
   Building,
   Info,
   RotateCcw,
+  Upload,
+  FileCheck,
+  Paperclip,
+  Check,
 } from "lucide-react";
+import { ETEEAP_10_REQUIREMENTS } from "@/lib/business-logic";
 
 // Clean, completely unpopulated form template for fresh applicant entry
 const INITIAL_FORM: ETEEAPApplicationFormData = {
@@ -216,6 +221,11 @@ export default function ApplyPage() {
   const [submittedUser, setSubmittedUser] = useState<any | null>(null);
   const [showPrintModal, setShowPrintModal] = useState(false);
 
+  // Uploaded documents state during application filing
+  const [uploadedDocs, setUploadedDocs] = useState<
+    Record<string, { fileName: string; fileUrl: string; size?: number }>
+  >({});
+
   useEffect(() => {
     fetch("/api/programs")
       .then((r) => r.json())
@@ -250,8 +260,37 @@ export default function ApplyPage() {
   // Clear all pre-filled fields back to blank state
   const handleClearForm = () => {
     setFormData(INITIAL_FORM);
+    setUploadedDocs({});
     setStep(1);
     setErrorMsg(null);
+  };
+
+  const handleDocumentFileSelect = (docType: string, file: File) => {
+    if (file.size > 25 * 1024 * 1024) {
+      setErrorMsg("File size exceeds 25MB limit. Please upload a smaller document.");
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      setUploadedDocs((prev) => ({
+        ...prev,
+        [docType]: {
+          fileName: file.name,
+          fileUrl: (reader.result as string) || `/uploads/${docType.toLowerCase()}.pdf`,
+          size: file.size,
+        },
+      }));
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleRemoveUploadedDoc = (docType: string) => {
+    setUploadedDocs((prev) => {
+      const copy = { ...prev };
+      delete copy[docType];
+      return copy;
+    });
   };
 
   const handleFillSample = () => {
@@ -388,7 +427,7 @@ export default function ApplyPage() {
       const res = await fetch("/api/apply", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ formData }),
+        body: JSON.stringify({ formData, uploadedDocuments: uploadedDocs }),
       });
 
       const data = await res.json();
@@ -578,13 +617,14 @@ export default function ApplyPage() {
                 </div>
 
                 {/* Stepper Tabs */}
-                <div className="mt-8 grid grid-cols-5 gap-2 border-t border-white/15 pt-4 text-xs">
+                <div className="mt-8 grid grid-cols-6 gap-2 border-t border-white/15 pt-4 text-xs">
                   {[
                     { num: 1, label: "Personal & Program" },
                     { num: 2, label: "Education History" },
                     { num: 3, label: "Work Experience" },
                     { num: 4, label: "Accomplishments" },
                     { num: 5, label: "Essay & Oath" },
+                    { num: 6, label: "Upload Documents" },
                   ].map((s) => (
                     <button
                       key={s.num}
@@ -1920,12 +1960,23 @@ export default function ApplyPage() {
 
                     {/* Official Document Checklist Callout */}
                     <div className="p-4 rounded-2xl border border-blue-200 bg-blue-50/50 space-y-3">
-                      <div className="flex items-center gap-2 text-blue-900 font-bold text-xs">
-                        <FileText className="w-4 h-4 text-blue-800" />
-                        <span>Checklist of Documents Required for Individual Applicants</span>
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2 text-blue-900 font-bold text-xs">
+                          <FileText className="w-4 h-4 text-blue-800" />
+                          <span>Checklist of Documents Required for Individual Applicants</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setStep(6)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold transition-all shadow-xs"
+                        >
+                          <Upload className="w-3.5 h-3.5" />
+                          <span>Upload Documents Now (Section VI)</span>
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </button>
                       </div>
                       <p className="text-[11px] text-slate-600 leading-relaxed">
-                        Please prepare two (2) sets of the following physical requirements to be submitted in a designated folder to the PalSU ETEEAP Technical Secretariat:
+                        Please prepare digital scanned copies or two (2) sets of physical documents to be submitted to the PalSU ETEEAP Technical Secretariat:
                       </p>
                       <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-slate-700">
                         <li className="flex items-start gap-2">
@@ -1965,6 +2016,135 @@ export default function ApplyPage() {
                   </div>
                 )}
 
+                {/* STEP 6: UPLOAD REQUIRED DOCUMENTS (10-POINT CHED CHECKLIST) */}
+                {step === 6 && (
+                  <div className="space-y-6 animate-in fade-in duration-200">
+                    <div className="border-b border-slate-200 pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <div>
+                        <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                          <Upload className="w-4 h-4 text-blue-900" />
+                          <span>Section VI. Upload Required Documents (10-Point CHED Checklist)</span>
+                        </h2>
+                        <p className="text-xs text-slate-500">
+                          Upload your digital documentary evidence directly to expedite technical evaluation by the Admissions Secretariat.
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-blue-100 text-blue-950 border border-blue-200">
+                          {Object.keys(uploadedDocs).length} of {ETEEAP_10_REQUIREMENTS.length} Uploaded
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Instructions Banner */}
+                    <div className="p-4 rounded-2xl bg-amber-50/70 border border-amber-200 text-xs space-y-1.5 text-amber-950">
+                      <div className="flex items-center gap-1.5 font-bold">
+                        <ShieldCheck className="w-4 h-4 text-amber-700" />
+                        <span>CHED CMO No. 08, s. 2008 &amp; PalSU Accreditation Guidelines</span>
+                      </div>
+                      <p className="leading-relaxed text-slate-700">
+                        Accepted formats: <strong>PDF, JPG, PNG, DOCX</strong> (maximum 25MB per file). You may upload files now before submitting your application or submit physical copies later. Files uploaded here are automatically routed to the Admissions Office Staff verification queue upon form submission.
+                      </p>
+                    </div>
+
+                    {/* Requirements Upload Grid */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      {ETEEAP_10_REQUIREMENTS.map((req, idx) => {
+                        const uploaded = uploadedDocs[req.type];
+                        return (
+                          <div
+                            key={req.type}
+                            className={`p-4 rounded-2xl border transition-all flex flex-col justify-between ${
+                              uploaded
+                                ? "bg-emerald-50/40 border-emerald-300 shadow-2xs"
+                                : "bg-white border-slate-200 hover:border-slate-300 shadow-2xs"
+                            }`}
+                          >
+                            <div className="space-y-2">
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="space-y-0.5">
+                                  <div className="flex items-center gap-1.5">
+                                    <span className="text-xs font-extrabold text-slate-900 leading-snug">
+                                      {req.title}
+                                    </span>
+                                    {req.required && (
+                                      <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-rose-100 text-rose-800 border border-rose-200">
+                                        Required
+                                      </span>
+                                    )}
+                                  </div>
+                                  <p className="text-[11px] text-slate-500 leading-relaxed">
+                                    {req.description}
+                                  </p>
+                                </div>
+                                {uploaded ? (
+                                  <span className="w-6 h-6 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+                                    <Check className="w-3.5 h-3.5" />
+                                  </span>
+                                ) : (
+                                  <span className="w-6 h-6 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center text-[10px] font-bold shrink-0">
+                                    {idx + 1}
+                                  </span>
+                                )}
+                              </div>
+
+                              {/* Uploaded File Info Card if Present */}
+                              {uploaded && (
+                                <div className="p-2.5 rounded-xl bg-white border border-emerald-200 flex items-center justify-between gap-2 text-xs">
+                                  <div className="flex items-center gap-2 min-w-0">
+                                    <Paperclip className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                                    <span className="font-bold text-emerald-950 truncate text-[11px]">
+                                      {uploaded.fileName}
+                                    </span>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleRemoveUploadedDoc(req.type)}
+                                    className="text-slate-400 hover:text-rose-600 p-1 transition-colors"
+                                    title="Remove this uploaded document"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+
+                            {/* Upload Action Button */}
+                            <div className="pt-3 mt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                              <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold cursor-pointer transition-all shadow-xs hover:scale-102">
+                                <Upload className="w-3.5 h-3.5" />
+                                <span>{uploaded ? "Replace File" : "Upload Document"}</span>
+                                <input
+                                  type="file"
+                                  accept=".pdf,.png,.jpg,.jpeg,.doc,.docx"
+                                  className="hidden"
+                                  onChange={(e) => {
+                                    const file = e.target.files?.[0];
+                                    if (file) {
+                                      handleDocumentFileSelect(req.type, file);
+                                    }
+                                  }}
+                                />
+                              </label>
+
+                              {uploaded ? (
+                                <span className="text-[11px] font-bold text-emerald-700 flex items-center gap-1">
+                                  <FileCheck className="w-3.5 h-3.5 text-emerald-600" />
+                                  <span>Ready to submit</span>
+                                </span>
+                              ) : (
+                                <span className="text-[11px] text-slate-400 italic">
+                                  PDF, PNG, JPG &le; 25MB
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
                 {/* Form Navigation Controls */}
                 <div className="pt-6 border-t border-slate-200 flex items-center justify-between">
                   {step > 1 ? (
@@ -1990,13 +2170,13 @@ export default function ApplyPage() {
                       <span>Preview Printable Copy</span>
                     </button>
 
-                    {step < 5 ? (
+                    {step < 6 ? (
                       <button
                         type="button"
                         onClick={() => setStep(step + 1)}
                         className="px-5 py-2.5 rounded-xl bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold shadow-md transition-all flex items-center gap-1.5"
                       >
-                        <span>Continue</span>
+                        <span>{step === 5 ? "Proceed to Upload Documents" : "Continue"}</span>
                         <ArrowRight className="w-3.5 h-3.5" />
                       </button>
                     ) : (
@@ -2008,7 +2188,7 @@ export default function ApplyPage() {
                         {loading ? (
                           <>
                             <Loader2 className="w-4 h-4 animate-spin" />
-                            <span>Registering Application...</span>
+                            <span>Registering Application & Documents...</span>
                           </>
                         ) : (
                           <>
