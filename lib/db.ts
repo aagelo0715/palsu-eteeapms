@@ -468,6 +468,23 @@ export const db = {
     return newCourse;
   },
 
+  updateCourse: async (id: string, updates: Partial<Course>): Promise<Course | null> => {
+    const course = store.courses.find((c) => c.id === id);
+    if (!course) return null;
+    Object.assign(course, updates);
+
+    if (updates.programId || updates.units !== undefined) {
+      const progId = updates.programId || course.programId;
+      const prog = store.programs.find((p) => p.id === progId);
+      if (prog) {
+        const progCourses = store.courses.filter((c) => c.programId === prog.id);
+        prog.totalUnits = progCourses.reduce((sum, c) => sum + (c.units || 0), 0);
+      }
+    }
+
+    return course;
+  },
+
   // Academic Years & Subject Blocks
   getAcademicYears: async (): Promise<AcademicYear[]> => {
     return store.academicYears;

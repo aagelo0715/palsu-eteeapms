@@ -25,9 +25,26 @@ import {
   Key,
   Copy,
   ArrowRight,
+  Search,
+  Filter,
+  Eye,
+  ShieldCheck,
+  RefreshCw,
 } from "lucide-react";
 import PrintableSectionModal from "@/components/PrintableSectionModal";
 import PrintableApplicationModal from "@/components/PrintableApplicationModal";
+import DocumentPreviewModal from "@/components/DocumentPreviewModal";
+import PrintableEndorsementModal from "@/components/PrintableEndorsementModal";
+import PrintableCORModal from "@/components/PrintableCORModal";
+import PrintableQueueSummaryModal from "@/components/PrintableQueueSummaryModal";
+
+const PROGRAM_TRACK_CODES: Record<string, { code: string; label: string }> = {
+  prog_be: { code: "01", label: "BSBA-BE (Business Economics)" },
+  prog_fm: { code: "02", label: "BSBA-FM (Financial Management)" },
+  prog_hrm: { code: "03", label: "BSBA-HRM (Human Resource Management)" },
+  prog_mm: { code: "04", label: "BSBA-MM (Marketing Management)" },
+  prog_pete: { code: "05", label: "BSPetE (Petroleum Engineering)" },
+};
 
 export default function StaffDashboardPage() {
   const [students, setStudents] = useState<User[]>([]);
@@ -42,7 +59,7 @@ export default function StaffDashboardPage() {
   const [printableFormType, setPrintableFormType] = useState<"ROSTER" | "GRADES">("ROSTER");
   const [loading, setLoading] = useState(true);
 
-  // Applicants states
+  // Applicants state
   const [applicants, setApplicants] = useState<User[]>([]);
   const [pendingApplicantsCount, setPendingApplicantsCount] = useState<number>(0);
   const [selectedApplicantForView, setSelectedApplicantForView] = useState<User | null>(null);
@@ -52,6 +69,11 @@ export default function StaffDashboardPage() {
   const [credentialSlipModal, setCredentialSlipModal] = useState<{ applicant: User; password: string } | null>(null);
   const [copiedCredential, setCopiedCredential] = useState<boolean>(false);
 
+  // Intake Queue Filters
+  const [applicantSearch, setApplicantSearch] = useState("");
+  const [applicantProgramFilter, setApplicantProgramFilter] = useState("ALL");
+  const [applicantStatusFilter, setApplicantStatusFilter] = useState("ALL");
+
   // Interview scheduling states
   const [schedulingStudent, setSchedulingStudent] = useState<User | null>(null);
   const [interviewDateInput, setInterviewDateInput] = useState("");
@@ -60,7 +82,7 @@ export default function StaffDashboardPage() {
   const [interviewNotesInput, setInterviewNotesInput] = useState("");
   const [savingInterview, setSavingInterview] = useState(false);
 
-  // New Applicant Registration Modal state with separated name & title fields
+  // New Applicant Registration Modal state
   const [showAddApplicantModal, setShowAddApplicantModal] = useState(false);
   const [newApplicantPrefix, setNewApplicantPrefix] = useState("");
   const [newApplicantFirstName, setNewApplicantFirstName] = useState("");
@@ -73,6 +95,16 @@ export default function StaffDashboardPage() {
   const [newApplicantPhone, setNewApplicantPhone] = useState("");
   const [submittingApplicant, setSubmittingApplicant] = useState(false);
 
+  // Document Preview Modal state
+  const [previewReq, setPreviewReq] = useState<ApplicationRequirement | null>(null);
+  const [previewReqDef, setPreviewReqDef] = useState<(typeof ETEEAP_10_REQUIREMENTS)[0] | null>(null);
+  const [docFilter, setDocFilter] = useState<"ALL" | "PENDING" | "APPROVED" | "REJECTED">("ALL");
+
+  // Printable Endorsement & COR modals
+  const [showEndorsementModal, setShowEndorsementModal] = useState(false);
+  const [showCORModal, setShowCORModal] = useState(false);
+  const [showQueueSummaryModal, setShowQueueSummaryModal] = useState(false);
+
   // COR Payment Form state
   const [corStudentIdNumber, setCorStudentIdNumber] = useState("");
   const [corReceiptNo, setCorReceiptNo] = useState("OR-2025-99411");
@@ -80,11 +112,11 @@ export default function StaffDashboardPage() {
   const [corDate, setCorDate] = useState(new Date().toISOString().split("T")[0]);
   const [corSubmitting, setCorSubmitting] = useState(false);
 
-  // Requirement review state
+  // Requirement inline review state
   const [reviewingReqId, setReviewingReqId] = useState<string | null>(null);
   const [reviewRemarks, setReviewRemarks] = useState("");
 
-  const [feedback, setFeedback] = useState<{ type: "success" | "error"; msg: string } | null>(null);
+  const [feedback, setFeedback] = useState<{ type: "success" | "error" | "info"; msg: string } | null>(null);
 
   const fetchData = async () => {
     try {
@@ -158,36 +190,59 @@ export default function StaffDashboardPage() {
     }
   }, [selectedStudentId, students]);
 
+  // Generate Student ID Number with official track codes
+  const handleSuggestStudentId = () => {
+    const yr = new Date().getFullYear();
+    const curStudent = students.find((s) => s.id === selectedStudentId);
+    const progId = curStudent?.programId || "prog_be";
+    const trackCode = PROGRAM_TRACK_CODES[progId]?.code || "01";
+    const rnd = Math.floor(1000 + Math.random() * 9000);
+    const suggested = `${yr}-${trackCode}-${rnd}`;
+    setCorStudentIdNumber(suggested);
+  };
+
+  // Requirement status update
   const handleUpdateReqStatus = async (
     reqId: string,
-    status: "APPROVED" | "REJECTED"
+    status: "APPROVED" | "REJECTED",
+    customRemark?: string
   ) => {
     try {
+      const remarksText =
+        customRemark ||
+        reviewRemarks ||
+        (status === "APPROVED"
+          ? "Verified and authenticated by Admissions Secretariat."
+          : "Document submission does not meet CHED ETEEAP qualification guidelines.");
+
       const res = await fetch("/api/requirements", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           id: reqId,
           status,
-          remarks: reviewRemarks || (status === "APPROVED" ? "Verified and authenticated by Admissions Staff." : "Document requirement invalid."),
+          remarks: remarksText,
         }),
       });
       const data = await res.json();
       if (res.ok) {
         setRequirements((prev) =>
-          prev.map((r) => (r.id === reqId ? data.requirement : r))
+          prev.map((r) =>
+            r.id === reqId ? { ...r, status, remarks: remarksText } : r
+          )
         );
         setReviewingReqId(null);
         setReviewRemarks("");
-        setFeedback({ type: "success", msg: data.message });
+        setFeedback({ type: "success", msg: data.message || "Document verification updated successfully." });
       } else {
-        setFeedback({ type: "error", msg: data.error || "Failed to update requirement" });
+        setFeedback({ type: "error", msg: data.error || "Failed to update requirement." });
       }
     } catch (err: any) {
       setFeedback({ type: "error", msg: err.message });
     }
   };
 
+  // COR Payment Encoder Handler
   const handleEncodeCOR = async (e: React.FormEvent) => {
     e.preventDefault();
     setCorSubmitting(true);
@@ -220,6 +275,7 @@ export default function StaffDashboardPage() {
     }
   };
 
+  // Register New Applicant Handler
   const handleAddApplicant = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmittingApplicant(true);
@@ -275,6 +331,7 @@ export default function StaffDashboardPage() {
     }
   };
 
+  // Set Password & Approve Applicant Handler
   const handleApproveAndSetPassword = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedApplicantForPassword || !applicantPasswordInput) return;
@@ -320,6 +377,7 @@ export default function StaffDashboardPage() {
     }
   };
 
+  // Schedule Initial Interview Handler
   const handleSaveInterviewSchedule = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!schedulingStudent) return;
@@ -364,6 +422,8 @@ export default function StaffDashboardPage() {
   };
 
   const selectedStudent = students.find((s) => s.id === selectedStudentId);
+  const selectedStudentProgram = programs.find((p) => p.id === selectedStudent?.programId) || null;
+
   const studentRequirements = selectedStudentId
     ? requirements.filter((r) => r.studentId === selectedStudentId)
     : [];
@@ -373,25 +433,61 @@ export default function StaffDashboardPage() {
   );
   const isAllApproved = approvedCount >= 10;
 
+  // Filter Applicants in Intake Queue
+  const filteredApplicants = applicants.filter((app) => {
+    const q = applicantSearch.toLowerCase();
+    const matchesSearch =
+      app.name.toLowerCase().includes(q) ||
+      app.email.toLowerCase().includes(q) ||
+      (app.phone && app.phone.toLowerCase().includes(q));
+
+    const matchesProgram =
+      applicantProgramFilter === "ALL" || app.programId === applicantProgramFilter;
+
+    let matchesStatus = true;
+    if (applicantStatusFilter === "PENDING_PASSWORD") {
+      matchesStatus = !app.passwordSet || !app.isApproved;
+    } else if (applicantStatusFilter === "APPROVED") {
+      matchesStatus = Boolean(app.isApproved && app.passwordSet);
+    } else if (applicantStatusFilter === "INTERVIEW_SET") {
+      matchesStatus = Boolean(app.interviewDate);
+    } else if (applicantStatusFilter === "ENROLLED") {
+      matchesStatus = app.enrollmentStatus === "ENROLLED";
+    }
+
+    return matchesSearch && matchesProgram && matchesStatus;
+  });
+
+  // Filter 10 Requirements
+  const filteredReqDefinitions = ETEEAP_10_REQUIREMENTS.filter((item) => {
+    if (docFilter === "ALL") return true;
+    const req = studentRequirements.find((r) => r.documentType === item.type);
+    if (docFilter === "APPROVED") return req?.status === "APPROVED";
+    if (docFilter === "REJECTED") return req?.status === "REJECTED";
+    if (docFilter === "PENDING") return !req || req.status === "PENDING";
+    return true;
+  });
+
   return (
     <div className="space-y-6">
       {/* Top Banner */}
-      <div className="rounded-2xl psu-gradient p-6 text-white shadow-lg relative overflow-hidden">
+      <div className="rounded-2xl psu-gradient p-6 text-white shadow-xl relative overflow-hidden">
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 text-xs font-semibold mb-2">
               <img src="/palsu-logo.png" alt="PalSU" className="w-4 h-4 object-contain" />
-              <span>Admissions & Registrar Secretariat</span>
+              <span>Admissions &amp; Registrar Secretariat Desk</span>
             </div>
             <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight">
               ETEEAP Office Staff Portal
             </h1>
             <p className="text-blue-100/80 text-sm mt-1 max-w-2xl">
-              Verify CHED-mandated 10-point application checklists, encode official Certificate of Registration (COR) payments, and confirm candidate ENROLLED status.
+              Verify CHED-mandated 10-point application checklists, encode official Certificate of Registration (COR) payments,
+              and manage admissions intake across all 5 official PalSU curricula.
             </p>
           </div>
 
-          <div>
+          <div className="flex flex-wrap items-center gap-2.5">
             <button
               onClick={() => setShowAddApplicantModal(true)}
               className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-md transition-all hover:scale-105"
@@ -399,8 +495,19 @@ export default function StaffDashboardPage() {
               <UserPlus className="w-4 h-4 text-amber-300" />
               <span>Register New Applicant</span>
             </button>
+
+            <button
+              onClick={() => setShowQueueSummaryModal(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs font-bold transition-all"
+            >
+              <Printer className="w-4 h-4 text-amber-300" />
+              <span>Print Queue Summary</span>
+            </button>
           </div>
         </div>
+
+        {/* Decorative corner glow */}
+        <div className="absolute -right-10 -bottom-10 w-56 h-56 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
       </div>
 
       {/* Feedback Alert */}
@@ -409,14 +516,18 @@ export default function StaffDashboardPage() {
           className={`flex items-center justify-between p-4 rounded-xl text-sm font-medium border ${
             feedback.type === "success"
               ? "bg-emerald-50 text-emerald-900 border-emerald-200"
+              : feedback.type === "info"
+              ? "bg-blue-50 text-blue-900 border-blue-200"
               : "bg-rose-50 text-rose-900 border-rose-200"
           }`}
         >
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2.5">
             {feedback.type === "success" ? (
-              <CheckCircle2 className="w-5 h-5 text-emerald-600" />
+              <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+            ) : feedback.type === "info" ? (
+              <FileCheck className="w-5 h-5 text-blue-600 shrink-0" />
             ) : (
-              <AlertCircle className="w-5 h-5 text-rose-600" />
+              <AlertCircle className="w-5 h-5 text-rose-600 shrink-0" />
             )}
             <span>{feedback.msg}</span>
           </div>
@@ -442,7 +553,7 @@ export default function StaffDashboardPage() {
             <div>
               <div className="flex items-center gap-2">
                 <span className="font-extrabold text-sm text-slate-900">
-                  Notification: {pendingApplicantsCount} New Candidate Application{pendingApplicantsCount > 1 ? "s" : ""} Pending Review
+                  Notification: {pendingApplicantsCount} Candidate Application{pendingApplicantsCount > 1 ? "s" : ""} Pending Review
                 </span>
                 <span className="bg-amber-500 text-slate-950 text-[10px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider">
                   Password Required
@@ -460,12 +571,44 @@ export default function StaffDashboardPage() {
         </a>
       )}
 
+      {/* Quick Navigation Anchor Bar */}
+      <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
+        <a
+          href="#applicants"
+          className="px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 shadow-xs flex items-center gap-1.5"
+        >
+          <Users className="w-3.5 h-3.5 text-emerald-600" />
+          <span>Intake Queue ({applicants.length})</span>
+        </a>
+        <a
+          href="#documents"
+          className="px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 shadow-xs flex items-center gap-1.5"
+        >
+          <FileCheck className="w-3.5 h-3.5 text-blue-600" />
+          <span>10-Point CHED Checklist</span>
+        </a>
+        <a
+          href="#cor"
+          className="px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 shadow-xs flex items-center gap-1.5"
+        >
+          <CreditCard className="w-3.5 h-3.5 text-purple-600" />
+          <span>COR Payment Encoder</span>
+        </a>
+        <a
+          href="#sections"
+          className="px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 shadow-xs flex items-center gap-1.5"
+        >
+          <Building className="w-3.5 h-3.5 text-amber-600" />
+          <span>Class Sections &amp; Rosters</span>
+        </a>
+      </div>
+
       {/* =========================================================================
-          SECTION: NEW APPLICANTS MANAGEMENT DASHBOARD
+          SECTION 1: NEW APPLICANTS MANAGEMENT DASHBOARD & INTAKE QUEUE
          ========================================================================= */}
       <section id="applicants" className="space-y-4 scroll-mt-20">
         {/* Header Stats Bar */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
           <div className="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-blue-100 text-blue-900 flex items-center justify-center font-bold">
               <Users className="w-5 h-5" />
@@ -497,29 +640,79 @@ export default function StaffDashboardPage() {
               </span>
             </div>
           </div>
+
+          <div className="p-4 rounded-2xl bg-purple-50 border border-purple-300 shadow-sm flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-purple-700 text-white flex items-center justify-center font-bold">
+              <BadgeCheck className="w-5 h-5" />
+            </div>
+            <div>
+              <span className="text-[11px] text-purple-900 font-bold uppercase tracking-wider block">Total Enrolled</span>
+              <span className="text-xl font-black text-purple-950">
+                {students.filter((s) => s.enrollmentStatus === "ENROLLED").length}
+              </span>
+            </div>
+          </div>
         </div>
 
         {/* Applicants Table Card */}
         <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-          <div className="p-4 sm:p-5 border-b border-slate-200 bg-slate-50/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="p-4 sm:p-5 border-b border-slate-200 bg-slate-50/80 flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div>
               <h3 className="font-bold text-base text-slate-900 flex items-center gap-2">
                 <UserPlus className="w-4 h-4 text-emerald-600" />
-                <span>New Applicant Intake &amp; Password Assignment</span>
+                <span>Application Intake &amp; Candidate Verification Queue</span>
               </h3>
               <p className="text-xs text-slate-500">
-                Inspect official application forms, verify qualifications, and issue initial student portal passwords.
+                Filter across the 5 official PalSU curricula, verify applicant credentials, and issue initial passwords.
               </p>
             </div>
 
-            <Link
-              href="/apply"
-              target="_blank"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition-all shadow-xs"
-            >
-              <FileText className="w-3.5 h-3.5 text-blue-900" />
-              <span>Open Public Application Form</span>
-            </Link>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
+                <input
+                  type="text"
+                  placeholder="Search applicant..."
+                  value={applicantSearch}
+                  onChange={(e) => setApplicantSearch(e.target.value)}
+                  className="pl-8 pr-3 py-1.5 rounded-lg border border-slate-300 text-xs focus:ring-2 focus:ring-emerald-500 bg-white w-48 font-medium"
+                />
+              </div>
+
+              <select
+                value={applicantProgramFilter}
+                onChange={(e) => setApplicantProgramFilter(e.target.value)}
+                className="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white font-semibold text-slate-700"
+              >
+                <option value="ALL">All Curricula</option>
+                <option value="prog_be">BSBA-BE</option>
+                <option value="prog_fm">BSBA-FM</option>
+                <option value="prog_hrm">BSBA-HRM</option>
+                <option value="prog_mm">BSBA-MM</option>
+                <option value="prog_pete">BSPetE</option>
+              </select>
+
+              <select
+                value={applicantStatusFilter}
+                onChange={(e) => setApplicantStatusFilter(e.target.value)}
+                className="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white font-semibold text-slate-700"
+              >
+                <option value="ALL">All Statuses</option>
+                <option value="PENDING_PASSWORD">Pending Password</option>
+                <option value="APPROVED">Approved &amp; Active</option>
+                <option value="INTERVIEW_SET">Interview Scheduled</option>
+                <option value="ENROLLED">Enrolled</option>
+              </select>
+
+              <Link
+                href="/apply"
+                target="_blank"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition-all shadow-xs"
+              >
+                <FileText className="w-3.5 h-3.5 text-blue-900" />
+                <span>Open Public Form</span>
+              </Link>
+            </div>
           </div>
 
           <div className="overflow-x-auto">
@@ -527,22 +720,22 @@ export default function StaffDashboardPage() {
               <thead className="bg-slate-100/70 text-slate-600 uppercase tracking-wider font-bold text-[11px] border-b border-slate-200">
                 <tr>
                   <th className="px-4 py-3">Applicant Name</th>
-                  <th className="px-4 py-3">Institutional Login Email</th>
-                  <th className="px-4 py-3">Degree Program</th>
+                  <th className="px-4 py-3">Login Email</th>
+                  <th className="px-4 py-3">Degree Curriculum Track</th>
                   <th className="px-4 py-3">Application Date</th>
                   <th className="px-4 py-3">Account Status</th>
                   <th className="px-4 py-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {applicants.length === 0 ? (
+                {filteredApplicants.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="px-4 py-10 text-center text-slate-400 italic">
-                      No candidate applications in queue.
+                      No candidate applications match the filter criteria.
                     </td>
                   </tr>
                 ) : (
-                  applicants.map((app) => {
+                  filteredApplicants.map((app) => {
                     const isPending = !app.isApproved || !app.passwordSet;
                     const prog = programs.find((p) => p.id === app.programId);
                     return (
@@ -595,7 +788,7 @@ export default function StaffDashboardPage() {
                           )}
                         </td>
                         <td className="px-4 py-3.5 text-right">
-                          <div className="flex items-center justify-end gap-2">
+                          <div className="flex items-center justify-end gap-1.5 flex-wrap">
                             <button
                               type="button"
                               onClick={() => setSelectedApplicantForView(app)}
@@ -636,17 +829,18 @@ export default function StaffDashboardPage() {
                                   <Calendar className="w-3.5 h-3.5" />
                                   <span>{app.interviewDate ? "Edit Interview" : "Schedule Interview"}</span>
                                 </button>
+
                                 <button
                                   type="button"
                                   onClick={() => {
-                                    setSelectedApplicantForPassword(app);
-                                    setApplicantPasswordInput("");
+                                    setSelectedStudentId(app.id);
+                                    setShowEndorsementModal(true);
                                   }}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 text-xs font-semibold"
-                                  title="Reset student portal password"
+                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-900 text-xs font-bold"
+                                  title="Print official admission endorsement letter"
                                 >
-                                  <Key className="w-3 h-3 text-slate-400" />
-                                  <span>Reset Password</span>
+                                  <Printer className="w-3.5 h-3.5 text-blue-700" />
+                                  <span>Endorsement</span>
                                 </button>
                               </>
                             )}
@@ -662,607 +856,723 @@ export default function StaffDashboardPage() {
         </div>
       </section>
 
-      {/* Candidate Selector Card */}
-      <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="p-3 rounded-xl bg-blue-50 text-blue-900">
-            <Users className="w-6 h-6" />
-          </div>
-          <div>
-            <label className="text-xs font-bold uppercase tracking-wider text-slate-500 block">
-              Active Candidate Application
-            </label>
-            <div className="flex flex-wrap items-center gap-2 mt-1">
-              <select
-                value={selectedStudentId}
-                onChange={(e) => setSelectedStudentId(e.target.value)}
-                className="px-3 py-2 rounded-lg border border-slate-300 font-bold text-sm text-slate-900 bg-white"
-              >
-                {students.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name} ({s.email}) — Status: {s.enrollmentStatus || "APPLICANT"}
-                  </option>
-                ))}
-              </select>
-              <button
-                onClick={() => setShowAddApplicantModal(true)}
-                className="inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shadow-xs transition-colors"
-                title="Register New Student Applicant"
-              >
-                <UserPlus className="w-3.5 h-3.5" />
-                <span>New</span>
-              </button>
+      {/* =========================================================================
+          SECTION 2: 10-POINT CHED REGULATORY APPLICATION CHECKLIST
+         ========================================================================= */}
+      <section id="documents" className="space-y-4 scroll-mt-20">
+        {/* Candidate Selector Card */}
+        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="p-3 rounded-xl bg-blue-50 text-blue-900 shrink-0">
+              <Users className="w-6 h-6" />
             </div>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-4 border-t sm:border-t-0 sm:border-l border-slate-200 pt-3 sm:pt-0 sm:pl-6">
-          <div>
-            <div className="text-xs text-slate-500 font-medium">Document Progress</div>
-            <div className="text-xl font-black text-slate-900">
-              {approvedCount} <span className="text-slate-400 text-sm">/ 10 Approved</span>
-            </div>
-          </div>
-          <div>
-            <div className="text-xs text-slate-500 font-medium">Enrollment State</div>
-            <span
-              className={`inline-block mt-0.5 px-2.5 py-0.5 rounded-full text-xs font-bold ${
-                selectedStudent?.enrollmentStatus === "ENROLLED"
-                  ? "bg-emerald-100 text-emerald-800 border border-emerald-300"
-                  : "bg-amber-100 text-amber-800 border border-amber-300"
-              }`}
-            >
-              {selectedStudent?.enrollmentStatus || "APPLICANT"}
-            </span>
-          </div>
-        </div>
-      </div>
-
-      {/* SECTION 1: 10-Item Document Verification Queue */}
-      <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden scroll-mt-20" id="documents">
-        <div className="p-5 border-b border-slate-200 bg-slate-50/70 flex flex-col md:flex-row md:items-center justify-between gap-2">
-          <div>
-            <h3 className="font-bold text-slate-900 text-base flex items-center gap-2">
-              <FileCheck className="w-5 h-5 text-emerald-700" />
-              <span>CHED-Mandated 10 ETEEAP Application Checklist Items</span>
-            </h3>
-            <p className="text-xs text-slate-500">
-              Inspect submitted documents and mark Approved or Rejected with institutional remarks.
-            </p>
-          </div>
-
-          <div className="w-48">
-            <div className="flex justify-between text-[11px] font-semibold text-slate-600 mb-1">
-              <span>Verified:</span>
-              <span>{Math.round((approvedCount / 10) * 100)}%</span>
-            </div>
-            <div className="w-full h-2 rounded-full bg-slate-200 overflow-hidden">
-              <div
-                className="h-full bg-emerald-600 rounded-full transition-all"
-                style={{ width: `${(approvedCount / 10) * 100}%` }}
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* 10/10 Documents Cleared Banner */}
-        {approvedCount === 10 && (
-          <div className="p-4 bg-emerald-50 border-b border-emerald-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <BadgeCheck className="w-6 h-6 text-emerald-600 shrink-0" />
-              <div>
-                <p className="text-sm font-extrabold text-emerald-950">
-                  All 10 Documents Verified &amp; Cleared!
-                </p>
-                <p className="text-xs text-emerald-700">
-                  Candidate status is now <strong>FOR_INTERVIEW</strong>. The ETEEAP Director can now schedule their initial interview and assign a faculty assessor.
-                </p>
+            <div>
+              <label className="text-xs font-bold uppercase tracking-wider text-slate-500 block">
+                Active Candidate Document Dossier
+              </label>
+              <div className="flex flex-wrap items-center gap-2 mt-1">
+                <select
+                  value={selectedStudentId}
+                  onChange={(e) => setSelectedStudentId(e.target.value)}
+                  className="px-3 py-2 rounded-lg border border-slate-300 font-bold text-sm text-slate-900 bg-white"
+                >
+                  {students.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name} ({s.email}) — Status: {s.enrollmentStatus || "APPLICANT"}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  onClick={() => setShowAddApplicantModal(true)}
+                  className="inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shadow-xs transition-colors"
+                  title="Register New Student Applicant"
+                >
+                  <UserPlus className="w-3.5 h-3.5" />
+                  <span>New</span>
+                </button>
               </div>
             </div>
-            <span className="px-3 py-1 rounded-full text-xs font-black bg-emerald-600 text-white shadow-xs shrink-0 self-start sm:self-auto">
-              STATUS: FOR_INTERVIEW
-            </span>
           </div>
-        )}
 
-        <div className="divide-y divide-slate-100">
-          {ETEEAP_10_REQUIREMENTS.map((item, idx) => {
-            const req = studentRequirements.find((r) => r.documentType === item.type);
-            const isApproved = req?.status === "APPROVED";
-            const isRejected = req?.status === "REJECTED";
-            const isPending = !req || req.status === "PENDING";
-            const isReviewing = reviewingReqId === (req?.id || item.type);
+          <div className="flex items-center gap-4 border-t sm:border-t-0 sm:border-l border-slate-200 pt-3 sm:pt-0 sm:pl-6">
+            <div>
+              <div className="text-xs text-slate-500 font-medium">Document Progress</div>
+              <div className="text-xl font-black text-slate-900">
+                {approvedCount} <span className="text-slate-400 text-sm">/ 10 Approved</span>
+              </div>
+            </div>
+            <div>
+              <div className="text-xs text-slate-500 font-medium">Enrollment Stage</div>
+              <span
+                className={`inline-block mt-0.5 px-2.5 py-0.5 rounded-full text-xs font-bold ${
+                  selectedStudent?.enrollmentStatus === "ENROLLED"
+                    ? "bg-emerald-100 text-emerald-800 border border-emerald-300"
+                    : "bg-amber-100 text-amber-800 border border-amber-300"
+                }`}
+              >
+                {selectedStudent?.enrollmentStatus || "APPLICANT"}
+              </span>
+            </div>
+            <button
+              onClick={() => setShowEndorsementModal(true)}
+              className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold shadow-xs transition-all shrink-0"
+              title="Print official admission endorsement slip"
+            >
+              <Printer className="w-3.5 h-3.5" />
+              <span>Print Endorsement</span>
+            </button>
+          </div>
+        </div>
 
-            return (
-              <div key={item.type} className="p-4 hover:bg-slate-50/70 transition-colors">
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-                  <div className="flex items-start gap-3">
-                    <div
-                      className={`p-2 rounded-lg mt-0.5 ${
-                        isApproved
-                          ? "bg-emerald-100 text-emerald-800"
-                          : isRejected
-                          ? "bg-rose-100 text-rose-800"
-                          : "bg-slate-100 text-slate-600"
-                      }`}
-                    >
-                      {isApproved ? (
-                        <CheckCircle2 className="w-5 h-5 text-emerald-600" />
-                      ) : isRejected ? (
-                        <XCircle className="w-5 h-5 text-rose-600" />
-                      ) : (
-                        <FileText className="w-5 h-5 text-slate-500" />
-                      )}
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-bold text-sm text-slate-900">
-                          {item.title}
-                        </span>
-                        {isApproved && (
-                          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
-                            APPROVED
-                          </span>
-                        )}
-                        {isRejected && (
-                          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-200">
-                            REJECTED
-                          </span>
-                        )}
-                        {isPending && (
-                          <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-100 text-amber-800 border border-amber-200">
-                            PENDING VERIFICATION
-                          </span>
+        {/* 10-Item Document Verification Queue Table */}
+        <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+          <div className="p-4 sm:p-5 border-b border-slate-200 bg-slate-50/70 flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div>
+              <h3 className="font-bold text-slate-900 text-base flex items-center gap-2">
+                <FileCheck className="w-5 h-5 text-emerald-700" />
+                <span>CHED-Mandated 10 ETEEAP Application Checklist Items</span>
+              </h3>
+              <p className="text-xs text-slate-500">
+                Inspect submitted documents, preview digital scans, and mark Approved or Rejected with institutional remarks.
+              </p>
+            </div>
+
+            <div className="flex items-center gap-3">
+              <div className="flex items-center gap-1 text-xs">
+                <span className="text-slate-500 font-semibold">Filter:</span>
+                <select
+                  value={docFilter}
+                  onChange={(e) => setDocFilter(e.target.value as any)}
+                  className="px-2.5 py-1 rounded-lg border border-slate-300 text-xs bg-white font-bold"
+                >
+                  <option value="ALL">All Documents (10)</option>
+                  <option value="APPROVED">Approved Only</option>
+                  <option value="PENDING">Pending Verification</option>
+                  <option value="REJECTED">Rejected</option>
+                </select>
+              </div>
+
+              <div className="w-40">
+                <div className="flex justify-between text-[11px] font-semibold text-slate-600 mb-1">
+                  <span>Verified:</span>
+                  <span>{Math.round((approvedCount / 10) * 100)}%</span>
+                </div>
+                <div className="w-full h-2 rounded-full bg-slate-200 overflow-hidden">
+                  <div
+                    className="h-full bg-emerald-600 rounded-full transition-all"
+                    style={{ width: `${(approvedCount / 10) * 100}%` }}
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* 10/10 Documents Cleared Banner */}
+          {approvedCount === 10 && (
+            <div className="p-4 bg-emerald-50 border-b border-emerald-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <BadgeCheck className="w-6 h-6 text-emerald-600 shrink-0" />
+                <div>
+                  <p className="text-sm font-extrabold text-emerald-950">
+                    All 10 Documents Verified &amp; Cleared!
+                  </p>
+                  <p className="text-xs text-emerald-700">
+                    Candidate has met all CHED regulatory requirements. Ready for initial interview and COR payment encoding.
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => setShowEndorsementModal(true)}
+                  className="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shadow-xs flex items-center gap-1"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  <span>Print Official Endorsement</span>
+                </button>
+              </div>
+            </div>
+          )}
+
+          <div className="divide-y divide-slate-100">
+            {filteredReqDefinitions.map((item) => {
+              const req = studentRequirements.find((r) => r.documentType === item.type);
+              const isApproved = req?.status === "APPROVED";
+              const isRejected = req?.status === "REJECTED";
+              const isPending = !req || req.status === "PENDING";
+              const isReviewing = reviewingReqId === (req?.id || item.type);
+
+              return (
+                <div key={item.type} className="p-4 hover:bg-slate-50/70 transition-colors">
+                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                    <div className="flex items-start gap-3">
+                      <div
+                        className={`p-2 rounded-lg mt-0.5 ${
+                          isApproved
+                            ? "bg-emerald-100 text-emerald-800"
+                            : isRejected
+                            ? "bg-rose-100 text-rose-800"
+                            : "bg-slate-100 text-slate-600"
+                        }`}
+                      >
+                        {isApproved ? (
+                          <CheckCircle2 className="w-5 h-5 text-emerald-600" />
+                        ) : isRejected ? (
+                          <XCircle className="w-5 h-5 text-rose-600" />
+                        ) : (
+                          <FileText className="w-5 h-5 text-slate-500" />
                         )}
                       </div>
-                      <p className="text-xs text-slate-500 mt-0.5">{item.description}</p>
-                      {req?.documentName && (
-                        <div className="flex items-center gap-1.5 text-xs text-slate-600 font-medium mt-1">
-                          <FileText className="w-3.5 h-3.5 text-blue-700 shrink-0" />
-                          <span className="font-mono text-xs text-slate-800">{req.documentName}</span>
-                          {req.uploadedAt && (
-                            <span className="text-[10px] text-slate-400">
-                              • {new Date(req.uploadedAt).toLocaleDateString()}
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold text-sm text-slate-900">
+                            {item.title}
+                          </span>
+                          {isApproved && (
+                            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                              APPROVED
+                            </span>
+                          )}
+                          {isRejected && (
+                            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-200">
+                              REJECTED
+                            </span>
+                          )}
+                          {isPending && (
+                            <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-100 text-amber-800 border border-amber-200">
+                              PENDING VERIFICATION
                             </span>
                           )}
                         </div>
-                      )}
-                      {req?.remarks && (
-                        <p className="text-xs text-slate-600 mt-1 italic">
-                          Staff Remarks: "{req.remarks}"
-                        </p>
+                        <p className="text-xs text-slate-500 mt-0.5">{item.description}</p>
+                        {req?.documentName && (
+                          <div className="flex items-center gap-1.5 text-xs text-slate-600 font-medium mt-1">
+                            <FileText className="w-3.5 h-3.5 text-blue-700 shrink-0" />
+                            <span className="font-mono text-xs text-slate-800">{req.documentName}</span>
+                            {req.uploadedAt && (
+                              <span className="text-[10px] text-slate-400">
+                                • {new Date(req.uploadedAt).toLocaleDateString()}
+                              </span>
+                            )}
+                          </div>
+                        )}
+                        {req?.remarks && (
+                          <p className="text-xs text-slate-600 mt-1 italic">
+                            Staff Remarks: "{req.remarks}"
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Actions */}
+                    <div className="flex items-center gap-2 self-end md:self-auto flex-wrap">
+                      {req ? (
+                        <>
+                          <button
+                            onClick={() => {
+                              setPreviewReq(req);
+                              setPreviewReqDef(item);
+                            }}
+                            className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 text-xs font-semibold flex items-center gap-1 transition-colors shadow-xs"
+                            title="Preview document modal with authentication seal"
+                          >
+                            <Eye className="w-3.5 h-3.5 text-blue-700" />
+                            <span>Preview</span>
+                          </button>
+
+                          <button
+                            onClick={() => {
+                              setReviewingReqId(req.id);
+                              setReviewRemarks(req.remarks || "");
+                            }}
+                            className="px-3 py-1.5 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-100 text-xs font-semibold"
+                          >
+                            Remarks
+                          </button>
+                          <button
+                            onClick={() => handleUpdateReqStatus(req.id, "APPROVED")}
+                            className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm"
+                          >
+                            Approve
+                          </button>
+                          <button
+                            onClick={() =>
+                              handleUpdateReqStatus(
+                                req.id,
+                                "REJECTED",
+                                "Document requirement does not meet CHED equivalency standards."
+                              )
+                            }
+                            className="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold"
+                          >
+                            Reject
+                          </button>
+                        </>
+                      ) : (
+                        <span className="text-xs text-slate-400 italic">Not yet uploaded</span>
                       )}
                     </div>
                   </div>
 
-                  {/* Actions */}
-                  <div className="flex items-center gap-2 self-end md:self-auto">
-                    {req ? (
-                      <>
-                        {req.fileUrl && (
-                          <a
-                            href={req.fileUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 text-xs font-semibold flex items-center gap-1 transition-colors"
-                            title="Open submitted document"
-                          >
-                            <ExternalLink className="w-3.5 h-3.5 text-slate-500" />
-                            <span>View</span>
-                          </a>
-                        )}
+                  {/* Inline Review Remark Input */}
+                  {isReviewing && req && (
+                    <div className="mt-3 p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-2">
+                      <label className="block text-xs font-bold text-slate-700">
+                        Verification Assessment Remarks
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="e.g. Verified official security watermark from PSA."
+                        value={reviewRemarks}
+                        onChange={(e) => setReviewRemarks(e.target.value)}
+                        className="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-xs focus:ring-2 focus:ring-blue-500"
+                      />
+                      <div className="flex justify-end gap-2">
                         <button
-                          onClick={() => {
-                            setReviewingReqId(req.id);
-                            setReviewRemarks(req.remarks || "");
-                          }}
-                          className="px-3 py-1.5 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-100 text-xs font-semibold"
+                          onClick={() => setReviewingReqId(null)}
+                          className="px-2.5 py-1 text-xs text-slate-600"
                         >
-                          Verify / Edit
+                          Cancel
                         </button>
                         <button
                           onClick={() => handleUpdateReqStatus(req.id, "APPROVED")}
-                          className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm"
+                          className="px-3 py-1 text-xs font-bold bg-emerald-600 text-white rounded"
                         >
-                          Approve
+                          Approve with Remark
                         </button>
                         <button
-                          onClick={() => handleUpdateReqStatus(req.id, "REJECTED")}
-                          className="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold"
+                          onClick={() =>
+                            handleUpdateReqStatus(
+                              req.id,
+                              "REJECTED",
+                              reviewRemarks || "Document does not fulfill CHED regulatory verification requirements."
+                            )
+                          }
+                          className="px-3 py-1 text-xs font-bold bg-rose-600 text-white rounded"
                         >
-                          Reject
+                          Reject with Remark
                         </button>
-                      </>
-                    ) : (
-                      <span className="text-xs text-slate-400 italic">Not yet uploaded</span>
-                    )}
-                  </div>
-                </div>
-
-                {/* Inline Review Remark Input */}
-                {isReviewing && req && (
-                  <div className="mt-3 p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-2">
-                    <label className="block text-xs font-bold text-slate-700">
-                      Verification Assessment Remarks
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="e.g. Verified official security watermark from PSA."
-                      value={reviewRemarks}
-                      onChange={(e) => setReviewRemarks(e.target.value)}
-                      className="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-xs focus:ring-2 focus:ring-blue-500"
-                    />
-                    <div className="flex justify-end gap-2">
-                      <button
-                        onClick={() => setReviewingReqId(null)}
-                        className="px-2.5 py-1 text-xs text-slate-600"
-                      >
-                        Cancel
-                      </button>
-                      <button
-                        onClick={() => handleUpdateReqStatus(req.id, "APPROVED")}
-                        className="px-3 py-1 text-xs font-bold bg-emerald-600 text-white rounded"
-                      >
-                        Approve with Remark
-                      </button>
-                      <button
-                        onClick={() => handleUpdateReqStatus(req.id, "REJECTED")}
-                        className="px-3 py-1 text-xs font-bold bg-rose-600 text-white rounded"
-                      >
-                        Reject with Remark
-                      </button>
+                      </div>
                     </div>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* SECTION 2: Certificate of Registration (COR) Payment Encoder */}
-      <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm space-y-4 scroll-mt-20" id="cor">
-        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-          <div>
-            <h3 className="font-bold text-slate-900 text-base flex items-center gap-2">
-              <CreditCard className="w-5 h-5 text-blue-900" />
-              <span>Certificate of Registration (COR) Payment & Official Enrollment</span>
-            </h3>
-            <p className="text-xs text-slate-500">
-              Encodes official receipt details to confirm paid status and promote candidate to <strong>ENROLLED</strong>.
-            </p>
-          </div>
-
-          <div>
-            {isAllApproved ? (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
-                <BadgeCheck className="w-4 h-4 text-emerald-600" />
-                10/10 Documents Cleared
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 border border-amber-300">
-                <Clock className="w-4 h-4 text-amber-600" />
-                Requires 10/10 Approved Documents ({approvedCount}/10)
-              </span>
-            )}
+                  )}
+                </div>
+              );
+            })}
           </div>
         </div>
+      </section>
 
-        {selectedStudent?.enrollmentStatus === "ENROLLED" && selectedStudent?.corReceiptNo && (
-          <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-4 flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <Receipt className="w-8 h-8 text-emerald-600 shrink-0" />
-              <div>
-                <span className="text-xs font-bold uppercase text-emerald-800 tracking-wider">
-                  Official Paid COR on File
-                </span>
-                <p className="font-bold text-sm text-emerald-950 flex flex-wrap items-center gap-2">
-                  {selectedStudent.studentIdNumber && (
-                    <span className="font-mono bg-emerald-100 text-emerald-900 px-2.5 py-0.5 rounded-lg border border-emerald-300 font-extrabold text-xs">
-                      Student ID: {selectedStudent.studentIdNumber}
-                    </span>
-                  )}
-                  <span>OR Number: {selectedStudent.corReceiptNo}</span>
-                  <span>•</span>
-                  <span>Amount: ₱{selectedStudent.corPaidAmount?.toLocaleString("en-PH", { minimumFractionDigits: 2 })}</span>
-                </p>
-                <p className="text-xs text-emerald-700 mt-1">
-                  Payment Confirmed on {new Date(selectedStudent.corPaidDate || "").toLocaleDateString()}
-                  {selectedStudent.email && (
-                    <span className="ml-2 font-mono text-emerald-900 font-semibold">
-                      • Corporate Email: {selectedStudent.email}
-                    </span>
-                  )}
-                </p>
-              </div>
+      {/* =========================================================================
+          SECTION 3: CERTIFICATE OF REGISTRATION (COR) PAYMENT ENCODER
+         ========================================================================= */}
+      <section id="cor" className="space-y-4 scroll-mt-20">
+        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
+            <div>
+              <h3 className="font-bold text-slate-900 text-base flex items-center gap-2">
+                <CreditCard className="w-5 h-5 text-blue-900" />
+                <span>Certificate of Registration (COR) Payment &amp; Official Enrollment</span>
+              </h3>
+              <p className="text-xs text-slate-500">
+                Encodes official receipt details, assigns permanent Student ID with official PalSU track code, and promotes candidate to <strong>ENROLLED</strong>.
+              </p>
             </div>
-            <span className="px-3 py-1 rounded-full text-xs font-black bg-emerald-600 text-white shadow-sm shrink-0">
-              ENROLLED CANDIDATE
-            </span>
-          </div>
-        )}
 
-        <form onSubmit={handleEncodeCOR} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-2">
-          <div>
-            <div className="flex items-center justify-between mb-1">
-              <label className="block text-xs font-semibold text-slate-700">
-                Student ID Number <span className="text-rose-600">*</span>
-              </label>
-              {!corStudentIdNumber && (
+            <div>
+              {isAllApproved ? (
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
+                  <BadgeCheck className="w-4 h-4 text-emerald-600" />
+                  10/10 Documents Cleared
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 border border-amber-300">
+                  <Clock className="w-4 h-4 text-amber-600" />
+                  Requires 10/10 Approved Documents ({approvedCount}/10)
+                </span>
+              )}
+            </div>
+          </div>
+
+          {/* Paid COR Card */}
+          {selectedStudent?.enrollmentStatus === "ENROLLED" && selectedStudent?.corReceiptNo && (
+            <div className="rounded-2xl bg-gradient-to-r from-emerald-50 via-teal-50 to-emerald-50 border border-emerald-200 p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div className="flex items-center gap-3.5">
+                <div className="w-12 h-12 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-md">
+                  <Receipt className="w-6 h-6" />
+                </div>
+                <div>
+                  <span className="text-[10px] font-black uppercase text-emerald-800 tracking-wider">
+                    Official Registered Candidate • COR on File
+                  </span>
+                  <div className="font-black text-base text-emerald-950 flex flex-wrap items-center gap-2 mt-0.5">
+                    {selectedStudent.studentIdNumber && (
+                      <span className="font-mono bg-emerald-100 text-emerald-900 px-2.5 py-0.5 rounded-lg border border-emerald-300 font-extrabold text-xs">
+                        ID: {selectedStudent.studentIdNumber}
+                      </span>
+                    )}
+                    <span>OR Number: {selectedStudent.corReceiptNo}</span>
+                    <span>•</span>
+                    <span>Amount: ₱{selectedStudent.corPaidAmount?.toLocaleString("en-PH", { minimumFractionDigits: 2 })}</span>
+                  </div>
+                  <p className="text-xs text-emerald-700 mt-1">
+                    Cashier clearing confirmed on {new Date(selectedStudent.corPaidDate || "").toLocaleDateString()}
+                    {selectedStudent.email && (
+                      <span className="ml-2 font-mono text-emerald-900 font-bold">
+                        • Institutional Email: {selectedStudent.email}
+                      </span>
+                    )}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => {
-                    const yr = new Date().getFullYear();
-                    const trkMap: Record<string, string> = {
-                      prog_be: "01",
-                      prog_fm: "02",
-                      prog_hrm: "03",
-                      prog_mm: "04",
-                      prog_pete: "05",
-                    };
-                    const trk = (selectedStudent?.programId && trkMap[selectedStudent.programId]) || "01";
-                    const rnd = Math.floor(1000 + Math.random() * 9000);
-                    setCorStudentIdNumber(`${yr}-${trk}-${rnd}`);
-                  }}
+                  onClick={() => setShowCORModal(true)}
+                  className="px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-xs shadow-md transition-all flex items-center gap-1.5 hover:scale-105"
+                >
+                  <Printer className="w-4 h-4 text-emerald-200" />
+                  <span>Print Official COR</span>
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Form */}
+          <form onSubmit={handleEncodeCOR} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-2">
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <label className="block text-xs font-semibold text-slate-700">
+                  Student ID Number <span className="text-rose-600">*</span>
+                </label>
+                <button
+                  type="button"
+                  onClick={handleSuggestStudentId}
                   className="text-[10px] font-bold text-blue-700 hover:underline"
                 >
-                  Suggest ID
+                  Auto-Generate Track ID
                 </button>
-              )}
+              </div>
+              <input
+                type="text"
+                required
+                placeholder="e.g. 2026-01-1005"
+                value={corStudentIdNumber}
+                onChange={(e) => setCorStudentIdNumber(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm font-mono focus:ring-2 focus:ring-blue-500 bg-white"
+              />
+              <span className="text-[10px] text-slate-500 block mt-0.5">
+                Official codes: 01=BE, 02=FM, 03=HRM, 04=MM, 05=PetE
+              </span>
             </div>
-            <input
-              type="text"
-              required
-              placeholder="e.g. 2026-01-1005"
-              value={corStudentIdNumber}
-              onChange={(e) => setCorStudentIdNumber(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm font-mono focus:ring-2 focus:ring-blue-500 bg-white"
-            />
-            <span className="text-[10px] text-slate-500 block mt-0.5">
-              Permanent Student ID for enrolled status
-            </span>
-          </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
-              Official Receipt (OR) Number <span className="text-rose-600">*</span>
-            </label>
-            <input
-              type="text"
-              required
-              placeholder="OR-2025-XXXXX"
-              value={corReceiptNo}
-              onChange={(e) => setCorReceiptNo(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-blue-500 bg-white"
-            />
-            <span className="text-[10px] text-slate-500 block mt-0.5">
-              Assessment fee OR reference
-            </span>
-          </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Official Receipt (OR) Number <span className="text-rose-600">*</span>
+              </label>
+              <input
+                type="text"
+                required
+                placeholder="OR-2025-XXXXX"
+                value={corReceiptNo}
+                onChange={(e) => setCorReceiptNo(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-blue-500 bg-white"
+              />
+              <span className="text-[10px] text-slate-500 block mt-0.5">
+                Assessment fee OR reference
+              </span>
+            </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
-              Assessment Fee Amount (PHP) <span className="text-rose-600">*</span>
-            </label>
-            <input
-              type="number"
-              step="0.01"
-              required
-              value={corAmount}
-              onChange={(e) => setCorAmount(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-blue-500 bg-white"
-            />
-            <span className="text-[10px] text-slate-500 block mt-0.5">
-              Standard rate: ₱18,500.00
-            </span>
-          </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Assessment Fee Amount (PHP) <span className="text-rose-600">*</span>
+              </label>
+              <input
+                type="number"
+                step="0.01"
+                required
+                value={corAmount}
+                onChange={(e) => setCorAmount(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-blue-500 bg-white"
+              />
+              <span className="text-[10px] text-slate-500 block mt-0.5">
+                Standard rate: ₱18,500.00
+              </span>
+            </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
-              Payment Transaction Date <span className="text-rose-600">*</span>
-            </label>
-            <input
-              type="date"
-              required
-              value={corDate}
-              onChange={(e) => setCorDate(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-blue-500 bg-white"
-            />
-            <span className="text-[10px] text-slate-500 block mt-0.5">
-              Cashier clearing date
-            </span>
-          </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Payment Transaction Date <span className="text-rose-600">*</span>
+              </label>
+              <input
+                type="date"
+                required
+                value={corDate}
+                onChange={(e) => setCorDate(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-blue-500 bg-white"
+              />
+              <span className="text-[10px] text-slate-500 block mt-0.5">
+                Cashier clearing date
+              </span>
+            </div>
 
-          <div className="sm:col-span-2 lg:col-span-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1">
-            <p className="text-xs text-slate-500">
-              {selectedStudent?.enrollmentStatus === "ENROLLED" ? (
-                <span>Updating this form will synchronize the official student ID and receipt numbers across admissions records.</span>
-              ) : (
-                <span>Promotes candidate to <strong>ENROLLED</strong> and transitions login email to <code>{corStudentIdNumber ? `${corStudentIdNumber.replace(/[^0-9]/g, "")}@palsu.edu.ph` : "studentid@palsu.edu.ph"}</code>.</span>
-              )}
-            </p>
-            <button
-              type="submit"
-              disabled={corSubmitting || (!isAllApproved && selectedStudent?.enrollmentStatus !== "ENROLLED")}
-              className={`px-5 py-2.5 rounded-xl font-bold text-sm shadow-md transition-all shrink-0 ${
-                isAllApproved || selectedStudent?.enrollmentStatus === "ENROLLED"
-                  ? "bg-blue-900 hover:bg-blue-800 text-white hover:scale-105"
-                  : "bg-slate-200 text-slate-400 cursor-not-allowed"
-              }`}
-            >
-              {corSubmitting
-                ? "Saving..."
-                : selectedStudent?.enrollmentStatus === "ENROLLED"
-                ? "Update Paid COR & Student ID"
-                : "Confirm Payment & Enroll Student"}
-            </button>
-          </div>
-        </form>
-      </div>
-
-      {/* SECTION 3: Class Sections & Official Rosters */}
-      <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden scroll-mt-20" id="sections">
-        <div className="p-5 border-b border-slate-200 bg-slate-50/70 flex flex-col md:flex-row md:items-center justify-between gap-2">
-          <div>
-            <h3 className="font-bold text-slate-900 text-base flex items-center gap-2">
-              <Building className="w-5 h-5 text-blue-900" />
-              <span>ETEEAP Class Sections &amp; Printable Rosters</span>
-            </h3>
-            <p className="text-xs text-slate-500">
-              Monitor active class sections, student enrollment loads, and generate official signed class forms.
-            </p>
-          </div>
-          <span className="text-xs font-bold px-3 py-1 rounded-full bg-blue-100 text-blue-900 border border-blue-300">
-            {schedules.length} Class Sections Configured
-          </span>
-        </div>
-
-        <div className="p-5 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {schedules.map((s) => {
-            const sectionEnrolled = studentSchedules.filter((ss) => ss.scheduleId === s.id);
-            return (
-              <div
-                key={s.id}
-                className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm space-y-3 hover:border-blue-400 transition-all flex flex-col justify-between"
+            <div className="sm:col-span-2 lg:col-span-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-slate-100">
+              <p className="text-xs text-slate-500">
+                {selectedStudent?.enrollmentStatus === "ENROLLED" ? (
+                  <span>Updating will synchronize the official student ID and receipt numbers across registrar records.</span>
+                ) : (
+                  <span>
+                    Promotes candidate to <strong>ENROLLED</strong> and transitions portal email to{" "}
+                    <code>{corStudentIdNumber ? `${corStudentIdNumber.replace(/[^0-9]/g, "")}@palsu.edu.ph` : "studentid@palsu.edu.ph"}</code>.
+                  </span>
+                )}
+              </p>
+              <button
+                type="submit"
+                disabled={corSubmitting || (!isAllApproved && selectedStudent?.enrollmentStatus !== "ENROLLED")}
+                className={`px-5 py-2.5 rounded-xl font-bold text-sm shadow-md transition-all shrink-0 ${
+                  isAllApproved || selectedStudent?.enrollmentStatus === "ENROLLED"
+                    ? "bg-blue-900 hover:bg-blue-800 text-white hover:scale-105"
+                    : "bg-slate-200 text-slate-400 cursor-not-allowed"
+                }`}
               >
-                <div>
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-black text-blue-900 text-base">
-                          {s.course?.code || "Subject"}
-                        </span>
-                        <span className="px-2 py-0.5 rounded-full text-[11px] font-black bg-amber-100 text-amber-900 border border-amber-300">
-                          {s.section || "Section A"}
+                {corSubmitting
+                  ? "Saving..."
+                  : selectedStudent?.enrollmentStatus === "ENROLLED"
+                  ? "Update Paid COR & Student ID"
+                  : "Confirm Payment & Enroll Student"}
+              </button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      {/* =========================================================================
+          SECTION 4: CLASS SECTIONS & OFFICIAL ROSTERS
+         ========================================================================= */}
+      <section id="sections" className="space-y-4 scroll-mt-20">
+        <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+          <div className="p-5 border-b border-slate-200 bg-slate-50/70 flex flex-col md:flex-row md:items-center justify-between gap-2">
+            <div>
+              <h3 className="font-bold text-slate-900 text-base flex items-center gap-2">
+                <Building className="w-5 h-5 text-blue-900" />
+                <span>ETEEAP Class Sections &amp; Printable Rosters</span>
+              </h3>
+              <p className="text-xs text-slate-500">
+                Monitor active class sections, student enrollment loads, and generate official signed class forms.
+              </p>
+            </div>
+            <span className="text-xs font-bold px-3 py-1 rounded-full bg-blue-100 text-blue-900 border border-blue-300">
+              {schedules.length} Class Sections Configured
+            </span>
+          </div>
+
+          <div className="p-5 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {schedules.map((s) => {
+              const sectionEnrolled = studentSchedules.filter((ss) => ss.scheduleId === s.id);
+              return (
+                <div
+                  key={s.id}
+                  className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm space-y-3 hover:border-blue-400 transition-all flex flex-col justify-between"
+                >
+                  <div>
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-black text-blue-900 text-base">
+                            {s.course?.code || "Subject"}
+                          </span>
+                          <span className="px-2 py-0.5 rounded-full text-[11px] font-black bg-amber-100 text-amber-900 border border-amber-300">
+                            {s.section || "Section A"}
+                          </span>
+                        </div>
+                        <p className="text-xs font-medium text-slate-700 line-clamp-1 mt-0.5">
+                          {s.course?.title}
+                        </p>
+                      </div>
+                      <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-slate-100 text-slate-700 border border-slate-200 shrink-0">
+                        {sectionEnrolled.length}/{s.maxCapacity} Enrolled
+                      </span>
+                    </div>
+
+                    <div className="rounded-lg bg-slate-50 p-2.5 text-xs space-y-1.5 mt-3">
+                      <div className="flex items-center gap-2 text-slate-700">
+                        <Calendar className="w-3.5 h-3.5 text-blue-600" />
+                        <span className="font-semibold">{s.dayOfWeek}</span>
+                        <span className="text-slate-400">•</span>
+                        <span>
+                          {s.startTime} – {s.endTime}
                         </span>
                       </div>
-                      <p className="text-xs font-medium text-slate-700 line-clamp-1 mt-0.5">
-                        {s.course?.title}
-                      </p>
-                    </div>
-                    <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-slate-100 text-slate-700 border border-slate-200 shrink-0">
-                      {sectionEnrolled.length}/{s.maxCapacity} Enrolled
-                    </span>
-                  </div>
-
-                  <div className="rounded-lg bg-slate-50 p-2.5 text-xs space-y-1.5 mt-3">
-                    <div className="flex items-center gap-2 text-slate-700">
-                      <Calendar className="w-3.5 h-3.5 text-blue-600" />
-                      <span className="font-semibold">{s.dayOfWeek}</span>
-                      <span className="text-slate-400">•</span>
-                      <span>
-                        {s.startTime} – {s.endTime}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-2 text-slate-600">
-                      <Building className="w-3.5 h-3.5 text-slate-400" />
-                      <span>{s.room || "AVR Room"}</span>
-                    </div>
-                    <div className="text-slate-600 pt-1 border-t border-slate-200/60 flex items-center justify-between">
-                      <span className="text-slate-400">Faculty:</span>
-                      <span className="font-semibold text-slate-800">
-                        {s.teacher?.name || "Open for Bidding"}
-                      </span>
+                      <div className="flex items-center gap-2 text-slate-600">
+                        <Building className="w-3.5 h-3.5 text-slate-400" />
+                        <span>{s.room || "AVR Room"}</span>
+                      </div>
+                      <div className="text-slate-600 pt-1 border-t border-slate-200/60 flex items-center justify-between">
+                        <span className="text-slate-400">Faculty:</span>
+                        <span className="font-semibold text-slate-800">
+                          {s.teacher?.name || "Open for Bidding"}
+                        </span>
+                      </div>
                     </div>
                   </div>
-                </div>
 
-                <div className="pt-2 border-t border-slate-100 flex items-center gap-2">
-                  <button
-                    onClick={() => {
-                      setPrintableSchedule(s);
-                      setPrintableFormType("ROSTER");
-                    }}
-                    className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold transition-all shadow-sm"
-                  >
-                    <FileText className="w-3.5 h-3.5 text-blue-200" />
-                    <span>Print Roster</span>
-                  </button>
-                  <button
-                    onClick={() => {
-                      setPrintableSchedule(s);
-                      setPrintableFormType("GRADES");
-                    }}
-                    className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-purple-900 hover:bg-purple-800 text-white text-xs font-bold transition-all shadow-sm"
-                  >
-                    <Award className="w-3.5 h-3.5 text-purple-200" />
-                    <span>Grade Sheet</span>
-                  </button>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* SECTION 4: Student Roster Directory */}
-      <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden scroll-mt-20" id="students">
-        <div className="p-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
-          <h3 className="font-bold text-sm text-slate-900">
-            Admissions Master Student Roster
-          </h3>
-          <button
-            onClick={() => setShowAddApplicantModal(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold shadow-xs transition-colors"
-          >
-            <UserPlus className="w-3.5 h-3.5" />
-            <span>Register Candidate</span>
-          </button>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="bg-slate-50 text-xs font-semibold text-slate-500 uppercase tracking-wider border-b border-slate-200">
-              <tr>
-                <th className="px-4 py-3">Candidate</th>
-                <th className="px-4 py-3">Degree Track</th>
-                <th className="px-4 py-3">Enrollment Stage</th>
-                <th className="px-4 py-3">COR Receipt</th>
-                <th className="px-4 py-3 text-right">Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {students.map((st) => (
-                <tr key={st.id} className="hover:bg-slate-50/70 transition-colors">
-                  <td className="px-4 py-3">
-                    <span className="font-bold text-slate-900 block">{st.name}</span>
-                    {st.studentIdNumber && (
-                      <span className="text-[11px] font-mono font-bold text-emerald-700 block">
-                        ID: {st.studentIdNumber}
-                      </span>
-                    )}
-                    <span className="text-xs text-slate-500 block">{st.email}</span>
-                  </td>
-                  <td className="px-4 py-3 text-xs font-semibold text-blue-900">
-                    {programs.find((p) => p.id === st.programId)?.code || (st.programId ? "BSBA-HRM" : "General Track")}
-                  </td>
-                  <td className="px-4 py-3">
-                    <span
-                      className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-bold ${
-                        st.enrollmentStatus === "ENROLLED"
-                          ? "bg-emerald-100 text-emerald-800 border border-emerald-300"
-                          : "bg-amber-100 text-amber-800 border border-amber-300"
-                      }`}
-                    >
-                      {st.enrollmentStatus || "APPLICANT"}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 text-xs font-mono">
-                    {st.corReceiptNo || "Not Encoded"}
-                  </td>
-                  <td className="px-4 py-3 text-right">
+                  <div className="pt-2 border-t border-slate-100 flex items-center gap-2">
                     <button
-                      onClick={() => setSelectedStudentId(st.id)}
-                      className="px-3 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold"
+                      onClick={() => {
+                        setPrintableSchedule(s);
+                        setPrintableFormType("ROSTER");
+                      }}
+                      className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold transition-all shadow-sm"
                     >
-                      Select
+                      <FileText className="w-3.5 h-3.5 text-blue-200" />
+                      <span>Print Roster</span>
                     </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                    <button
+                      onClick={() => {
+                        setPrintableSchedule(s);
+                        setPrintableFormType("GRADES");
+                      }}
+                      className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-purple-900 hover:bg-purple-800 text-white text-xs font-bold transition-all shadow-sm"
+                    >
+                      <Award className="w-3.5 h-3.5 text-purple-200" />
+                      <span>Grade Sheet</span>
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         </div>
-      </div>
+      </section>
+
+      {/* =========================================================================
+          SECTION 5: MASTER STUDENT ROSTER DIRECTORY
+         ========================================================================= */}
+      <section id="students" className="space-y-4 scroll-mt-20">
+        <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+          <div className="p-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
+            <div>
+              <h3 className="font-bold text-sm text-slate-900">
+                Admissions Master Student Roster
+              </h3>
+              <p className="text-xs text-slate-500">
+                Browse candidates, inspect permanent ID numbers, and load active document checklists.
+              </p>
+            </div>
+            <button
+              onClick={() => setShowAddApplicantModal(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold shadow-xs transition-colors"
+            >
+              <UserPlus className="w-3.5 h-3.5" />
+              <span>Register Candidate</span>
+            </button>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="bg-slate-50 text-xs font-semibold text-slate-500 uppercase tracking-wider border-b border-slate-200">
+                <tr>
+                  <th className="px-4 py-3">Candidate</th>
+                  <th className="px-4 py-3">Degree Track</th>
+                  <th className="px-4 py-3">Enrollment Stage</th>
+                  <th className="px-4 py-3">COR Receipt</th>
+                  <th className="px-4 py-3 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {students.map((st) => (
+                  <tr key={st.id} className="hover:bg-slate-50/70 transition-colors">
+                    <td className="px-4 py-3">
+                      <span className="font-bold text-slate-900 block">{st.name}</span>
+                      {st.studentIdNumber && (
+                        <span className="text-[11px] font-mono font-bold text-emerald-700 block">
+                          ID: {st.studentIdNumber}
+                        </span>
+                      )}
+                      <span className="text-xs text-slate-500 block">{st.email}</span>
+                    </td>
+                    <td className="px-4 py-3 text-xs font-semibold text-blue-900">
+                      {programs.find((p) => p.id === st.programId)?.code || (st.programId ? "BSBA-HRM" : "General Track")}
+                    </td>
+                    <td className="px-4 py-3">
+                      <span
+                        className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-bold ${
+                          st.enrollmentStatus === "ENROLLED"
+                            ? "bg-emerald-100 text-emerald-800 border border-emerald-300"
+                            : "bg-amber-100 text-amber-800 border border-amber-300"
+                        }`}
+                      >
+                        {st.enrollmentStatus || "APPLICANT"}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-xs font-mono">
+                      {st.corReceiptNo || "Not Encoded"}
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <button
+                        onClick={() => {
+                          setSelectedStudentId(st.id);
+                          window.scrollTo({ top: 300, behavior: "smooth" });
+                        }}
+                        className="px-3 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold"
+                      >
+                        Select Dossier
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      {/* =========================================================================
+          MODALS
+         ========================================================================= */}
+
+      {/* Document Preview Modal */}
+      <DocumentPreviewModal
+        isOpen={!!previewReq}
+        onClose={() => {
+          setPreviewReq(null);
+          setPreviewReqDef(null);
+        }}
+        requirement={previewReq}
+        requirementDef={previewReqDef}
+        student={selectedStudent || null}
+        onUpdateStatus={handleUpdateReqStatus}
+      />
+
+      {/* Printable Candidate Admission Endorsement Slip Modal */}
+      <PrintableEndorsementModal
+        isOpen={showEndorsementModal}
+        onClose={() => setShowEndorsementModal(false)}
+        student={selectedStudent || null}
+        program={selectedStudentProgram}
+        approvedCount={approvedCount}
+      />
+
+      {/* Printable Official COR Modal */}
+      <PrintableCORModal
+        isOpen={showCORModal}
+        onClose={() => setShowCORModal(false)}
+        student={selectedStudent || null}
+        program={selectedStudentProgram}
+        enrolledSchedules={
+          selectedStudent
+            ? studentSchedules.filter((ss) => ss.studentId === selectedStudent.id)
+            : []
+        }
+      />
+
+      {/* Printable Admissions Master Queue Summary Modal */}
+      <PrintableQueueSummaryModal
+        isOpen={showQueueSummaryModal}
+        onClose={() => setShowQueueSummaryModal(false)}
+        applicants={applicants}
+        students={students}
+        programs={programs}
+      />
 
       {/* Register New Student Applicant Modal */}
       {showAddApplicantModal && (

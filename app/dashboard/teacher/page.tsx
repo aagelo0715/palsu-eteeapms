@@ -16,6 +16,7 @@ import {
 import {
   canTeacherSubmitGrades,
   ETEEAP_10_REQUIREMENTS,
+  detectScheduleConflict,
 } from "@/lib/business-logic";
 import {
   BookOpen,
@@ -56,6 +57,7 @@ import {
   FolderOpen,
   XCircle,
   Paperclip,
+  Lock,
 } from "lucide-react";
 import PrintableSectionModal from "@/components/PrintableSectionModal";
 import PrintableApplicationModal from "@/components/PrintableApplicationModal";
@@ -158,6 +160,11 @@ export default function TeacherDashboardPage() {
   const [admissionFilter, setAdmissionFilter] = useState<"ALL" | "CONFIRMED" | "PENDING_TEACHER" | "PENDING_DIRECTOR">("ALL");
   const [gradeFilter, setGradeFilter] = useState<"ALL" | "UNGRADED" | "GRADED" | "PASSED" | "FAILED">("ALL");
 
+  // Bidding Search & Filters
+  const [biddingSearch, setBiddingSearch] = useState("");
+  const [biddingDayFilter, setBiddingDayFilter] = useState<string>("ALL");
+  const [biddingBlockFilter, setBiddingBlockFilter] = useState<string>("ALL");
+
   // Feedback toast
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; msg: string } | null>(null);
 
@@ -188,7 +195,9 @@ export default function TeacherDashboardPage() {
   useEffect(() => {
     const handleHash = () => {
       const hash = window.location.hash.replace("#", "");
-      if (["overview", "rosters", "grades", "schedules", "assessments"].includes(hash)) {
+      if (hash === "bidding") {
+        setActiveTab("schedules");
+      } else if (["overview", "rosters", "grades", "schedules", "assessments"].includes(hash)) {
         setActiveTab(hash as any);
       }
     };
@@ -305,9 +314,20 @@ export default function TeacherDashboardPage() {
     }
   };
 
-  // 1. Claim Open Schedule Slot (Bidding)
+  // 1. Claim Open Schedule Slot (Bidding) with Timeslot Conflict Check
   const handleClaimSchedule = async (scheduleId: string) => {
     if (!currentUser) return;
+    const targetSchedule = schedules.find((s) => s.id === scheduleId);
+    if (targetSchedule) {
+      const conflict = detectScheduleConflict(targetSchedule, myAssignedSchedules);
+      if (conflict.hasConflict) {
+        setFeedback({
+          type: "error",
+          msg: `Bidding Conflict: You already teach an overlapping schedule (${conflict.conflictingSchedule?.course?.code || "Class"} on ${conflict.conflictingSchedule?.dayOfWeek} at ${conflict.conflictingSchedule?.startTime}–${conflict.conflictingSchedule?.endTime}).`,
+        });
+        return;
+      }
+    }
     try {
       const res = await fetch("/api/schedules", {
         method: "POST",
@@ -551,6 +571,25 @@ export default function TeacherDashboardPage() {
     () => schedules.filter((s) => !s.teacherId),
     [schedules]
   );
+
+  const filteredOpenBiddingSchedules = useMemo(() => {
+    return openBiddingSchedules.filter((s) => {
+      if (biddingDayFilter !== "ALL" && s.dayOfWeek !== biddingDayFilter) {
+        return false;
+      }
+      if (biddingBlockFilter !== "ALL" && s.blockId !== biddingBlockFilter) {
+        return false;
+      }
+      if (biddingSearch.trim()) {
+        const q = biddingSearch.toLowerCase().trim();
+        const codeMatch = (s.course?.code || "").toLowerCase().includes(q);
+        const titleMatch = (s.course?.title || "").toLowerCase().includes(q);
+        const roomMatch = (s.room || "").toLowerCase().includes(q);
+        if (!codeMatch && !titleMatch && !roomMatch) return false;
+      }
+      return true;
+    });
+  }, [openBiddingSchedules, biddingDayFilter, biddingBlockFilter, biddingSearch]);
 
   const activeSchedule = useMemo(
     () => schedules.find((s) => s.id === selectedScheduleId) || schedules[0],
@@ -2809,77 +2848,267 @@ export default function TeacherDashboardPage() {
 
       {/* TAB 4: SCHEDULES & OPEN BIDDING */}
       {activeTab === "schedules" && (
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-4" id="schedules">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-            <div>
-              <h3 className="font-bold text-slate-900 text-base flex items-center gap-2">
-                <Clock className="w-5 h-5 text-amber-500" />
-                <span>Teaching Schedules &amp; Open Modular Bidding</span>
-              </h3>
-              <p className="text-xs text-slate-500">
-                Browse available modular class schedules and claim teaching assignments for upcoming blocks.
+        <div className="space-y-5" id="schedules">
+          {/* Bidding Summary KPI Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs space-y-1">
+              <div className="flex items-center justify-between text-slate-500">
+                <span className="text-xs font-bold uppercase tracking-wider">Available Bidding Slots</span>
+                <Clock className="w-4 h-4 text-amber-500" />
+              </div>
+              <div className="text-2xl font-black text-slate-900">
+                {openBiddingSchedules.length}
+              </div>
+              <p className="text-[11px] text-slate-500">
+                Unassigned modular class sections across all blocks
               </p>
             </div>
 
-            <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 border border-amber-300">
-              {openBiddingSchedules.length} Slots Open for Bidding
-            </span>
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4 shadow-xs space-y-1">
+              <div className="flex items-center justify-between text-emerald-800">
+                <span className="text-xs font-bold uppercase tracking-wider">Conflict-Free (Eligible)</span>
+                <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+              </div>
+              <div className="text-2xl font-black text-emerald-800">
+                {openBiddingSchedules.filter((s) => !detectScheduleConflict(s, myAssignedSchedules).hasConflict).length}
+              </div>
+              <p className="text-[11px] text-emerald-700 font-semibold">
+                Slots with zero timeslot collisions with your classes
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-rose-200 bg-rose-50/50 p-4 shadow-xs space-y-1">
+              <div className="flex items-center justify-between text-rose-800">
+                <span className="text-xs font-bold uppercase tracking-wider">Timeslot Conflicts</span>
+                <AlertTriangle className="w-4 h-4 text-rose-600" />
+              </div>
+              <div className="text-2xl font-black text-rose-800">
+                {openBiddingSchedules.filter((s) => detectScheduleConflict(s, myAssignedSchedules).hasConflict).length}
+              </div>
+              <p className="text-[11px] text-rose-700">
+                Slots overlapping with your existing teaching schedule
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-blue-200 bg-blue-50/50 p-4 shadow-xs space-y-1">
+              <div className="flex items-center justify-between text-blue-900">
+                <span className="text-xs font-bold uppercase tracking-wider">My Active Classes</span>
+                <BookOpen className="w-4 h-4 text-blue-700" />
+              </div>
+              <div className="text-2xl font-black text-blue-950">
+                {myAssignedSchedules.length}
+              </div>
+              <p className="text-[11px] text-blue-800">
+                Class sections currently under your faculty supervision
+              </p>
+            </div>
           </div>
 
-          {openBiddingSchedules.length === 0 ? (
-            <div className="p-8 text-center space-y-2">
-              <CheckCircle2 className="w-8 h-8 text-emerald-600 mx-auto" />
-              <p className="font-bold text-slate-800 text-sm">
-                All Class Schedules Are Currently Assigned
-              </p>
-              <p className="text-xs text-slate-400">
-                There are no open schedule slots available for faculty bidding at this time.
-              </p>
+          {/* Main Card */}
+          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-100 pb-3 gap-2">
+              <div>
+                <h3 className="font-bold text-slate-900 text-base flex items-center gap-2">
+                  <Clock className="w-5 h-5 text-amber-500" />
+                  <span>Modular Teaching Schedule Bidding Station</span>
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Claim unassigned modular class schedules for your assigned discipline. Real-time conflict prevention guards against schedule overlap.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 border border-amber-300">
+                  {filteredOpenBiddingSchedules.length} of {openBiddingSchedules.length} Slots Shown
+                </span>
+              </div>
             </div>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 pt-1">
-              {openBiddingSchedules.map((s) => (
-                <div
-                  key={s.id}
-                  className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3 hover:border-blue-400 transition-all shadow-xs"
-                >
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="font-black text-blue-900 text-base">
-                        {s.course?.code}
-                      </span>
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-900 border border-amber-300">
-                        {s.section || "Section A"}
-                      </span>
-                    </div>
-                    <p className="text-xs font-semibold text-slate-800 line-clamp-1 mt-0.5">
-                      {s.course?.title}
-                    </p>
-                  </div>
 
-                  <div className="rounded-lg bg-white p-2.5 border border-slate-200 text-xs space-y-1">
-                    <div className="flex items-center gap-2 text-slate-700">
-                      <Calendar className="w-3.5 h-3.5 text-blue-600" />
-                      <span className="font-bold">{s.dayOfWeek}</span>
-                      <span>• {s.startTime} – {s.endTime}</span>
-                    </div>
-                    <div className="flex items-center gap-2 text-slate-600">
-                      <Building className="w-3.5 h-3.5 text-slate-400" />
-                      <span>{s.room} (Capacity: {s.maxCapacity})</span>
-                    </div>
-                  </div>
+            {/* Filter and Search Bar */}
+            <div className="p-3.5 rounded-xl bg-slate-50/80 border border-slate-200 flex flex-col md:flex-row items-center justify-between gap-3">
+              <div className="relative w-full md:w-80">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                <input
+                  type="text"
+                  placeholder="Search course code, title, or room..."
+                  value={biddingSearch}
+                  onChange={(e) => setBiddingSearch(e.target.value)}
+                  className="w-full pl-9 pr-3 py-1.5 text-xs rounded-lg border border-slate-300 bg-white focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
 
-                  <button
-                    onClick={() => handleClaimSchedule(s.id)}
-                    className="w-full py-2 rounded-lg bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold shadow-xs transition-all flex items-center justify-center gap-1.5"
+              <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
+                <div className="flex items-center gap-1.5 text-xs">
+                  <span className="text-slate-500 font-semibold">Day:</span>
+                  <select
+                    value={biddingDayFilter}
+                    onChange={(e) => setBiddingDayFilter(e.target.value)}
+                    className="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white font-medium"
                   >
-                    <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-                    <span>Claim Teaching Schedule</span>
-                  </button>
+                    <option value="ALL">All Days</option>
+                    <option value="Monday">Monday</option>
+                    <option value="Tuesday">Tuesday</option>
+                    <option value="Wednesday">Wednesday</option>
+                    <option value="Thursday">Thursday</option>
+                    <option value="Friday">Friday</option>
+                    <option value="Saturday">Saturday</option>
+                    <option value="Sunday">Sunday</option>
+                  </select>
                 </div>
-              ))}
+
+                <div className="flex items-center gap-1.5 text-xs">
+                  <span className="text-slate-500 font-semibold">Block:</span>
+                  <select
+                    value={biddingBlockFilter}
+                    onChange={(e) => setBiddingBlockFilter(e.target.value)}
+                    className="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white font-medium"
+                  >
+                    <option value="ALL">All Blocks</option>
+                    {blocks.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        Block {b.blockNumber} ({b.startDate} - {b.endDate})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {(biddingSearch || biddingDayFilter !== "ALL" || biddingBlockFilter !== "ALL") && (
+                  <button
+                    onClick={() => {
+                      setBiddingSearch("");
+                      setBiddingDayFilter("ALL");
+                      setBiddingBlockFilter("ALL");
+                    }}
+                    className="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-200/60 transition-colors"
+                  >
+                    Clear Filters
+                  </button>
+                )}
+              </div>
             </div>
-          )}
+
+            {openBiddingSchedules.length === 0 ? (
+              <div className="p-10 text-center space-y-2 bg-slate-50 rounded-xl border border-dashed border-slate-200">
+                <CheckCircle2 className="w-8 h-8 text-emerald-600 mx-auto" />
+                <p className="font-bold text-slate-800 text-sm">
+                  All Class Schedules Are Currently Assigned
+                </p>
+                <p className="text-xs text-slate-400">
+                  There are no open schedule slots available for faculty bidding at this time.
+                </p>
+              </div>
+            ) : filteredOpenBiddingSchedules.length === 0 ? (
+              <div className="p-8 text-center space-y-2 bg-slate-50 rounded-xl border border-dashed border-slate-200">
+                <Search className="w-8 h-8 text-slate-400 mx-auto" />
+                <p className="font-bold text-slate-800 text-sm">
+                  No Open Schedules Match Your Filters
+                </p>
+                <p className="text-xs text-slate-400">
+                  Try adjusting your search keywords, day filter, or academic block selection.
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 pt-1">
+                {filteredOpenBiddingSchedules.map((s) => {
+                  const conflict = detectScheduleConflict(s, myAssignedSchedules);
+                  const enrolledCount = studentSchedules.filter((ss) => ss.scheduleId === s.id).length;
+                  const targetBlock = blocks.find((b) => b.id === s.blockId);
+
+                  return (
+                    <div
+                      key={s.id}
+                      className={`rounded-xl border p-4 space-y-3 transition-all shadow-xs ${
+                        conflict.hasConflict
+                          ? "bg-rose-50/30 border-rose-200 hover:border-rose-300"
+                          : "bg-slate-50/70 border-slate-200 hover:border-blue-400"
+                      }`}
+                    >
+                      <div>
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <span className="font-black text-blue-900 text-base">
+                              {s.course?.code}
+                            </span>
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-900 border border-amber-300">
+                              {s.section || "Section A"}
+                            </span>
+                          </div>
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-50 text-blue-800 border border-blue-200">
+                            {s.course?.units || 3} Units
+                          </span>
+                        </div>
+                        <p className="text-xs font-semibold text-slate-800 line-clamp-1 mt-0.5">
+                          {s.course?.title}
+                        </p>
+                      </div>
+
+                      <div className="rounded-lg bg-white p-2.5 border border-slate-200 text-xs space-y-1.5">
+                        <div className="flex items-center gap-2 text-slate-700">
+                          <Calendar className="w-3.5 h-3.5 text-blue-600" />
+                          <span className="font-bold">{s.dayOfWeek}</span>
+                          <span>• {s.startTime} – {s.endTime}</span>
+                        </div>
+                        <div className="flex items-center justify-between text-slate-600 text-[11px]">
+                          <span className="flex items-center gap-1.5">
+                            <Building className="w-3.5 h-3.5 text-slate-400" />
+                            <span>{s.room || "Audio-Visual Hall"}</span>
+                          </span>
+                          <span className="font-bold text-blue-900">
+                            {enrolledCount} / {s.maxCapacity} Enrolled
+                          </span>
+                        </div>
+                        {targetBlock && (
+                          <div className="text-[10px] text-slate-500 pt-1 border-t border-slate-100">
+                            AY 2025-2026 • Block {targetBlock.blockNumber}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Conflict Guard Alert */}
+                      {conflict.hasConflict ? (
+                        <div className="p-2.5 rounded-lg bg-rose-100/80 border border-rose-300 text-rose-950 text-[11px] space-y-0.5">
+                          <div className="flex items-center gap-1.5 font-bold text-rose-900">
+                            <AlertTriangle className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                            <span>Schedule Conflict Detected</span>
+                          </div>
+                          <p className="text-rose-800 leading-tight">
+                            Overlaps with <strong>{conflict.conflictingSchedule?.course?.code}</strong> ({conflict.conflictingSchedule?.dayOfWeek} {conflict.conflictingSchedule?.startTime}–{conflict.conflictingSchedule?.endTime}).
+                          </p>
+                        </div>
+                      ) : (
+                        <div className="flex items-center gap-1.5 text-[11px] text-emerald-700 font-semibold px-1">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                          <span>Eligible to Claim (No Timeslot Conflicts)</span>
+                        </div>
+                      )}
+
+                      <button
+                        onClick={() => handleClaimSchedule(s.id)}
+                        disabled={conflict.hasConflict}
+                        className={`w-full py-2 rounded-lg text-xs font-bold shadow-xs transition-all flex items-center justify-center gap-1.5 ${
+                          conflict.hasConflict
+                            ? "bg-slate-200 text-slate-400 cursor-not-allowed border border-slate-300"
+                            : "bg-blue-900 hover:bg-blue-800 text-white"
+                        }`}
+                      >
+                        {conflict.hasConflict ? (
+                          <>
+                            <Lock className="w-3.5 h-3.5 text-slate-400" />
+                            <span>Cannot Claim (Timeslot Conflict)</span>
+                          </>
+                        ) : (
+                          <>
+                            <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                            <span>Claim Teaching Schedule</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         </div>
       )}
 

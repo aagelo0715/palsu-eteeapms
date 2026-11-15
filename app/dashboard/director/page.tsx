@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import {
   Program,
@@ -12,6 +12,7 @@ import {
   SubjectAssessment,
   StudentSchedule,
   GraduationAuditResult,
+  formatUserFullName,
 } from "@/lib/types";
 import {
   GraduationCap,
@@ -40,16 +41,94 @@ import {
   Copy,
   UserCheck,
   MapPin,
+  Search,
+  Filter,
+  ShieldCheck,
+  AlertTriangle,
+  GitBranch,
+  Eye,
+  Check,
+  X,
+  ExternalLink,
+  RefreshCw,
+  BarChart3,
+  LayoutDashboard,
 } from "lucide-react";
+
 import PrintableSectionModal from "@/components/PrintableSectionModal";
 import PrintableApplicationModal from "@/components/PrintableApplicationModal";
+import PrintableGraduationClearanceModal from "@/components/PrintableGraduationClearanceModal";
+import PrerequisiteGraphView from "@/components/PrerequisiteGraphView";
+import TwoKeyAdmissionsManager from "@/components/TwoKeyAdmissionsManager";
+
+// Official PalSU BOR Resolution 62 Curricula Reference Registry
+const PALSU_OFFICIAL_CURRICULA: Record<
+  string,
+  {
+    docRef: string;
+    borRes: string;
+    chedCMO: string;
+    units: number;
+    major: string;
+    college: string;
+  }
+> = {
+  "BSBA-BE": {
+    docRef: "PSU-CIM-CUR-007.1B",
+    borRes: "BOR Resolution No. 62, s. 2019",
+    chedCMO: "CHED CMO No. 15, Series of 2017",
+    units: 146,
+    major: "Business Economics",
+    college: "College of Business & Accountancy",
+  },
+  "BSBA-FM": {
+    docRef: "PSU-CIM-CUR-007.2B",
+    borRes: "BOR Resolution No. 62, s. 2019",
+    chedCMO: "CHED CMO No. 15, Series of 2017",
+    units: 146,
+    major: "Financial Management",
+    college: "College of Business & Accountancy",
+  },
+  "BSBA-HRM": {
+    docRef: "PSU-CIM-CUR-007.3B",
+    borRes: "BOR Resolution No. 62, s. 2019",
+    chedCMO: "CHED CMO No. 15, Series of 2017",
+    units: 146,
+    major: "Human Resource Management",
+    college: "College of Business & Accountancy",
+  },
+  "BSBA-MM": {
+    docRef: "PSU-CIM-CUR-007.4B",
+    borRes: "BOR Resolution No. 62, s. 2019",
+    chedCMO: "CHED CMO No. 15, Series of 2017",
+    units: 155,
+    major: "Marketing Management",
+    college: "College of Business & Accountancy",
+  },
+  BSPetE: {
+    docRef: "PSU-CIM-CUR-015B",
+    borRes: "BOR Resolution No. 62, s. 2019",
+    chedCMO: "CHED CMO No. 28, Series of 2007",
+    units: 212,
+    major: "Petroleum Engineering",
+    college: "College of Engineering, Architecture & Technology",
+  },
+};
 
 export default function DirectorDashboardPage() {
   const [activeTab, setActiveTab] = useState<
-    "curriculum" | "blocks" | "schedules" | "assessments" | "approvals" | "audit" | "applicants" | "interviews"
-  >("curriculum");
+    | "overview"
+    | "approvals"
+    | "curriculum"
+    | "assessments"
+    | "blocks"
+    | "schedules"
+    | "audit"
+    | "applicants"
+    | "interviews"
+  >("overview");
 
-  // Data states
+  // Core Data States
   const [programs, setPrograms] = useState<Program[]>([]);
   const [courses, setCourses] = useState<Course[]>([]);
   const [academicYears, setAcademicYears] = useState<AcademicYear[]>([]);
@@ -86,18 +165,35 @@ export default function DirectorDashboardPage() {
   const [assessorNotesInput, setAssessorNotesInput] = useState("");
   const [savingAssessor, setSavingAssessor] = useState(false);
 
-  // Selected states
+  // Selection states
   const [selectedProgramId, setSelectedProgramId] = useState<string>("");
   const [selectedStudentId, setSelectedStudentId] = useState<string>("");
   const [auditResult, setAuditResult] = useState<GraduationAuditResult | null>(null);
   const [auditLoading, setAuditLoading] = useState(false);
+  const [showClearanceModal, setShowClearanceModal] = useState(false);
 
+  // Curriculum tab states
+  const [curriculumViewMode, setCurriculumViewMode] = useState<"TABLE" | "GRAPH">("TABLE");
+  const [curriculumYearFilter, setCurriculumYearFilter] = useState<string>("ALL");
+  const [curriculumSemesterFilter, setCurriculumSemesterFilter] = useState<string>("ALL");
+  const [curriculumSearch, setCurriculumSearch] = useState("");
+  const [curriculumTypeFilter, setCurriculumTypeFilter] = useState<"ALL" | "WITH_PREREQ" | "LAB" | "TERMINAL">("ALL");
 
+  // Assessment tab states
+  const [assessmentFilter, setAssessmentFilter] = useState<"ALL" | "PENDING" | "CREDITED_PORTFOLIO" | "CREDITED_TOR" | "TO_TAKE">("ALL");
+  const [assessmentSearch, setAssessmentSearch] = useState("");
+  const [assessingCourseId, setAssessingCourseId] = useState("");
+  const [assessmentStatus, setAssessmentStatus] = useState<"CREDITED" | "TO_TAKE">("CREDITED");
+  const [assessmentCreditSource, setAssessmentCreditSource] = useState<"WORK_PORTFOLIO" | "PREVIOUS_TOR">("WORK_PORTFOLIO");
+  const [assessmentGrade, setAssessmentGrade] = useState("1.25");
+  const [assessmentBasis, setAssessmentBasis] = useState("");
+  const [batchAccreditingGE, setBatchAccreditingGE] = useState(false);
 
+  // Modals for Creating Resources
   const [showAddProgramModal, setShowAddProgramModal] = useState(false);
   const [newProgramCode, setNewProgramCode] = useState("");
   const [newProgramTitle, setNewProgramTitle] = useState("");
-  const [newProgramUnits, setNewProgramUnits] = useState("120");
+  const [newProgramUnits, setNewProgramUnits] = useState("146");
   const [newProgramDesc, setNewProgramDesc] = useState("");
 
   const [showAddBlockModal, setShowAddBlockModal] = useState(false);
@@ -129,21 +225,16 @@ export default function DirectorDashboardPage() {
   const [newSchedStart, setNewSchedStart] = useState("13:00");
   const [newSchedEnd, setNewSchedEnd] = useState("15:00");
   const [newSchedTeacherId, setNewSchedTeacherId] = useState("");
-  const [newSchedRoom, setNewSchedRoom] = useState("AVR Executive Room");
+  const [newSchedRoom, setNewSchedRoom] = useState("Google Classroom");
 
   // Printable section modal
   const [printableSchedule, setPrintableSchedule] = useState<Schedule | null>(null);
   const [printableFormType, setPrintableFormType] = useState<"ROSTER" | "GRADES">("ROSTER");
 
-  // Assessment modal / inline form
-  const [assessingCourseId, setAssessingCourseId] = useState("");
-  const [assessmentStatus, setAssessmentStatus] = useState<"CREDITED" | "TO_TAKE">("CREDITED");
-  const [assessmentCreditSource, setAssessmentCreditSource] = useState<"WORK_PORTFOLIO" | "PREVIOUS_TOR">("WORK_PORTFOLIO");
-  const [assessmentGrade, setAssessmentGrade] = useState("1.25");
-  const [assessmentBasis, setAssessmentBasis] = useState("");
-
+  // Global Feedback Toast
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; msg: string } | null>(null);
 
+  // Fetch initial data
   const fetchData = async () => {
     try {
       const [pRes, cRes, bRes, sRes, tRes, stRes, aRes, ssRes, appRes] = await Promise.all([
@@ -200,10 +291,295 @@ export default function DirectorDashboardPage() {
         setPendingApplicantsCount(appData.pendingCount || 0);
       }
     } catch (err) {
-      console.error(err);
+      console.error("Failed to load director portal data:", err);
     }
   };
 
+  // Synchronize hash with active tab
+  useEffect(() => {
+    fetchData();
+    const handleHash = () => {
+      if (typeof window !== "undefined") {
+        const hash = window.location.hash.replace("#", "");
+        const validTabs = [
+          "overview",
+          "approvals",
+          "curriculum",
+          "assessments",
+          "blocks",
+          "schedules",
+          "audit",
+          "applicants",
+          "interviews",
+        ];
+        if (validTabs.includes(hash)) {
+          setActiveTab(hash as any);
+        } else if (!hash) {
+          setActiveTab("overview");
+        }
+      }
+    };
+    handleHash();
+    window.addEventListener("hashchange", handleHash);
+    const customNavListener = (e: any) => {
+      if (e.detail?.hash) {
+        setActiveTab(e.detail.hash);
+      } else {
+        setActiveTab("overview");
+      }
+    };
+    window.addEventListener("tab-navigation", customNavListener);
+    return () => {
+      window.removeEventListener("hashchange", handleHash);
+      window.removeEventListener("tab-navigation", customNavListener);
+    };
+  }, []);
+
+  // Update hash when switching tab
+  const handleTabSwitch = (
+    tab:
+      | "overview"
+      | "approvals"
+      | "curriculum"
+      | "assessments"
+      | "blocks"
+      | "schedules"
+      | "audit"
+      | "applicants"
+      | "interviews"
+  ) => {
+    setActiveTab(tab);
+    if (typeof window !== "undefined") {
+      window.location.hash = tab === "overview" ? "" : tab;
+    }
+  };
+
+  // Run audit when selected student changes
+  const runAudit = async (studentId: string) => {
+    if (!studentId) return;
+    setAuditLoading(true);
+    try {
+      const res = await fetch(`/api/audit?studentId=${studentId}`);
+      const data = await res.json();
+      if (data.audit) {
+        setAuditResult(data.audit);
+      }
+    } catch (err) {
+      console.error("Audit calculation error:", err);
+    } finally {
+      setAuditLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (selectedStudentId && activeTab === "audit") {
+      runAudit(selectedStudentId);
+    }
+  }, [selectedStudentId, activeTab]);
+
+  // Two-Key Toggle Director Key (Key 1)
+  const handleToggleDirectorKey = async (studentScheduleId: string, currentVal: boolean) => {
+    try {
+      const res = await fetch("/api/admissions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          studentScheduleId,
+          keyType: "DIRECTOR",
+          value: !currentVal,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setStudentSchedules((prev) =>
+          prev.map((ss) =>
+            ss.id === studentScheduleId
+              ? { ...ss, directorApproved: !currentVal, teacherAdmitted: !currentVal ? ss.teacherAdmitted : false }
+              : ss
+          )
+        );
+        setFeedback({
+          type: "success",
+          msg: !currentVal
+            ? "Director Key 1 granted! Schedule slot now awaits Faculty Key 2."
+            : "Director Key 1 revoked.",
+        });
+      } else {
+        setFeedback({ type: "error", msg: data.error || "Failed to update Director Key" });
+      }
+    } catch (err: any) {
+      setFeedback({ type: "error", msg: err.message });
+    }
+  };
+
+  // Two-Key Batch Toggle
+  const handleBatchToggleDirectorKey = async (studentScheduleIds: string[], value: boolean) => {
+    try {
+      const res = await fetch("/api/admissions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          studentScheduleIds,
+          keyType: "DIRECTOR",
+          value,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setStudentSchedules((prev) =>
+          prev.map((ss) =>
+            studentScheduleIds.includes(ss.id)
+              ? { ...ss, directorApproved: value, teacherAdmitted: value ? ss.teacherAdmitted : false }
+              : ss
+          )
+        );
+        setFeedback({
+          type: "success",
+          msg: `Successfully ${value ? "granted" : "revoked"} Key 1 for ${studentScheduleIds.length} candidate slots.`,
+        });
+      } else {
+        setFeedback({ type: "error", msg: data.error || "Batch action failed" });
+      }
+    } catch (err: any) {
+      setFeedback({ type: "error", msg: err.message });
+    }
+  };
+
+  // Update Course Prerequisite
+  const handleUpdateCoursePrerequisite = async (courseId: string, newPrereqId: string | null) => {
+    try {
+      const res = await fetch("/api/courses", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: courseId,
+          prerequisiteCourseId: newPrereqId,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.course) {
+        setCourses((prev) =>
+          prev.map((c) => (c.id === courseId ? { ...c, prerequisiteCourseId: newPrereqId } : c))
+        );
+        setFeedback({
+          type: "success",
+          msg: `Prerequisite dependency updated for ${data.course.code}.`,
+        });
+      } else {
+        setFeedback({ type: "error", msg: data.error || "Failed to update prerequisite" });
+      }
+    } catch (err: any) {
+      setFeedback({ type: "error", msg: err.message });
+    }
+  };
+
+  // Handle Save Equivalency Assessment
+  const handleSaveAssessment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedStudentId || !assessingCourseId) return;
+
+    if (assessmentStatus === "CREDITED" && (!assessmentBasis || assessmentBasis.trim().length < 15)) {
+      setFeedback({
+        type: "error",
+        msg: "Accreditation basis required: Please cite experiential evidence (minimum 15 characters).",
+      });
+      return;
+    }
+
+    try {
+      const res = await fetch("/api/assessments", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          studentId: selectedStudentId,
+          courseId: assessingCourseId,
+          status: assessmentStatus,
+          creditSource: assessmentStatus === "CREDITED" ? assessmentCreditSource : null,
+          grade: assessmentStatus === "CREDITED" ? assessmentGrade : null,
+          basisExperience: assessmentBasis,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setAssessments((prev) => {
+          const filtered = prev.filter(
+            (a) => !(a.studentId === selectedStudentId && a.courseId === assessingCourseId)
+          );
+          return [...filtered, data.assessment];
+        });
+        setAssessingCourseId("");
+        setAssessmentBasis("");
+        setFeedback({ type: "success", msg: "Competency accreditation saved successfully!" });
+        runAudit(selectedStudentId);
+      } else {
+        setFeedback({ type: "error", msg: data.error || "Failed to save assessment" });
+      }
+    } catch (err: any) {
+      setFeedback({ type: "error", msg: err.message });
+    }
+  };
+
+  // Batch Accredit Foundational General Education
+  const handleBatchAccreditGE = async (studentId: string) => {
+    const student = students.find((s) => s.id === studentId);
+    if (!student) return;
+    setBatchAccreditingGE(true);
+    try {
+      const studentProgId = student.programId || "prog_hrm";
+      const studentCourses = courses.filter((c) => c.programId === studentProgId);
+      const geCourses = studentCourses.filter(
+        (c) =>
+          c.code.startsWith("GE-") ||
+          c.code.startsWith("NSTP") ||
+          c.code.startsWith("PATH Fit") ||
+          c.yearLevel === "First Year"
+      );
+      const uncreditedGE = geCourses.filter(
+        (c) => !assessments.some((a) => a.studentId === studentId && a.courseId === c.id && a.status === "CREDITED")
+      );
+
+      if (uncreditedGE.length === 0) {
+        setFeedback({ type: "success", msg: "All foundational General Education subjects are already credited." });
+        return;
+      }
+
+      const payload = {
+        assessments: uncreditedGE.map((c) => ({
+          studentId,
+          courseId: c.id,
+          status: "CREDITED",
+          creditSource: "PREVIOUS_TOR",
+          grade: "1.25",
+          basisExperience: `Accredited via previous collegiate Transcript of Records and validated General Education foundation per CHED ETEEAP EO 330.`,
+        })),
+      };
+
+      const res = await fetch("/api/assessments", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        const aRes = await fetch("/api/assessments");
+        const aData = await aRes.json();
+        if (aData.assessments) setAssessments(aData.assessments);
+        runAudit(studentId);
+        setFeedback({
+          type: "success",
+          msg: `Batch accredited ${uncreditedGE.length} foundational subjects for ${student.name} via TOR equivalency!`,
+        });
+      } else {
+        setFeedback({ type: "error", msg: data.error || "Failed to batch accredit" });
+      }
+    } catch (err: any) {
+      setFeedback({ type: "error", msg: err.message });
+    } finally {
+      setBatchAccreditingGE(false);
+    }
+  };
+
+  // Handle Approve and Set Password
   const handleApproveAndSetPassword = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedApplicantForPassword || !applicantPasswordInput) return;
@@ -249,59 +625,7 @@ export default function DirectorDashboardPage() {
     }
   };
 
-  useEffect(() => {
-    fetchData();
-    const handleHash = () => {
-      if (typeof window !== "undefined") {
-        const hash = window.location.hash.replace("#", "");
-        if (
-          [
-            "curriculum",
-            "blocks",
-            "schedules",
-            "assessments",
-            "approvals",
-            "audit",
-            "applicants",
-            "interviews",
-          ].includes(hash)
-        ) {
-          setActiveTab(hash as any);
-        } else if (!hash) {
-          setActiveTab("curriculum");
-        }
-      }
-    };
-    handleHash();
-    window.addEventListener("hashchange", handleHash);
-    const customNavListener = (e: any) => {
-      if (e.detail?.hash) {
-        if (
-          [
-            "curriculum",
-            "blocks",
-            "schedules",
-            "assessments",
-            "approvals",
-            "audit",
-            "applicants",
-            "interviews",
-          ].includes(e.detail.hash)
-        ) {
-          setActiveTab(e.detail.hash);
-        }
-      } else {
-        setActiveTab("curriculum");
-      }
-    };
-    window.addEventListener("tab-navigation", customNavListener);
-    return () => {
-      window.removeEventListener("hashchange", handleHash);
-      window.removeEventListener("tab-navigation", customNavListener);
-    };
-  }, []);
-
-  // Handle Save Interview Schedule
+  // Handle Schedule Interview
   const handleSaveInterviewSchedule = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!schedulingStudent) return;
@@ -387,32 +711,7 @@ export default function DirectorDashboardPage() {
     }
   };
 
-  // Run audit when selected student changes
-  const runAudit = async (studentId: string) => {
-    if (!studentId) return;
-    setAuditLoading(true);
-    try {
-      const res = await fetch(`/api/audit?studentId=${studentId}`);
-      const data = await res.json();
-      if (data.audit) {
-        setAuditResult(data.audit);
-      }
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setAuditLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    if (selectedStudentId && activeTab === "audit") {
-      runAudit(selectedStudentId);
-    }
-  }, [selectedStudentId, activeTab]);
-
-
-
-  // Handle Create Program
+  // Handle Add Program
   const handleAddProgram = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
@@ -443,7 +742,7 @@ export default function DirectorDashboardPage() {
     }
   };
 
-  // Handle Create Academic Block
+  // Handle Add Subject Block
   const handleAddBlock = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
@@ -472,7 +771,7 @@ export default function DirectorDashboardPage() {
     }
   };
 
-  // Handle Create or Import Course
+  // Handle Add Course
   const handleAddCourse = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
@@ -511,7 +810,6 @@ export default function DirectorDashboardPage() {
       const data = await res.json();
       if (res.ok && data.course) {
         setCourses([...courses, data.course]);
-        // Refresh programs so program units dynamically update
         const pRes = await fetch("/api/programs");
         const pData = await pRes.json();
         if (pData.programs) setPrograms(pData.programs);
@@ -532,7 +830,7 @@ export default function DirectorDashboardPage() {
     }
   };
 
-  // Handle Create Schedule
+  // Handle Add Schedule
   const handleAddSchedule = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
@@ -563,86 +861,120 @@ export default function DirectorDashboardPage() {
     }
   };
 
-  // Handle Two-Key Director Approval
-  const handleToggleDirectorKey = async (studentScheduleId: string, currentVal: boolean) => {
-    try {
-      const res = await fetch("/api/admissions", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          studentScheduleId,
-          keyType: "DIRECTOR",
-          value: !currentVal,
-        }),
-      });
-      const data = await res.json();
-      if (res.ok) {
-        setStudentSchedules(
-          studentSchedules.map((ss) =>
-            ss.id === studentScheduleId
-              ? { ...ss, directorApproved: !currentVal }
-              : ss
-          )
-        );
-        setFeedback({ type: "success", msg: data.message });
-      }
-    } catch (err) {
-      console.error(err);
-    }
-  };
-
-  // Handle Equivalency Assessment
-  const handleSaveAssessment = async (e: React.FormEvent) => {
-    e.preventDefault();
-    try {
-      const res = await fetch("/api/assessments", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          studentId: selectedStudentId,
-          courseId: assessingCourseId,
-          status: assessmentStatus,
-          creditSource: assessmentStatus === "CREDITED" ? assessmentCreditSource : null,
-          grade: assessmentStatus === "CREDITED" ? assessmentGrade : null,
-          basisExperience: assessmentBasis,
-        }),
-      });
-      const data = await res.json();
-      if (res.ok) {
-        setAssessments((prev) => {
-          const filtered = prev.filter(
-            (a) => !(a.studentId === selectedStudentId && a.courseId === assessingCourseId)
-          );
-          return [...filtered, data.assessment];
-        });
-        setAssessingCourseId("");
-        setAssessmentBasis("");
-        setFeedback({ type: "success", msg: data.message });
-      }
-    } catch (err: any) {
-      setFeedback({ type: "error", msg: err.message });
-    }
-  };
-
+  // Computed helper values
   const selectedProgram = programs.find((p) => p.id === selectedProgramId);
   const programCourses = courses.filter((c) => c.programId === selectedProgramId);
   const selectedStudent = students.find((s) => s.id === selectedStudentId);
 
+  // Key 1 pending count
+  const pendingKey1Count = useMemo(() => {
+    return studentSchedules.filter((ss) => !ss.directorApproved).length;
+  }, [studentSchedules]);
+
+  // Total candidates count
+  const totalCandidatesCount = students.length + applicants.length;
+
+  // Pipeline distribution count
+  const pipelineCounts = useMemo(() => {
+    const counts: Record<string, number> = {
+      APPLICANT: 0,
+      DOCUMENT_VERIFICATION: 0,
+      FOR_INTERVIEW: 0,
+      FOR_ASSESSMENT: 0,
+      COR_PAYMENT_PENDING: 0,
+      ENROLLED: 0,
+      GRADUATED: 0,
+    };
+    [...students, ...applicants].forEach((u) => {
+      const status = u.enrollmentStatus || "APPLICANT";
+      if (counts[status] !== undefined) {
+        counts[status]++;
+      } else {
+        counts.APPLICANT++;
+      }
+    });
+    return counts;
+  }, [students, applicants]);
+
+  // Candidates ready for audit (Enrolled and have substantial credits)
+  const auditReadyCandidates = useMemo(() => {
+    return students.filter((s) => {
+      const studentAss = assessments.filter((a) => a.studentId === s.id && a.status === "CREDITED");
+      return studentAss.length >= 5 || s.enrollmentStatus === "ENROLLED";
+    });
+  }, [students, assessments]);
+
+  // Lecture / Lab units parser
+  const parseLecLab = (c: Course) => {
+    const total = c.units || 0;
+    if (c.unitsDisplay && c.unitsDisplay.includes("/")) {
+      const parts = c.unitsDisplay.split("/");
+      const lec = parseFloat(parts[0]) || 0;
+      const lab = parseFloat(parts[1]) || 0;
+      return { lec, lab, total };
+    }
+    return { lec: total, lab: 0, total };
+  };
+
+  // Program total lecture and lab hours
+  const programLecLabTotals = useMemo(() => {
+    let totalLec = 0;
+    let totalLab = 0;
+    let totalUnits = 0;
+    programCourses.forEach((c) => {
+      const { lec, lab, total } = parseLecLab(c);
+      totalLec += lec;
+      totalLab += lab;
+      totalUnits += total;
+    });
+    return { totalLec, totalLab, totalUnits };
+  }, [programCourses]);
+
+  // Filtered Program Courses for Table View
+  const filteredProgramCourses = useMemo(() => {
+    return programCourses.filter((c) => {
+      const matchesSearch =
+        c.code.toLowerCase().includes(curriculumSearch.toLowerCase()) ||
+        c.title.toLowerCase().includes(curriculumSearch.toLowerCase());
+      const matchesYear = curriculumYearFilter === "ALL" || c.yearLevel === curriculumYearFilter;
+      const matchesSem = curriculumSemesterFilter === "ALL" || c.semester === curriculumSemesterFilter;
+
+      let matchesType = true;
+      if (curriculumTypeFilter === "WITH_PREREQ") {
+        matchesType = !!(c.prerequisiteCourseId || c.prerequisiteText);
+      } else if (curriculumTypeFilter === "LAB") {
+        matchesType = parseLecLab(c).lab > 0;
+      } else if (curriculumTypeFilter === "TERMINAL") {
+        const hasDependents = courses.some((d) => d.prerequisiteCourseId === c.id);
+        matchesType = !hasDependents;
+      }
+
+      return matchesSearch && matchesYear && matchesSem && matchesType;
+    });
+  }, [
+    programCourses,
+    curriculumSearch,
+    curriculumYearFilter,
+    curriculumSemesterFilter,
+    curriculumTypeFilter,
+    courses,
+  ]);
+
   return (
     <div className="space-y-6">
-      {/* Top Banner */}
-      <div className="rounded-2xl psu-gradient p-6 text-white shadow-lg relative overflow-hidden">
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
+      {/* Top Directorate Banner */}
+      <div className="rounded-2xl psu-gradient p-6 text-white shadow-xl relative overflow-hidden">
+        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div>
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/30 text-amber-300 text-xs font-semibold mb-2">
-              <img src="/palsu-logo.png" alt="PalSU" className="w-4 h-4 object-contain" />
-              <span>Office of the ETEEAP University Director</span>
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 text-xs font-black mb-2 shadow-inner">
+              <img src="/palsu-logo.png" alt="PalSU" className="w-4 h-4 object-contain drop-shadow" />
+              <span>Office of the University ETEEAP Director • Palawan State University</span>
             </div>
             <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight">
-              ETEEAP Academic & Accreditation Directorate
+              ETEEAP Academic Governance &amp; Executive Directorate
             </h1>
-            <p className="text-blue-100/80 text-sm mt-1 max-w-2xl">
-              Curriculum configuration, prerequisite chains, class schedule management, prior-learning assessment evaluations, two-key schedule approvals, and graduation clearance audits.
+            <p className="text-blue-100/90 text-xs md:text-sm mt-1 max-w-2xl leading-relaxed">
+              Executive authority for curricular accreditation, BOR Resolution 62 compliance, Two-Key schedule admissions, prior learning evaluation, and institutional graduation audit clearance.
             </p>
           </div>
 
@@ -666,14 +998,14 @@ export default function DirectorDashboardPage() {
                 setCourseTargetProgramId(selectedProgramId);
                 setShowAddCourseModal(true);
               }}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs font-bold transition-colors"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 text-white text-xs font-bold transition-all shadow-sm"
             >
               <Plus className="w-4 h-4" />
               <span>Add Course</span>
             </button>
             <button
               onClick={() => setShowAddScheduleModal(true)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-900 text-xs font-bold shadow-md transition-all hover:scale-105"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold shadow-md transition-all hover:scale-105"
             >
               <Clock className="w-4 h-4" />
               <span>Open Schedule</span>
@@ -682,40 +1014,37 @@ export default function DirectorDashboardPage() {
         </div>
       </div>
 
-      {/* Feedback Toast */}
+      {/* Global Feedback Alert Toast */}
       {feedback && (
         <div
-          className={`flex items-center justify-between p-4 rounded-xl text-sm font-medium border ${
+          className={`flex items-center justify-between p-4 rounded-xl text-sm font-semibold border shadow-sm transition-all ${
             feedback.type === "success"
               ? "bg-emerald-50 text-emerald-900 border-emerald-200"
               : "bg-rose-50 text-rose-900 border-rose-200"
           }`}
         >
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2.5">
             {feedback.type === "success" ? (
-              <CheckCircle2 className="w-5 h-5 text-emerald-600" />
+              <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
             ) : (
-              <AlertCircle className="w-5 h-5 text-rose-600" />
+              <AlertCircle className="w-5 h-5 text-rose-600 shrink-0" />
             )}
             <span>{feedback.msg}</span>
           </div>
           <button
             onClick={() => setFeedback(null)}
-            className="text-slate-400 hover:text-slate-600 text-xs font-bold"
+            className="text-slate-400 hover:text-slate-600 text-xs font-bold ml-4"
           >
             Dismiss
           </button>
         </div>
       )}
 
-      {/* Live Notification Alert for New Applicants */}
+      {/* Live Alert for Pending Applicant Setup */}
       {pendingApplicantsCount > 0 && (
         <div
-          onClick={() => {
-            setActiveTab("applicants");
-            window.location.hash = "applicants";
-          }}
-          className="cursor-pointer p-4 rounded-2xl bg-amber-50 border-2 border-amber-300 shadow-md hover:bg-amber-100/90 transition-all flex items-center justify-between group"
+          onClick={() => handleTabSwitch("applicants")}
+          className="cursor-pointer p-4 rounded-2xl bg-amber-50 border-2 border-amber-300 shadow-sm hover:bg-amber-100/90 transition-all flex items-center justify-between group"
         >
           <div className="flex items-center gap-3.5">
             <div className="w-10 h-10 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center font-black animate-bounce shadow-sm shrink-0">
@@ -724,57 +1053,485 @@ export default function DirectorDashboardPage() {
             <div>
               <div className="flex items-center gap-2">
                 <span className="font-extrabold text-sm text-slate-900">
-                  Notification: {pendingApplicantsCount} New Candidate Application{pendingApplicantsCount > 1 ? "s" : ""} Pending Review
+                  Institutional Intake Alert: {pendingApplicantsCount} Candidate Application{pendingApplicantsCount > 1 ? "s" : ""} Pending Review
                 </span>
                 <span className="bg-amber-500 text-slate-950 text-[10px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider">
-                  Password Required
+                  Password Setup Required
                 </span>
               </div>
               <p className="text-xs text-slate-600 mt-0.5">
-                Click here to open the New Applicants dashboard, review the official submitted application form, approve the candidate, and establish their portal password.
+                Review submitted application forms, endorse eligibility, and activate student portal access credentials.
               </p>
             </div>
           </div>
           <div className="flex items-center gap-1.5 text-xs font-bold text-amber-900 group-hover:translate-x-1.5 transition-transform shrink-0 pl-2">
-            <span>Review &amp; Set Password</span>
+            <span>Review Applications</span>
             <ArrowRight className="w-4 h-4" />
           </div>
         </div>
       )}
 
-      {/* TAB 1: Curriculum & Prerequisites */}
+      {/* Sleek Tab Navigation Bar with Active Badges */}
+      <div className="flex items-center gap-1.5 p-1.5 rounded-2xl bg-slate-900 text-white shadow-lg border border-slate-800 overflow-x-auto scrollbar-none">
+        <button
+          onClick={() => handleTabSwitch("overview")}
+          className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all shrink-0 ${
+            activeTab === "overview"
+              ? "bg-blue-600 text-white shadow-md shadow-blue-500/20"
+              : "text-slate-300 hover:text-white hover:bg-slate-800"
+          }`}
+        >
+          <LayoutDashboard className="w-4 h-4" />
+          <span>Executive Overview</span>
+        </button>
+
+        <button
+          onClick={() => handleTabSwitch("approvals")}
+          className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all shrink-0 ${
+            activeTab === "approvals"
+              ? "bg-blue-600 text-white shadow-md shadow-blue-500/20"
+              : "text-slate-300 hover:text-white hover:bg-slate-800"
+          }`}
+        >
+          <KeyRound className="w-4 h-4 text-amber-400" />
+          <span>Two-Key Approvals</span>
+          {pendingKey1Count > 0 && (
+            <span className="px-1.5 py-0.5 rounded-full text-[10px] font-black bg-amber-400 text-slate-950">
+              {pendingKey1Count}
+            </span>
+          )}
+        </button>
+
+        <button
+          onClick={() => handleTabSwitch("curriculum")}
+          className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all shrink-0 ${
+            activeTab === "curriculum"
+              ? "bg-blue-600 text-white shadow-md shadow-blue-500/20"
+              : "text-slate-300 hover:text-white hover:bg-slate-800"
+          }`}
+        >
+          <GraduationCap className="w-4 h-4 text-emerald-400" />
+          <span>Curriculum &amp; Prerequisites</span>
+          <span className="px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-950 text-emerald-300 border border-emerald-800">
+            BOR 62
+          </span>
+        </button>
+
+        <button
+          onClick={() => handleTabSwitch("assessments")}
+          className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all shrink-0 ${
+            activeTab === "assessments"
+              ? "bg-blue-600 text-white shadow-md shadow-blue-500/20"
+              : "text-slate-300 hover:text-white hover:bg-slate-800"
+          }`}
+        >
+          <Award className="w-4 h-4 text-purple-400" />
+          <span>Prior Learning Review</span>
+        </button>
+
+        <button
+          onClick={() => handleTabSwitch("audit")}
+          className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all shrink-0 ${
+            activeTab === "audit"
+              ? "bg-blue-600 text-white shadow-md shadow-blue-500/20"
+              : "text-slate-300 hover:text-white hover:bg-slate-800"
+          }`}
+        >
+          <ClipboardList className="w-4 h-4 text-blue-400" />
+          <span>Graduation Clearance Audit</span>
+        </button>
+
+        <button
+          onClick={() => handleTabSwitch("blocks")}
+          className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all shrink-0 ${
+            activeTab === "blocks"
+              ? "bg-blue-600 text-white shadow-md shadow-blue-500/20"
+              : "text-slate-300 hover:text-white hover:bg-slate-800"
+          }`}
+        >
+          <Calendar className="w-4 h-4" />
+          <span>Modular Blocks</span>
+        </button>
+
+        <button
+          onClick={() => handleTabSwitch("schedules")}
+          className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all shrink-0 ${
+            activeTab === "schedules"
+              ? "bg-blue-600 text-white shadow-md shadow-blue-500/20"
+              : "text-slate-300 hover:text-white hover:bg-slate-800"
+          }`}
+        >
+          <Clock className="w-4 h-4" />
+          <span>Class Schedules</span>
+        </button>
+
+        <button
+          onClick={() => handleTabSwitch("applicants")}
+          className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all shrink-0 ${
+            activeTab === "applicants"
+              ? "bg-blue-600 text-white shadow-md shadow-blue-500/20"
+              : "text-slate-300 hover:text-white hover:bg-slate-800"
+          }`}
+        >
+          <UserPlus className="w-4 h-4" />
+          <span>New Applicants</span>
+          {pendingApplicantsCount > 0 && (
+            <span className="px-1.5 py-0.5 rounded-full text-[10px] font-black bg-amber-400 text-slate-950 animate-pulse">
+              {pendingApplicantsCount}
+            </span>
+          )}
+        </button>
+
+        <button
+          onClick={() => handleTabSwitch("interviews")}
+          className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all shrink-0 ${
+            activeTab === "interviews"
+              ? "bg-blue-600 text-white shadow-md shadow-blue-500/20"
+              : "text-slate-300 hover:text-white hover:bg-slate-800"
+          }`}
+        >
+          <Users className="w-4 h-4" />
+          <span>Candidate Interviews</span>
+        </button>
+      </div>
+
+      {/* =========================================================================
+          TAB 1: EXECUTIVE OVERVIEW & KPI GOVERNANCE COMMAND CENTER
+      ========================================================================= */}
+      {activeTab === "overview" && (
+        <div id="overview" className="space-y-6 scroll-mt-20">
+          {/* Executive KPI Metric Tiles */}
+          <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+            <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-1">
+              <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">
+                Total Candidates
+              </span>
+              <div className="text-3xl font-black text-slate-900">{totalCandidatesCount}</div>
+              <p className="text-[11px] text-slate-500">
+                {students.length} active students • {applicants.length} applicants
+              </p>
+            </div>
+
+            <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-1">
+              <span className="text-[11px] font-bold text-blue-900 uppercase tracking-wider block">
+                Active Admissions Pipeline
+              </span>
+              <div className="text-3xl font-black text-blue-900">
+                {pipelineCounts.APPLICANT +
+                  pipelineCounts.DOCUMENT_VERIFICATION +
+                  pipelineCounts.FOR_INTERVIEW +
+                  pipelineCounts.FOR_ASSESSMENT +
+                  pipelineCounts.COR_PAYMENT_PENDING}
+              </div>
+              <p className="text-[11px] text-slate-500">Across 5 intake stages</p>
+            </div>
+
+            <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-1">
+              <span className="text-[11px] font-bold text-emerald-800 uppercase tracking-wider block">
+                Official Curricula
+              </span>
+              <div className="text-3xl font-black text-emerald-800">5 Programs</div>
+              <p className="text-[11px] text-emerald-700 font-semibold">100% BOR Res 62 Compliant</p>
+            </div>
+
+            <div
+              onClick={() => handleTabSwitch("approvals")}
+              className="p-5 rounded-2xl bg-amber-50 border-2 border-amber-300 shadow-sm space-y-1 cursor-pointer hover:bg-amber-100/80 transition-all group"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold text-amber-900 uppercase tracking-wider block">
+                  Pending Key 1
+                </span>
+                <KeyRound className="w-4 h-4 text-amber-600 group-hover:scale-110 transition-transform" />
+              </div>
+              <div className="text-3xl font-black text-amber-900">{pendingKey1Count}</div>
+              <p className="text-[11px] text-amber-800 font-bold flex items-center gap-1">
+                <span>Requires Director Key</span>
+                <ArrowRight className="w-3 h-3" />
+              </p>
+            </div>
+
+            <div
+              onClick={() => handleTabSwitch("audit")}
+              className="p-5 rounded-2xl bg-purple-50 border-2 border-purple-200 shadow-sm space-y-1 cursor-pointer hover:bg-purple-100/80 transition-all group"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold text-purple-900 uppercase tracking-wider block">
+                  Graduation Ready Audit
+                </span>
+                <ClipboardList className="w-4 h-4 text-purple-600 group-hover:scale-110 transition-transform" />
+              </div>
+              <div className="text-3xl font-black text-purple-950">{auditReadyCandidates.length}</div>
+              <p className="text-[11px] text-purple-800 font-bold flex items-center gap-1">
+                <span>Auditable candidates</span>
+                <ArrowRight className="w-3 h-3" />
+              </p>
+            </div>
+          </div>
+
+          {/* Official PalSU Curricula Coverage Cards (5 Official Programs) */}
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
+                  <GraduationCap className="w-5 h-5 text-blue-900" />
+                  <span>Curricular Governance Across the 5 Official PalSU Curricula</span>
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Enforcing Board of Regents Resolution No. 62, Series of 2019 and CHED CMO Curricular Standards.
+                </p>
+              </div>
+              <button
+                onClick={() => handleTabSwitch("curriculum")}
+                className="text-xs font-bold text-blue-700 hover:text-blue-900 flex items-center gap-1"
+              >
+                <span>Curriculum Builder</span>
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
+              {Object.entries(PALSU_OFFICIAL_CURRICULA).map(([code, meta]) => {
+                const prog = programs.find((p) => p.code === code);
+                const progCoursesList = courses.filter((c) => c.programId === prog?.id);
+                const enrolledInProg = students.filter((s) => s.programId === prog?.id).length;
+
+                return (
+                  <div
+                    key={code}
+                    className="p-4 rounded-2xl bg-white border border-slate-200 shadow-xs hover:border-blue-400 transition-all flex flex-col justify-between space-y-3"
+                  >
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <span className="font-black text-blue-950 text-sm">{code}</span>
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-blue-100 text-blue-900 border border-blue-200">
+                          {meta.units} Units
+                        </span>
+                      </div>
+                      <h4 className="text-xs font-extrabold text-slate-800 line-clamp-1">{meta.major}</h4>
+                      <p className="text-[10px] text-slate-500 font-mono">{meta.docRef}</p>
+                    </div>
+
+                    <div className="pt-2 border-t border-slate-100 space-y-1.5 text-[11px]">
+                      <div className="flex justify-between text-slate-600">
+                        <span>Courses Catalogued:</span>
+                        <span className="font-bold text-slate-900">{progCoursesList.length}</span>
+                      </div>
+                      <div className="flex justify-between text-slate-600">
+                        <span>Enrolled Candidates:</span>
+                        <span className="font-bold text-blue-900">{enrolledInProg}</span>
+                      </div>
+                      <button
+                        onClick={() => {
+                          if (prog) setSelectedProgramId(prog.id);
+                          handleTabSwitch("curriculum");
+                        }}
+                        className="w-full mt-2 py-1.5 rounded-lg bg-slate-100 hover:bg-blue-50 text-slate-800 hover:text-blue-900 text-xs font-bold transition-colors flex items-center justify-center gap-1"
+                      >
+                        <span>Inspect Matrix</span>
+                        <ArrowRight className="w-3 h-3" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Admission Pipeline Stage Flow */}
+          <div className="p-6 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="font-extrabold text-slate-900 text-sm">
+                  Active Admissions Pipeline &amp; Candidate Funnel
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Real-time candidate progression through the official 7-stage institutional workflow.
+                </p>
+              </div>
+              <span className="text-xs font-bold text-slate-600">
+                Total in Process: {totalCandidatesCount} Candidates
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-7 gap-2 text-center text-xs">
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <span className="text-[10px] uppercase font-bold text-slate-400 block">Stage 1</span>
+                <span className="text-base font-black text-slate-800">{pipelineCounts.APPLICANT}</span>
+                <span className="text-[10px] text-slate-600 block mt-0.5">Intake</span>
+              </div>
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <span className="text-[10px] uppercase font-bold text-slate-400 block">Stage 2</span>
+                <span className="text-base font-black text-amber-700">{pipelineCounts.DOCUMENT_VERIFICATION}</span>
+                <span className="text-[10px] text-slate-600 block mt-0.5">CHED 10-Pt</span>
+              </div>
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <span className="text-[10px] uppercase font-bold text-slate-400 block">Stage 3</span>
+                <span className="text-base font-black text-blue-700">{pipelineCounts.FOR_INTERVIEW}</span>
+                <span className="text-[10px] text-slate-600 block mt-0.5">Interview</span>
+              </div>
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <span className="text-[10px] uppercase font-bold text-slate-400 block">Stage 4</span>
+                <span className="text-base font-black text-purple-700">{pipelineCounts.FOR_ASSESSMENT}</span>
+                <span className="text-[10px] text-slate-600 block mt-0.5">Evaluation</span>
+              </div>
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <span className="text-[10px] uppercase font-bold text-slate-400 block">Stage 5</span>
+                <span className="text-base font-black text-indigo-700">{pipelineCounts.COR_PAYMENT_PENDING}</span>
+                <span className="text-[10px] text-slate-600 block mt-0.5">COR Billing</span>
+              </div>
+              <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200">
+                <span className="text-[10px] uppercase font-bold text-emerald-600 block">Stage 6</span>
+                <span className="text-base font-black text-emerald-800">{pipelineCounts.ENROLLED}</span>
+                <span className="text-[10px] text-emerald-700 font-bold block mt-0.5">Enrolled</span>
+              </div>
+              <div className="p-3 rounded-xl bg-blue-900 text-white">
+                <span className="text-[10px] uppercase font-bold text-blue-200 block">Stage 7</span>
+                <span className="text-base font-black text-white">{pipelineCounts.GRADUATED}</span>
+                <span className="text-[10px] text-blue-100 font-bold block mt-0.5">Graduated</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Quick Action Shortcuts Command Desk */}
+          <div className="p-6 rounded-2xl bg-gradient-to-r from-slate-900 to-blue-950 text-white shadow-lg space-y-4">
+            <div>
+              <h3 className="font-extrabold text-base text-white">
+                Director Governance Command Actions
+              </h3>
+              <p className="text-xs text-blue-200/80">
+                Instant shortcuts to key academic and regulatory executive workflows.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
+              <button
+                onClick={() => handleTabSwitch("approvals")}
+                className="p-3.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-left transition-all hover:-translate-y-0.5 space-y-1"
+              >
+                <div className="flex items-center justify-between text-amber-300">
+                  <KeyRound className="w-5 h-5" />
+                  <span className="text-xs font-black">{pendingKey1Count} Pending</span>
+                </div>
+                <div className="font-bold text-sm text-white">Two-Key Approvals</div>
+                <p className="text-[11px] text-blue-200/70">Batch or grant Director Key 1</p>
+              </button>
+
+              <button
+                onClick={() => handleTabSwitch("assessments")}
+                className="p-3.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-left transition-all hover:-translate-y-0.5 space-y-1"
+              >
+                <div className="flex items-center justify-between text-purple-300">
+                  <Award className="w-5 h-5" />
+                  <span className="text-xs font-black">Accreditation</span>
+                </div>
+                <div className="font-bold text-sm text-white">Prior Learning Review</div>
+                <p className="text-[11px] text-blue-200/70">Accredit work portfolio &amp; TOR</p>
+              </button>
+
+              <button
+                onClick={() => handleTabSwitch("audit")}
+                className="p-3.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-left transition-all hover:-translate-y-0.5 space-y-1"
+              >
+                <div className="flex items-center justify-between text-emerald-300">
+                  <ClipboardList className="w-5 h-5" />
+                  <span className="text-xs font-black">Clearance</span>
+                </div>
+                <div className="font-bold text-sm text-white">Graduation Audit Engine</div>
+                <p className="text-[11px] text-blue-200/70">Print official clearance certificate</p>
+              </button>
+
+              <button
+                onClick={() => handleTabSwitch("curriculum")}
+                className="p-3.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-left transition-all hover:-translate-y-0.5 space-y-1"
+              >
+                <div className="flex items-center justify-between text-blue-300">
+                  <GitBranch className="w-5 h-5" />
+                  <span className="text-xs font-black">Graph Tree</span>
+                </div>
+                <div className="font-bold text-sm text-white">Prerequisite Builder</div>
+                <p className="text-[11px] text-blue-200/70">Visual dependency tracks</p>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* =========================================================================
+          TAB 2: TWO-KEY ADMISSIONS MANAGER (KEY 1 DIRECTOR CLEARANCE)
+      ========================================================================= */}
+      {activeTab === "approvals" && (
+        <div id="approvals" className="space-y-6 scroll-mt-20">
+          <TwoKeyAdmissionsManager
+            studentSchedules={studentSchedules}
+            students={students}
+            courses={courses}
+            assessments={assessments}
+            onToggleDirectorKey={handleToggleDirectorKey}
+            onBatchToggleDirectorKey={handleBatchToggleDirectorKey}
+          />
+        </div>
+      )}
+
+      {/* =========================================================================
+          TAB 3: CURRICULUM & PREREQUISITE MATRIX BUILDER (BOR RESOLUTION 62)
+      ========================================================================= */}
       {activeTab === "curriculum" && (
         <div id="curriculum" className="space-y-6 scroll-mt-20">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-xl border border-slate-200">
+          {/* Degree Program Selector & View Mode Switch */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-4 rounded-2xl border border-slate-200">
             <div>
-              <label className="text-xs font-bold uppercase tracking-wider text-slate-500 block mb-1">
-                Select Degree Program
+              <label className="text-[11px] font-black uppercase tracking-wider text-slate-500 block mb-1">
+                Select Degree Program (5 Official PalSU Tracks)
               </label>
-              <div className="flex items-center gap-2">
-                <select
-                  value={selectedProgramId}
-                  onChange={(e) => setSelectedProgramId(e.target.value)}
-                  className="px-3 py-2 rounded-lg border border-slate-300 font-semibold text-sm text-slate-900 bg-white focus:ring-2 focus:ring-blue-500"
-                >
-                  {programs.map((p) => {
-                    const pCourses = courses.filter((c) => c.programId === p.id);
-                    const unitsCount = pCourses.length > 0
+              <select
+                value={selectedProgramId}
+                onChange={(e) => setSelectedProgramId(e.target.value)}
+                className="px-3.5 py-2 rounded-xl border border-slate-300 font-extrabold text-sm text-blue-950 bg-white focus:ring-2 focus:ring-blue-500 w-full sm:w-auto"
+              >
+                {programs.map((p) => {
+                  const pCourses = courses.filter((c) => c.programId === p.id);
+                  const unitsCount =
+                    pCourses.length > 0
                       ? pCourses.reduce((sum, c) => sum + (c.units || 0), 0)
                       : p.totalUnits;
-                    return (
-                      <option key={p.id} value={p.id}>
-                        {p.code} — {p.title} ({unitsCount} Units)
-                      </option>
-                    );
-                  })}
-                </select>
-              </div>
+                  return (
+                    <option key={p.id} value={p.id}>
+                      {p.code} — {p.title} ({unitsCount} Units)
+                    </option>
+                  );
+                })}
+              </select>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center p-1 rounded-xl bg-slate-100 border border-slate-200 text-xs font-bold">
+                <button
+                  onClick={() => setCurriculumViewMode("TABLE")}
+                  className={`px-3 py-1.5 rounded-lg transition-all ${
+                    curriculumViewMode === "TABLE"
+                      ? "bg-white text-slate-900 shadow-xs"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  Matrix Table
+                </button>
+                <button
+                  onClick={() => setCurriculumViewMode("GRAPH")}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-all ${
+                    curriculumViewMode === "GRAPH"
+                      ? "bg-blue-900 text-white shadow-xs"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  <GitBranch className="w-3.5 h-3.5" />
+                  <span>Dependency Graph</span>
+                </button>
+              </div>
+
               <button
                 onClick={() => setShowAddProgramModal(true)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold self-start sm:self-auto shadow-sm"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shadow-sm"
               >
                 <FolderPlus className="w-4 h-4" />
                 <span>Add Program</span>
@@ -784,336 +1541,225 @@ export default function DirectorDashboardPage() {
                   setCourseTargetProgramId(selectedProgramId);
                   setShowAddCourseModal(true);
                 }}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-900 hover:bg-blue-800 text-white text-xs font-semibold self-start sm:self-auto shadow-sm"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold shadow-sm"
               >
                 <Plus className="w-4 h-4" />
-                <span>Add Course to Program</span>
+                <span>Add Course</span>
               </button>
             </div>
           </div>
 
-          {/* Program Overview Banner */}
+          {/* Official BOR Resolution 62 Regulatory Compliance Banner */}
           {selectedProgram && (
-            <div className="rounded-xl border border-blue-200 bg-gradient-to-r from-blue-50/70 to-indigo-50/40 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <span className="font-extrabold text-sm text-blue-950">{selectedProgram.code}</span>
-                  <span className="text-slate-400">•</span>
-                  <span className="font-bold text-slate-800">{selectedProgram.title}</span>
+            <div className="rounded-2xl border border-blue-200 bg-gradient-to-r from-blue-50/80 to-indigo-50/40 p-5 space-y-4">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-black text-lg text-blue-950">{selectedProgram.code}</span>
+                    <span className="text-slate-300">•</span>
+                    <span className="font-extrabold text-slate-800 text-sm">{selectedProgram.title}</span>
+                  </div>
+                  <p className="text-xs text-slate-600">
+                    Authority:{" "}
+                    <strong>
+                      {PALSU_OFFICIAL_CURRICULA[selectedProgram.code]?.borRes || "BOR Resolution No. 62, Series of 2019"}
+                    </strong>{" "}
+                    • Ref:{" "}
+                    <code className="font-mono font-bold text-blue-900">
+                      {PALSU_OFFICIAL_CURRICULA[selectedProgram.code]?.docRef || "PSU-CIM-CUR"}
+                    </code>{" "}
+                    • Compliance:{" "}
+                    <span className="font-semibold">
+                      {PALSU_OFFICIAL_CURRICULA[selectedProgram.code]?.chedCMO || "CHED CMO Accredited"}
+                    </span>
+                  </p>
                 </div>
-                {selectedProgram.description && (
-                  <p className="text-slate-600 italic text-[11px]">{selectedProgram.description}</p>
-                )}
-              </div>
-              <div className="flex items-center gap-3">
-                <span className="px-2.5 py-1 rounded-full bg-white border border-blue-200 text-blue-900 font-bold">
-                  {programCourses.reduce((sum, c) => sum + (c.units || 0), 0) || selectedProgram.totalUnits} Units Required
-                </span>
-                <span className="px-2.5 py-1 rounded-full bg-white border border-slate-200 text-slate-700 font-bold">
-                  {programCourses.length} Courses Defined
-                </span>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="px-3 py-1 rounded-full bg-white border border-blue-200 text-blue-900 text-xs font-black shadow-xs">
+                    {programLecLabTotals.totalUnits || selectedProgram.totalUnits} Units Required
+                  </span>
+                  <span className="px-3 py-1 rounded-full bg-white border border-purple-200 text-purple-900 text-xs font-black shadow-xs">
+                    {programLecLabTotals.totalLec} Lec / {programLecLabTotals.totalLab} Lab Units
+                  </span>
+                  <span className="px-3 py-1 rounded-full bg-emerald-100 border border-emerald-300 text-emerald-900 text-xs font-bold flex items-center gap-1 shadow-xs">
+                    <BadgeCheck className="w-4 h-4 text-emerald-600" />
+                    <span>CHED Deputized</span>
+                  </span>
+                </div>
               </div>
             </div>
           )}
 
-          {/* Courses Table with Prerequisite Badges */}
-          <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-            <div className="p-4 border-b border-slate-200 bg-slate-50/50 flex justify-between items-center">
-              <h3 className="font-bold text-sm text-slate-900">
-                Curriculum Matrix for {selectedProgram?.code} ({programCourses.length} Subjects)
-              </h3>
-              <span className="text-xs font-bold px-2.5 py-1 rounded bg-blue-100 text-blue-800 border border-blue-200">
-                Required Units: {programCourses.reduce((sum, c) => sum + (c.units || 0), 0) || selectedProgram?.totalUnits}
-              </span>
-            </div>
+          {/* Sub-view: Visual Graph vs Table Matrix */}
+          {curriculumViewMode === "GRAPH" ? (
+            <PrerequisiteGraphView
+              program={selectedProgram || null}
+              courses={programCourses}
+              allCourses={courses}
+              onUpdatePrerequisite={handleUpdateCoursePrerequisite}
+            />
+          ) : (
+            <div className="space-y-4">
+              {/* Table Search & Filters Bar */}
+              <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-xl bg-white border border-slate-200 text-xs">
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="relative">
+                    <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      placeholder="Search subject code or title..."
+                      value={curriculumSearch}
+                      onChange={(e) => setCurriculumSearch(e.target.value)}
+                      className="pl-9 pr-3 py-1.5 rounded-lg border border-slate-300 font-medium focus:ring-2 focus:ring-blue-500 w-52"
+                    />
+                  </div>
 
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="bg-slate-50 text-xs font-semibold text-slate-500 uppercase tracking-wider border-b border-slate-200">
-                  <tr>
-                    <th className="px-4 py-3">Course Code</th>
-                    <th className="px-4 py-3">Subject Title</th>
-                    <th className="px-4 py-3">Units</th>
-                    <th className="px-4 py-3">Enforced Prerequisite</th>
-                    <th className="px-4 py-3">Dependent Courses</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {programCourses.map((c) => {
-                    const prereq = courses.find((p) => p.id === c.prerequisiteCourseId);
-                    const dependents = courses.filter((d) => d.prerequisiteCourseId === c.id);
+                  <select
+                    value={curriculumYearFilter}
+                    onChange={(e) => setCurriculumYearFilter(e.target.value)}
+                    className="px-2.5 py-1.5 rounded-lg border border-slate-300 font-semibold bg-white"
+                  >
+                    <option value="ALL">All Year Levels</option>
+                    <option value="First Year">First Year</option>
+                    <option value="Second Year">Second Year</option>
+                    <option value="Third Year">Third Year</option>
+                    <option value="Fourth Year">Fourth Year</option>
+                    {selectedProgram?.code === "BSPetE" && <option value="Fifth Year">Fifth Year</option>}
+                  </select>
 
-                    return (
-                      <tr key={c.id} className="hover:bg-slate-50/70 transition-colors">
-                        <td className="px-4 py-3 font-bold text-blue-900">
-                          <div>{c.code}</div>
-                          {(c.yearLevel || c.semester) && (
-                            <span className="text-[10px] font-medium text-slate-400 block">
-                              {[c.yearLevel, c.semester].filter(Boolean).join(" • ")}
-                            </span>
-                          )}
-                        </td>
-                        <td className="px-4 py-3 font-medium text-slate-800">
-                          {c.title}
+                  <select
+                    value={curriculumSemesterFilter}
+                    onChange={(e) => setCurriculumSemesterFilter(e.target.value)}
+                    className="px-2.5 py-1.5 rounded-lg border border-slate-300 font-semibold bg-white"
+                  >
+                    <option value="ALL">All Semesters</option>
+                    <option value="First Semester">First Semester</option>
+                    <option value="Second Semester">Second Semester</option>
+                  </select>
+
+                  <select
+                    value={curriculumTypeFilter}
+                    onChange={(e) => setCurriculumTypeFilter(e.target.value as any)}
+                    className="px-2.5 py-1.5 rounded-lg border border-slate-300 font-semibold bg-white"
+                  >
+                    <option value="ALL">All Course Types</option>
+                    <option value="WITH_PREREQ">Has Prerequisite</option>
+                    <option value="LAB">Has Laboratory Units</option>
+                    <option value="TERMINAL">Terminal Courses</option>
+                  </select>
+                </div>
+
+                <span className="font-extrabold text-slate-700">
+                  Showing {filteredProgramCourses.length} of {programCourses.length} Subjects
+                </span>
+              </div>
+
+              {/* Course Matrix Table */}
+              <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-sm">
+                    <thead className="bg-slate-50 text-[11px] font-bold text-slate-500 uppercase tracking-wider border-b border-slate-200">
+                      <tr>
+                        <th className="px-4 py-3">Course Code &amp; Term</th>
+                        <th className="px-4 py-3">Subject Title</th>
+                        <th className="px-4 py-3">Lecture / Lab Breakdown</th>
+                        <th className="px-4 py-3">Enforced Prerequisite</th>
+                        <th className="px-4 py-3">Dependent Unlocked Tracks</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {filteredProgramCourses.map((c) => {
+                        const prereq = courses.find((p) => p.id === c.prerequisiteCourseId);
+                        const dependents = courses.filter((d) => d.prerequisiteCourseId === c.id);
+                        const { lec, lab, total } = parseLecLab(c);
+
+                        return (
+                          <tr key={c.id} className="hover:bg-slate-50/70 transition-colors">
+                            <td className="px-4 py-3">
+                              <span className="font-black text-blue-900 text-sm">{c.code}</span>
+                              <span className="text-[11px] text-slate-400 block font-medium">
+                                {[c.yearLevel, c.semester].filter(Boolean).join(" • ")}
+                              </span>
+                            </td>
+                            <td className="px-4 py-3 font-semibold text-slate-800">{c.title}</td>
+                            <td className="px-4 py-3">
+                              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-800 text-xs font-bold">
+                                <span>{total} Units</span>
+                                <span className="text-slate-400">•</span>
+                                <span className="text-[11px] text-slate-600">
+                                  {lab > 0 ? `${lec} Lec / ${lab} Lab` : `${lec} Lec / 0 Lab`}
+                                </span>
+                              </div>
+                            </td>
+                            <td className="px-4 py-3">
+                              {prereq || c.prerequisiteText ? (
+                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-black bg-amber-100 text-amber-900 border border-amber-300">
+                                  <span>Prereq: {c.prerequisiteText || prereq?.code}</span>
+                                </span>
+                              ) : (
+                                <span className="text-xs text-slate-400 italic">None (Entry Level)</span>
+                              )}
+                            </td>
+                            <td className="px-4 py-3">
+                              {dependents.length > 0 ? (
+                                <div className="flex flex-wrap gap-1">
+                                  {dependents.map((dep) => (
+                                    <span
+                                      key={dep.id}
+                                      className="px-2 py-0.5 bg-blue-50 text-blue-800 rounded border border-blue-200 text-[11px] font-bold"
+                                    >
+                                      {dep.code}
+                                    </span>
+                                  ))}
+                                </div>
+                              ) : (
+                                <span className="text-xs text-slate-400">Terminal Subject</span>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                    <tfoot className="bg-slate-50 border-t-2 border-slate-200 font-bold text-xs text-slate-800">
+                      <tr>
+                        <td colSpan={2} className="px-4 py-3 text-right uppercase tracking-wider text-[11px] text-slate-600">
+                          Total Curriculum Credit Units:
                         </td>
                         <td className="px-4 py-3">
-                          <span className="inline-block px-2 py-0.5 rounded text-xs font-semibold bg-slate-100 text-slate-700">
-                            {c.unitsDisplay ? `${c.units} Units (${c.unitsDisplay})` : `${c.units} Units`}
+                          <span className="px-2.5 py-1 rounded-md bg-blue-900 text-white font-black text-xs">
+                            {programLecLabTotals.totalUnits} Units ({programLecLabTotals.totalLec}L / {programLecLabTotals.totalLab}Lab)
                           </span>
                         </td>
-                        <td className="px-4 py-3">
-                          {prereq || c.prerequisiteText ? (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-300">
-                              <span>Prereq: {c.prerequisiteText || prereq?.code}</span>
-                            </span>
-                          ) : (
-                            <span className="text-xs text-slate-400 italic">None (Entry Level)</span>
-                          )}
-                        </td>
-                        <td className="px-4 py-3 text-xs text-slate-600">
-                          {dependents.length > 0 ? (
-                            <div className="flex flex-wrap gap-1">
-                              {dependents.map((dep) => (
-                                <span
-                                  key={dep.id}
-                                  className="px-1.5 py-0.5 bg-blue-50 text-blue-700 rounded border border-blue-200 text-[11px] font-semibold"
-                                >
-                                  {dep.code}
-                                </span>
-                              ))}
-                            </div>
-                          ) : (
-                            <span className="text-slate-400">Terminal Course</span>
-                          )}
+                        <td colSpan={2} className="px-4 py-3 text-slate-500 font-normal italic">
+                          Official PalSU Board of Regents Resolution No. 62, s. 2019
                         </td>
                       </tr>
-                    );
-                  })}
-                </tbody>
-                {programCourses.length > 0 && (
-                  <tfoot className="bg-slate-50/80 border-t-2 border-slate-200 font-bold text-xs text-slate-800">
-                    <tr>
-                      <td colSpan={2} className="px-4 py-3 text-right text-slate-700 uppercase tracking-wider text-[11px]">
-                        Curriculum Total (Required Units to Finish):
-                      </td>
-                      <td className="px-4 py-3">
-                        <span className="inline-block px-2.5 py-1 rounded bg-blue-100 text-blue-950 font-black text-xs border border-blue-200">
-                          {programCourses.reduce((sum, c) => sum + (c.units || 0), 0)} Units
-                        </span>
-                      </td>
-                      <td colSpan={2} className="px-4 py-3 text-slate-500 font-normal italic">
-                        Sum of units for all {programCourses.length} listed subjects
-                      </td>
-                    </tr>
-                  </tfoot>
-                )}
-              </table>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* TAB 2: Academic Blocks */}
-      {activeTab === "blocks" && (
-        <div id="blocks" className="space-y-6 scroll-mt-20">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-xl border border-slate-200">
-            <div>
-              <h3 className="font-bold text-slate-900 text-sm">
-                Academic Blocks & Modular Term Configuration
-              </h3>
-              <p className="text-xs text-slate-500">
-                Define accelerated terms, subject load limits, and automated grading cutoff dates.
-              </p>
-            </div>
-            <button
-              onClick={() => setShowAddBlockModal(true)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-900 hover:bg-blue-800 text-white text-xs font-semibold shadow-sm"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Add Block</span>
-            </button>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {blocks.map((b) => {
-              const schedCount = schedules.filter((s) => s.blockId === b.id).length;
-              return (
-                <div
-                  key={b.id}
-                  className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-4"
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <div className="p-2 rounded-lg bg-blue-900 text-amber-400 font-black text-sm">
-                        B{b.blockNumber}
-                      </div>
-                      <div>
-                        <h4 className="font-bold text-slate-900 text-base">
-                          Subject Block {b.blockNumber}
-                        </h4>
-                        <span className="text-xs text-slate-500">AY 2025-2026 Modular Term</span>
-                      </div>
-                    </div>
-                    <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">
-                      Active
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-3 text-xs pt-2 border-t border-slate-100">
-                    <div>
-                      <span className="text-slate-400 block">Term Duration</span>
-                      <span className="font-semibold text-slate-800">
-                        {new Date(b.startDate).toLocaleDateString()} –{" "}
-                        {new Date(b.endDate).toLocaleDateString()}
-                      </span>
-                    </div>
-                    <div>
-                      <span className="text-slate-400 block">Grading Cutoff</span>
-                      <span className="font-semibold text-rose-700">
-                        {new Date(b.gradingDeadline).toLocaleDateString()}
-                      </span>
-                    </div>
-                    <div>
-                      <span className="text-slate-400 block">Max Subject Cap</span>
-                      <span className="font-semibold text-slate-800">
-                        {b.maxSubjects} Subjects / Student
-                      </span>
-                    </div>
-                    <div>
-                      <span className="text-slate-400 block">Open Schedules</span>
-                      <span className="font-semibold text-blue-900">
-                        {schedCount} Sections Configured
-                      </span>
-                    </div>
-                  </div>
+                    </tfoot>
+                  </table>
                 </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {/* TAB 3: Class Schedules */}
-      {activeTab === "schedules" && (
-        <div id="schedules" className="space-y-6 scroll-mt-20">
-          <div className="flex items-center justify-between bg-white p-4 rounded-xl border border-slate-200">
-            <div>
-              <h3 className="font-bold text-slate-900 text-sm">
-                Class Schedules & Timeslots (Block 1 Ongoing: Aug 31 – Oct 3)
-              </h3>
-              <p className="text-xs text-slate-500">
-                Evening (M-F 6:00–9:30 PM) & Weekend Intensive Slots (Saturday & Sunday)
-              </p>
+              </div>
             </div>
-            <button
-              onClick={() => setShowAddScheduleModal(true)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-blue-900 hover:bg-blue-800 text-white text-xs font-semibold"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Create Schedule Section</span>
-            </button>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {schedules.map((s) => {
-              const isBiddingOpen = !s.teacherId;
-              return (
-                <div
-                  key={s.id}
-                  className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm space-y-3 hover:border-blue-400 transition-all"
-                >
-                  <div className="flex items-start justify-between">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-black text-blue-900 text-base">
-                          {s.course?.code || "Subject"}
-                        </span>
-                        <span className="px-2 py-0.5 rounded-full text-[11px] font-black bg-amber-100 text-amber-900 border border-amber-300">
-                          {s.section || "Section A"}
-                        </span>
-                      </div>
-                      <p className="text-xs font-medium text-slate-700 line-clamp-1 mt-0.5">
-                        {s.course?.title}
-                      </p>
-                    </div>
-                    <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-slate-100 text-slate-700 border border-slate-200">
-                      Enrolled: {studentSchedules.filter((ss) => ss.scheduleId === s.id).length}/{s.maxCapacity}
-                    </span>
-                  </div>
-
-                  <div className="rounded-lg bg-slate-50 p-2.5 text-xs space-y-1.5">
-                    <div className="flex items-center gap-2 text-slate-700">
-                      <Calendar className="w-3.5 h-3.5 text-blue-600" />
-                      <span className="font-semibold">{s.dayOfWeek}</span>
-                      <span className="text-slate-400">•</span>
-                      <span>
-                        {s.startTime} – {s.endTime}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-2 text-slate-600">
-                      <Building className="w-3.5 h-3.5 text-slate-400" />
-                      <span>{s.room || "AVR Room"}</span>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center justify-between text-xs pt-1 border-t border-slate-100">
-                    <span className="text-slate-500">Assigned Faculty:</span>
-                    {s.teacher ? (
-                      <span className="font-semibold text-purple-800 bg-purple-50 px-2 py-0.5 rounded border border-purple-200">
-                        {s.teacher.name}
-                      </span>
-                    ) : (
-                      <span className="font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-300">
-                        Available for Bidding
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="pt-2 border-t border-slate-100 flex items-center gap-2">
-                    <button
-                      onClick={() => {
-                        setPrintableSchedule(s);
-                        setPrintableFormType("ROSTER");
-                      }}
-                      className="flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-900 border border-blue-200 text-xs font-bold transition-all shadow-xs"
-                      title="Print Official Class Roster (Form 101-R)"
-                    >
-                      <FileText className="w-3.5 h-3.5 text-blue-800" />
-                      <span>Print Roster</span>
-                    </button>
-                    <button
-                      onClick={() => {
-                        setPrintableSchedule(s);
-                        setPrintableFormType("GRADES");
-                      }}
-                      className="flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-900 border border-purple-200 text-xs font-bold transition-all shadow-xs"
-                      title="Print Official Report of Grades (Form 102-G)"
-                    >
-                      <Award className="w-3.5 h-3.5 text-purple-800" />
-                      <span>Grade Sheet</span>
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+          )}
         </div>
       )}
 
-      {/* TAB 4: Accreditation & Equivalency Assessments */}
+      {/* =========================================================================
+          TAB 4: PRIOR LEARNING EQUIVALENCY & ACCREDITATION REVIEW
+      ========================================================================= */}
       {activeTab === "assessments" && (
         <div id="assessments" className="space-y-6 scroll-mt-20">
-          {/* Candidate Selector */}
-          <div className="bg-white p-4 rounded-xl border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <label className="text-xs font-bold uppercase tracking-wider text-slate-500 block mb-1">
-                Candidate Portfolio Under Evaluation
-              </label>
-              <div className="flex flex-wrap items-center gap-2">
+          {/* Candidate Selector with Comprehensive Profile Card */}
+          <div className="bg-white p-5 rounded-2xl border border-slate-200 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <label className="text-[11px] font-black uppercase tracking-wider text-slate-500 block mb-1">
+                  Select Candidate Portfolio for Equivalency Evaluation
+                </label>
                 <select
                   value={selectedStudentId}
                   onChange={(e) => setSelectedStudentId(e.target.value)}
-                  className="px-3 py-2 rounded-lg border border-slate-300 font-semibold text-sm text-slate-900 bg-white"
+                  className="px-3.5 py-2 rounded-xl border border-slate-300 font-extrabold text-sm text-blue-950 bg-white focus:ring-2 focus:ring-blue-500"
                 >
                   {students.map((s) => (
                     <option key={s.id} value={s.id}>
@@ -1122,29 +1768,101 @@ export default function DirectorDashboardPage() {
                   ))}
                 </select>
               </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  onClick={() => handleBatchAccreditGE(selectedStudentId)}
+                  disabled={batchAccreditingGE}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-purple-700 hover:bg-purple-600 text-white text-xs font-bold shadow-sm transition-all"
+                >
+                  <Sparkles className="w-4 h-4 text-amber-300" />
+                  <span>{batchAccreditingGE ? "Accrediting..." : "Batch Accredit General Education"}</span>
+                </button>
+              </div>
             </div>
 
-            <div className="text-xs text-slate-500 text-right">
-              Assessor: <strong className="text-slate-900">Dr. Eleanor Vance (Director)</strong>
-            </div>
+            {/* Candidate Equivalency Metrics Bar */}
+            {selectedStudent && (
+              <div className="pt-4 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
+                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                  <span className="text-[10px] uppercase font-bold text-slate-400 block">Candidate Degree Track</span>
+                  <span className="font-extrabold text-slate-900 text-sm">
+                    {programs.find((p) => p.id === selectedStudent.programId)?.code || "BSBA-HRM"}
+                  </span>
+                </div>
+
+                <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200">
+                  <span className="text-[10px] uppercase font-bold text-emerald-700 block">Credited (Work Portfolio)</span>
+                  <span className="font-black text-emerald-900 text-sm">
+                    {assessments
+                      .filter(
+                        (a) =>
+                          a.studentId === selectedStudent.id &&
+                          a.status === "CREDITED" &&
+                          a.creditSource !== "PREVIOUS_TOR"
+                      )
+                      .reduce((sum, a) => sum + (courses.find((c) => c.id === a.courseId)?.units || 0), 0)}{" "}
+                    Units
+                  </span>
+                </div>
+
+                <div className="p-3 rounded-xl bg-indigo-50 border border-indigo-200">
+                  <span className="text-[10px] uppercase font-bold text-indigo-700 block">Credited (Previous TOR)</span>
+                  <span className="font-black text-indigo-900 text-sm">
+                    {assessments
+                      .filter(
+                        (a) =>
+                          a.studentId === selectedStudent.id &&
+                          a.status === "CREDITED" &&
+                          a.creditSource === "PREVIOUS_TOR"
+                      )
+                      .reduce((sum, a) => sum + (courses.find((c) => c.id === a.courseId)?.units || 0), 0)}{" "}
+                    Units
+                  </span>
+                </div>
+
+                <div className="p-3 rounded-xl bg-blue-900 text-white">
+                  <span className="text-[10px] uppercase font-bold text-blue-200 block">Total Accreditated</span>
+                  <span className="font-black text-white text-sm">
+                    {assessments
+                      .filter((a) => a.studentId === selectedStudent.id && a.status === "CREDITED")
+                      .reduce((sum, a) => sum + (courses.find((c) => c.id === a.courseId)?.units || 0), 0)}{" "}
+                    Units
+                  </span>
+                </div>
+              </div>
+            )}
           </div>
 
-          {/* Curriculum Courses Assessment Table */}
-          <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-            <div className="p-4 border-b border-slate-200 bg-slate-50/70 flex justify-between items-center">
-              <h3 className="font-bold text-sm text-slate-900">
-                Prior Work Experience Accreditation Matrix for {selectedStudent?.name}
-              </h3>
-              <span className="text-xs text-slate-500">
-                Issue CREDITED (with grade) or TO_TAKE
-              </span>
+          {/* Curriculum Courses Accreditation Table */}
+          <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+            <div className="p-4 border-b border-slate-200 bg-slate-50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h3 className="font-black text-sm text-slate-900">
+                  Prior Work Experience &amp; Competency Matrix for {selectedStudent?.name}
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Issue CREDITED (Work Portfolio / Previous TOR with grade) or TO_TAKE modular instruction.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2 text-xs">
+                <Search className="w-4 h-4 text-slate-400" />
+                <input
+                  type="text"
+                  placeholder="Filter subjects..."
+                  value={assessmentSearch}
+                  onChange={(e) => setAssessmentSearch(e.target.value)}
+                  className="px-3 py-1 rounded-lg border border-slate-300 font-medium"
+                />
+              </div>
             </div>
 
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
-                <thead className="bg-slate-50 text-xs font-semibold text-slate-500 uppercase tracking-wider border-b border-slate-200">
+                <thead className="bg-slate-50 text-[11px] font-bold text-slate-500 uppercase tracking-wider border-b border-slate-200">
                   <tr>
-                    <th className="px-4 py-3">Course Code & Title</th>
+                    <th className="px-4 py-3">Course Code &amp; Title</th>
                     <th className="px-4 py-3">Units</th>
                     <th className="px-4 py-3">Current Equivalency</th>
                     <th className="px-4 py-3">Accreditation Basis / Justification</th>
@@ -1154,56 +1872,55 @@ export default function DirectorDashboardPage() {
                 <tbody className="divide-y divide-slate-100">
                   {courses
                     .filter((c) => c.programId === (selectedStudent?.programId || "prog_hrm"))
+                    .filter((c) => {
+                      if (!assessmentSearch.trim()) return true;
+                      const q = assessmentSearch.toLowerCase();
+                      return c.code.toLowerCase().includes(q) || c.title.toLowerCase().includes(q);
+                    })
                     .map((c) => {
                       const asm = assessments.find(
                         (a) => a.studentId === selectedStudentId && a.courseId === c.id
                       );
 
-                      const isAssessing = assessingCourseId === c.id;
-
                       return (
                         <tr key={c.id} className="hover:bg-slate-50/70 transition-colors">
                           <td className="px-4 py-3">
-                            <span className="font-bold text-blue-900">{c.code}</span>
+                            <span className="font-black text-blue-900">{c.code}</span>
                             <span className="text-xs text-slate-600 block">{c.title}</span>
                           </td>
-                          <td className="px-4 py-3 text-xs font-semibold">{c.units} Units</td>
+                          <td className="px-4 py-3 text-xs font-bold text-slate-800">{c.units} Units</td>
                           <td className="px-4 py-3">
                             {asm ? (
                               asm.status === "CREDITED" ? (
                                 <div className="space-y-1">
-                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
+                                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-black bg-emerald-100 text-emerald-900 border border-emerald-300">
                                     <BadgeCheck className="w-3.5 h-3.5 text-emerald-600" />
                                     <span>CREDITED ({asm.grade || "1.25"})</span>
                                   </span>
                                   <div>
-                                    {asm.creditSource === "PREVIOUS_TOR" ||
-                                    ((asm.basisExperience || "") + " " + c.code).toLowerCase().includes("tor") ||
-                                    ((asm.basisExperience || "") + " " + c.code).toLowerCase().includes("transcript") ? (
+                                    {asm.creditSource === "PREVIOUS_TOR" ? (
                                       <span className="inline-flex items-center gap-1 text-[10px] font-bold text-indigo-800 bg-indigo-50 px-2 py-0.5 rounded-full border border-indigo-200">
-                                        <FileText className="w-3 h-3 text-indigo-600 shrink-0" />
+                                        <FileText className="w-3 h-3 text-indigo-600" />
                                         <span>Previous TOR</span>
                                       </span>
                                     ) : (
                                       <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                                        <Briefcase className="w-3 h-3 text-emerald-600 shrink-0" />
+                                        <Briefcase className="w-3 h-3 text-emerald-600" />
                                         <span>Work Portfolio</span>
                                       </span>
                                     )}
                                   </div>
                                 </div>
                               ) : (
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-bold bg-blue-100 text-blue-800 border border-blue-300">
+                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-100 text-blue-900 border border-blue-300">
                                   <span>TO TAKE (Module)</span>
                                 </span>
                               )
                             ) : (
-                              <span className="text-xs text-slate-400 italic">
-                                Pending Assessment
-                              </span>
+                              <span className="text-xs text-slate-400 italic">Pending Assessment</span>
                             )}
                           </td>
-                          <td className="px-4 py-3 text-xs text-slate-600 max-w-xs">
+                          <td className="px-4 py-3 text-xs text-slate-600 max-w-xs line-clamp-2">
                             {asm?.basisExperience || "No prior learning notes encoded."}
                           </td>
                           <td className="px-4 py-3 text-right">
@@ -1213,12 +1930,15 @@ export default function DirectorDashboardPage() {
                                 setAssessmentStatus(asm?.status === "CREDITED" ? "CREDITED" : "CREDITED");
                                 setAssessmentCreditSource(
                                   (asm?.creditSource as any) ||
-                                  (asm?.basisExperience?.toLowerCase().includes("tor") ? "PREVIOUS_TOR" : "WORK_PORTFOLIO")
+                                    (asm?.basisExperience?.toLowerCase().includes("tor") ? "PREVIOUS_TOR" : "WORK_PORTFOLIO")
                                 );
-                                setAssessmentBasis(asm?.basisExperience || "");
+                                setAssessmentBasis(
+                                  asm?.basisExperience ||
+                                    `Demonstrated competency in ${c.title} through 5+ years verified industry supervisory experience.`
+                                );
                                 setAssessmentGrade(asm?.grade || "1.25");
                               }}
-                              className="px-3 py-1 rounded bg-blue-900 hover:bg-blue-800 text-white text-xs font-semibold transition-colors"
+                              className="px-3 py-1.5 rounded-xl bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold shadow-sm transition-all"
                             >
                               Evaluate
                             </button>
@@ -1236,9 +1956,9 @@ export default function DirectorDashboardPage() {
             <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
               <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl border border-slate-200">
                 <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-                  <h3 className="font-bold text-base text-slate-900 flex items-center gap-2">
+                  <h3 className="font-extrabold text-base text-slate-900 flex items-center gap-2">
                     <Award className="w-5 h-5 text-amber-500" />
-                    <span>Equivalency &amp; Prior Learning Decision</span>
+                    <span>Prior Learning Equivalency Decision</span>
                   </h3>
                   <button
                     onClick={() => setAssessingCourseId("")}
@@ -1250,77 +1970,104 @@ export default function DirectorDashboardPage() {
 
                 <form onSubmit={handleSaveAssessment} className="mt-4 space-y-4">
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      Equivalency Status Decision
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Subject Under Evaluation:
                     </label>
-                    <select
-                      value={assessmentStatus}
-                      onChange={(e) => setAssessmentStatus(e.target.value as any)}
-                      className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm font-semibold bg-white"
-                    >
-                      <option value="CREDITED">CREDITED (Accredit Equivalent Units)</option>
-                      <option value="TO_TAKE">TO_TAKE (Candidate Must Attend Module)</option>
-                    </select>
+                    <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                      <span className="font-black text-blue-950 text-sm">
+                        {courses.find((c) => c.id === assessingCourseId)?.code}
+                      </span>{" "}
+                      — {courses.find((c) => c.id === assessingCourseId)?.title} (
+                      {courses.find((c) => c.id === assessingCourseId)?.units} Units)
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">
+                        Equivalency Status:
+                      </label>
+                      <select
+                        value={assessmentStatus}
+                        onChange={(e) => setAssessmentStatus(e.target.value as any)}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-white"
+                      >
+                        <option value="CREDITED">CREDITED (Accredited)</option>
+                        <option value="TO_TAKE">TO TAKE (Enroll in Modules)</option>
+                      </select>
+                    </div>
+
+                    {assessmentStatus === "CREDITED" && (
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 mb-1">
+                          Accreditation Source:
+                        </label>
+                        <select
+                          value={assessmentCreditSource}
+                          onChange={(e) => setAssessmentCreditSource(e.target.value as any)}
+                          className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-white"
+                        >
+                          <option value="WORK_PORTFOLIO">Work Portfolio Evidence</option>
+                          <option value="PREVIOUS_TOR">Previous Collegiate TOR</option>
+                        </select>
+                      </div>
+                    )}
                   </div>
 
                   {assessmentStatus === "CREDITED" && (
                     <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">
-                        Accreditation Source
+                      <label className="block text-xs font-bold text-slate-700 mb-1">
+                        Philippine Collegiate Grade (1.00 - 3.00):
                       </label>
                       <select
-                        value={assessmentCreditSource}
-                        onChange={(e) => setAssessmentCreditSource(e.target.value as any)}
-                        className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm font-semibold bg-white"
+                        value={assessmentGrade}
+                        onChange={(e) => setAssessmentGrade(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-white font-mono"
                       >
-                        <option value="WORK_PORTFOLIO">Prior Work Portfolio (Experiential Learning)</option>
-                        <option value="PREVIOUS_TOR">Previous TOR (Transcript of Records)</option>
+                        <option value="1.00">1.00 — Excellent / Highest Competency</option>
+                        <option value="1.25">1.25 — Very Superior</option>
+                        <option value="1.50">1.50 — Superior</option>
+                        <option value="1.75">1.75 — Very Satisfactory</option>
+                        <option value="2.00">2.00 — Satisfactory</option>
+                        <option value="2.25">2.25 — Good</option>
+                        <option value="2.50">2.50 — Fair</option>
+                        <option value="2.75">2.75 — Passing</option>
+                        <option value="3.00">3.00 — Minimum Passing</option>
+                        <option value="P">P — Passed / Credit Only</option>
                       </select>
                     </div>
                   )}
 
-                  {assessmentStatus === "CREDITED" && (
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">
-                        Accredited Equivalent Grade (1.00 – 3.00)
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        value={assessmentGrade}
-                        onChange={(e) => setAssessmentGrade(e.target.value)}
-                        className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-blue-500"
-                      />
-                    </div>
-                  )}
-
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      Basis of Experience / Competency Justification
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Experiential Justification / Basis (Mandatory, min 15 chars):
                     </label>
                     <textarea
                       rows={3}
-                      required
-                      placeholder="e.g. 8 years corporate experience in payroll administration maps directly to CHED syllabus competencies."
+                      required={assessmentStatus === "CREDITED"}
                       value={assessmentBasis}
                       onChange={(e) => setAssessmentBasis(e.target.value)}
-                      className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-blue-500"
+                      placeholder="e.g. Validated 6 years senior management experience and portfolio work samples satisfying program learning outcomes."
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-blue-500"
                     />
+                    <span className="text-[10px] text-slate-400">
+                      {assessmentBasis.length} characters (minimum 15 required for CREDITED)
+                    </span>
                   </div>
 
                   <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
                     <button
                       type="button"
                       onClick={() => setAssessingCourseId("")}
-                      className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg"
+                      className="px-4 py-2 text-xs text-slate-600 hover:bg-slate-100 rounded-xl"
                     >
                       Cancel
                     </button>
                     <button
                       type="submit"
-                      className="px-4 py-2 text-xs font-bold bg-blue-900 hover:bg-blue-800 text-white rounded-lg shadow-sm"
+                      className="px-4 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold shadow-md"
                     >
-                      Confirm Decision
+                      Save Equivalency
                     </button>
                   </div>
                 </form>
@@ -1330,204 +2077,123 @@ export default function DirectorDashboardPage() {
         </div>
       )}
 
-      {/* TAB 5: Two-Key Schedule Approvals */}
-      {activeTab === "approvals" && (
-        <div id="approvals" className="space-y-6 scroll-mt-20">
-          <div className="bg-white p-4 rounded-xl border border-slate-200">
-            <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
-              <KeyRound className="w-4 h-4 text-amber-500" />
-              <span>Two-Key Admission Approvals (Director Key)</span>
-            </h3>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Candidate schedule registrations stay in PENDING until both the <strong>ETEEAP Director</strong> and <strong>Assigned Faculty</strong> grant their keys.
-            </p>
-          </div>
-
-          <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="bg-slate-50 text-xs font-semibold text-slate-500 uppercase tracking-wider border-b border-slate-200">
-                  <tr>
-                    <th className="px-4 py-3">Student Candidate</th>
-                    <th className="px-4 py-3">Registered Subject</th>
-                    <th className="px-4 py-3">Schedule Slot</th>
-                    <th className="px-4 py-3">Key 1: Director</th>
-                    <th className="px-4 py-3">Key 2: Faculty</th>
-                    <th className="px-4 py-3">Two-Key State</th>
-                    <th className="px-4 py-3 text-right">Director Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {studentSchedules.map((ss) => {
-                    const student = students.find((st) => st.id === ss.studentId);
-                    const isBoth = ss.directorApproved && ss.teacherAdmitted;
-
-                    return (
-                      <tr key={ss.id} className="hover:bg-slate-50/70 transition-colors">
-                        <td className="px-4 py-3">
-                          <span className="font-semibold text-slate-900">
-                            {student?.name || "Candidate"}
-                          </span>
-                          <span className="text-xs text-slate-500 block">
-                            {student?.email}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3 font-bold text-blue-900">
-                          {ss.schedule?.course?.code || "Subject"}
-                        </td>
-                        <td className="px-4 py-3 text-xs text-slate-700">
-                          {ss.schedule?.dayOfWeek} ({ss.schedule?.startTime}–{ss.schedule?.endTime})
-                        </td>
-                        <td className="px-4 py-3">
-                          {ss.directorApproved ? (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
-                              <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                              Approved
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-300">
-                              Pending
-                            </span>
-                          )}
-                        </td>
-                        <td className="px-4 py-3">
-                          {ss.teacherAdmitted ? (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-bold bg-purple-100 text-purple-800 border border-purple-300">
-                              <CheckCircle2 className="w-3 h-3 text-purple-600" />
-                              Admitted
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-bold bg-slate-100 text-slate-600">
-                              Awaiting
-                            </span>
-                          )}
-                        </td>
-                        <td className="px-4 py-3">
-                          {isBoth ? (
-                            <span className="px-2.5 py-1 rounded-full text-xs font-black bg-emerald-100 text-emerald-900 border border-emerald-300">
-                              CONFIRMED
-                            </span>
-                          ) : (
-                            <span className="px-2 py-0.5 rounded text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200">
-                              PENDING (
-                              {ss.directorApproved ? 1 : 0}/2 Keys)
-                            </span>
-                          )}
-                        </td>
-                        <td className="px-4 py-3 text-right">
-                          <button
-                            onClick={() =>
-                              handleToggleDirectorKey(ss.id, ss.directorApproved)
-                            }
-                            className={`px-3 py-1 rounded text-xs font-bold transition-all shadow-sm ${
-                              ss.directorApproved
-                                ? "bg-slate-200 hover:bg-slate-300 text-slate-800"
-                                : "bg-emerald-600 hover:bg-emerald-700 text-white"
-                            }`}
-                          >
-                            {ss.directorApproved ? "Revoke Approval" : "Grant Director Key"}
-                          </button>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* TAB 6: Graduation Audit Tool */}
+      {/* =========================================================================
+          TAB 5: GRADUATION CLEARANCE & INSTITUTIONAL AUDIT ENGINE
+      ========================================================================= */}
       {activeTab === "audit" && (
         <div id="audit" className="space-y-6 scroll-mt-20">
-          <div className="bg-white p-4 rounded-xl border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="bg-white p-5 rounded-2xl border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <label className="text-xs font-bold uppercase tracking-wider text-slate-500 block mb-1">
-                Candidate to Audit for Graduation Clearance
+              <label className="text-[11px] font-black uppercase tracking-wider text-slate-500 block mb-1">
+                Select Candidate to Audit for Graduation Clearance
               </label>
-              <div className="flex flex-wrap items-center gap-2">
-                <select
-                  value={selectedStudentId}
-                  onChange={(e) => setSelectedStudentId(e.target.value)}
-                  className="px-3 py-2 rounded-lg border border-slate-300 font-semibold text-sm text-slate-900 bg-white"
-                >
-                  {students.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name} — {s.email}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <select
+                value={selectedStudentId}
+                onChange={(e) => setSelectedStudentId(e.target.value)}
+                className="px-3.5 py-2 rounded-xl border border-slate-300 font-extrabold text-sm text-blue-950 bg-white"
+              >
+                {students.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name} — {s.email} ({programs.find((p) => p.id === s.programId)?.code || "Candidate"})
+                  </option>
+                ))}
+              </select>
             </div>
 
-            <button
-              onClick={() => runAudit(selectedStudentId)}
-              disabled={auditLoading}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold shadow-sm"
-            >
-              <ClipboardList className="w-4 h-4" />
-              <span>{auditLoading ? "Auditing..." : "Re-Calculate Audit"}</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                onClick={() => runAudit(selectedStudentId)}
+                disabled={auditLoading}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-sm"
+              >
+                <RefreshCw className={`w-4 h-4 ${auditLoading ? "animate-spin" : ""}`} />
+                <span>{auditLoading ? "Auditing..." : "Re-Calculate Audit"}</span>
+              </button>
+
+              {auditResult && (
+                <button
+                  onClick={() => setShowClearanceModal(true)}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-600 text-white text-xs font-bold shadow-md transition-all hover:scale-105"
+                >
+                  <Printer className="w-4 h-4" />
+                  <span>Print Official Clearance Certificate</span>
+                </button>
+              )}
+            </div>
           </div>
 
           {auditResult && (
             <div className="space-y-6">
-              {/* Summary Metrics Card */}
-              <div className="rounded-2xl bg-white border border-slate-200 p-6 shadow-sm">
+              {/* Executive Summary Card */}
+              <div className="rounded-2xl bg-white border border-slate-200 p-6 shadow-sm space-y-6">
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-slate-100">
                   <div>
-                    <span className="text-xs font-bold text-blue-900 uppercase tracking-wider">
-                      Official ETEEAP Equivalency Audit
+                    <span className="text-xs font-black text-blue-900 uppercase tracking-wider">
+                      Official ETEEAP Academic Audit
                     </span>
-                    <h2 className="text-xl font-extrabold text-slate-900 mt-0.5">
+                    <h2 className="text-2xl font-black text-slate-900 mt-0.5">
                       {auditResult.studentName} — {auditResult.programCode}
                     </h2>
-                    <p className="text-xs text-slate-500">{auditResult.programTitle}</p>
+                    <p className="text-xs text-slate-500 font-medium">{auditResult.programTitle}</p>
                   </div>
 
                   <div>
                     {auditResult.isClearedForGraduation ? (
-                      <span className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-black bg-emerald-100 text-emerald-900 border border-emerald-300">
+                      <span className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-black bg-emerald-100 text-emerald-900 border border-emerald-300 shadow-sm">
                         <CheckCircle2 className="w-5 h-5 text-emerald-600" />
-                        CLEARED FOR GRADUATION
+                        <span>CLEARED FOR GRADUATION</span>
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-black bg-amber-100 text-amber-900 border border-amber-300">
+                      <span className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-black bg-amber-100 text-amber-900 border border-amber-300 shadow-sm">
                         <AlertCircle className="w-5 h-5 text-amber-600" />
-                        IN PROGRESS ({auditResult.completionPercentage}% Complete)
+                        <span>IN PROGRESS ({auditResult.completionPercentage}% Complete)</span>
                       </span>
                     )}
                   </div>
                 </div>
 
-                {/* Progress Bar */}
-                <div className="pt-6 space-y-2">
-                  <div className="flex justify-between text-xs font-bold">
+                {/* Progress Bar & Metric Numbers */}
+                <div className="space-y-2">
+                  <div className="flex justify-between text-xs font-extrabold">
                     <span className="text-slate-600">
                       Earned Units: {auditResult.earnedUnits} / {auditResult.totalRequiredUnits} Units Required
                     </span>
-                    <span className="text-blue-900 font-extrabold">
+                    <span className="text-blue-900 font-black text-sm">
                       {auditResult.completionPercentage}%
                     </span>
                   </div>
-                  <div className="w-full h-3 rounded-full bg-slate-100 overflow-hidden">
+                  <div className="w-full h-3.5 rounded-full bg-slate-100 overflow-hidden p-0.5 border border-slate-200">
                     <div
                       className="h-full rounded-full bg-blue-900 transition-all duration-500"
                       style={{ width: `${auditResult.completionPercentage}%` }}
                     />
                   </div>
                 </div>
+
+                {/* Deficiency Summary Bar */}
+                {!auditResult.isClearedForGraduation && (
+                  <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-xs flex items-center justify-between">
+                    <div className="flex items-center gap-2 text-amber-900 font-bold">
+                      <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                      <span>
+                        Remaining Deficiencies: {Math.max(0, auditResult.totalRequiredUnits - auditResult.earnedUnits)} Units to complete before graduation clearance.
+                      </span>
+                    </div>
+                    <span className="text-amber-800 font-semibold">
+                      {auditResult.courses.filter((c) => !c.isCreditedOrPassed).length} subjects pending
+                    </span>
+                  </div>
+                )}
               </div>
 
-              {/* Course-by-Course Audit Breakdown */}
-              <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+              {/* Course-by-Course Audit Table */}
+              <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
                 <div className="p-4 border-b border-slate-200 bg-slate-50 font-bold text-sm text-slate-900">
-                  Curriculum Competency Audit Breakdown
+                  Curriculum Competency Audit Breakdown ({auditResult.courses.length} Listed Subjects)
                 </div>
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-sm">
-                    <thead className="bg-slate-50 text-xs font-semibold text-slate-500 uppercase tracking-wider border-b border-slate-200">
+                    <thead className="bg-slate-50 text-[11px] font-bold text-slate-500 uppercase tracking-wider border-b border-slate-200">
                       <tr>
                         <th className="px-4 py-3">Course Code</th>
                         <th className="px-4 py-3">Title</th>
@@ -1540,13 +2206,9 @@ export default function DirectorDashboardPage() {
                     <tbody className="divide-y divide-slate-100">
                       {auditResult.courses.map((item) => (
                         <tr key={item.course.id} className="hover:bg-slate-50/70">
-                          <td className="px-4 py-3 font-bold text-blue-900">
-                            {item.course.code}
-                          </td>
-                          <td className="px-4 py-3 font-medium text-slate-800">
-                            {item.course.title}
-                          </td>
-                          <td className="px-4 py-3 text-xs">{item.course.units}</td>
+                          <td className="px-4 py-3 font-black text-blue-900">{item.course.code}</td>
+                          <td className="px-4 py-3 font-medium text-slate-800">{item.course.title}</td>
+                          <td className="px-4 py-3 text-xs font-bold text-slate-700">{item.course.units}</td>
                           <td className="px-4 py-3">
                             {item.status === "CREDITED" && (
                               <span className="px-2 py-0.5 rounded text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
@@ -1569,19 +2231,19 @@ export default function DirectorDashboardPage() {
                               </span>
                             )}
                           </td>
-                          <td className="px-4 py-3 text-xs font-mono font-bold">
+                          <td className="px-4 py-3 text-xs font-mono font-bold text-slate-900">
                             {item.grade || "—"}
                           </td>
                           <td className="px-4 py-3">
                             {item.isCreditedOrPassed ? (
                               <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700">
                                 <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                                Satisfied
+                                <span>Satisfied</span>
                               </span>
                             ) : (
                               <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700">
                                 <AlertCircle className="w-4 h-4 text-amber-600" />
-                                Unfulfilled
+                                <span>Unfulfilled</span>
                               </span>
                             )}
                           </td>
@@ -1596,207 +2258,273 @@ export default function DirectorDashboardPage() {
         </div>
       )}
 
-      {/* TAB: NEW APPLICANTS DASHBOARD */}
-      {activeTab === "applicants" && (
-        <div id="applicants" className="space-y-6 scroll-mt-20">
-          {/* Header Stats Bar */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm flex items-center gap-4">
-              <div className="w-12 h-12 rounded-xl bg-blue-100 text-blue-900 flex items-center justify-center font-bold">
-                <Users className="w-6 h-6" />
-              </div>
-              <div>
-                <span className="text-xs text-slate-500 font-bold uppercase tracking-wider block">Total Applicants</span>
-                <span className="text-2xl font-black text-slate-900">{applicants.length}</span>
-              </div>
+      {/* =========================================================================
+          TAB 6: MODULAR BLOCKS CONFIGURATION
+      ========================================================================= */}
+      {activeTab === "blocks" && (
+        <div id="blocks" className="space-y-6 scroll-mt-20">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-5 rounded-2xl border border-slate-200">
+            <div>
+              <h3 className="font-extrabold text-slate-900 text-base">
+                Academic Blocks &amp; Modular Term Configuration
+              </h3>
+              <p className="text-xs text-slate-500">
+                Define accelerated terms, subject load limits, and automated grading cutoff dates.
+              </p>
             </div>
-
-            <div className="p-5 rounded-2xl bg-amber-50 border border-amber-300 shadow-sm flex items-center gap-4">
-              <div className="w-12 h-12 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center font-bold">
-                <Sparkles className="w-6 h-6" />
-              </div>
-              <div>
-                <span className="text-xs text-amber-900 font-bold uppercase tracking-wider block">Pending Password &amp; Approval</span>
-                <span className="text-2xl font-black text-amber-950">{pendingApplicantsCount}</span>
-              </div>
-            </div>
-
-            <div className="p-5 rounded-2xl bg-emerald-50 border border-emerald-300 shadow-sm flex items-center gap-4">
-              <div className="w-12 h-12 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-bold">
-                <CheckCircle2 className="w-6 h-6" />
-              </div>
-              <div>
-                <span className="text-xs text-emerald-900 font-bold uppercase tracking-wider block">Approved &amp; Active</span>
-                <span className="text-2xl font-black text-emerald-950">
-                  {applicants.filter((a) => a.isApproved && a.passwordSet).length}
-                </span>
-              </div>
-            </div>
+            <button
+              onClick={() => setShowAddBlockModal(true)}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold shadow-sm"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Add Block</span>
+            </button>
           </div>
 
-          {/* Applicants Table */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {blocks.map((b) => {
+              const schedCount = schedules.filter((s) => s.blockId === b.id).length;
+              return (
+                <div
+                  key={b.id}
+                  className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-4 hover:border-blue-400 transition-all"
+                >
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <div className="p-2.5 rounded-xl bg-blue-900 text-amber-400 font-black text-sm">
+                        B{b.blockNumber}
+                      </div>
+                      <div>
+                        <h4 className="font-black text-slate-900 text-base">
+                          Subject Block {b.blockNumber}
+                        </h4>
+                        <span className="text-xs text-slate-500">AY 2025-2026 Modular Term</span>
+                      </div>
+                    </div>
+                    <span className="text-xs font-bold px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">
+                      Active Term
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3 text-xs pt-2 border-t border-slate-100">
+                    <div>
+                      <span className="text-slate-400 block">Term Duration</span>
+                      <span className="font-bold text-slate-800">
+                        {new Date(b.startDate).toLocaleDateString()} –{" "}
+                        {new Date(b.endDate).toLocaleDateString()}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-slate-400 block">Grading Cutoff</span>
+                      <span className="font-bold text-rose-700">
+                        {new Date(b.gradingDeadline).toLocaleDateString()}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-slate-400 block">Max Subject Cap</span>
+                      <span className="font-bold text-slate-800">
+                        {b.maxSubjects} Subjects / Student
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-slate-400 block">Open Schedules</span>
+                      <span className="font-bold text-blue-900">
+                        {schedCount} Sections Configured
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* =========================================================================
+          TAB 7: CLASS SCHEDULES & TIMESLOTS
+      ========================================================================= */}
+      {activeTab === "schedules" && (
+        <div id="schedules" className="space-y-6 scroll-mt-20">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-5 rounded-2xl border border-slate-200">
+            <div>
+              <h3 className="font-extrabold text-slate-900 text-base">
+                Class Schedules &amp; Section Timeslots
+              </h3>
+              <p className="text-xs text-slate-500">
+                Evening (M-F 6:00–9:30 PM) &amp; Weekend Intensive Slots (Saturday &amp; Sunday)
+              </p>
+            </div>
+            <button
+              onClick={() => setShowAddScheduleModal(true)}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold shadow-sm"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Create Schedule Section</span>
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+            {schedules.map((s) => {
+              const enrolledInSched = studentSchedules.filter((ss) => ss.scheduleId === s.id).length;
+
+              return (
+                <div
+                  key={s.id}
+                  className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-4 hover:border-blue-400 transition-all flex flex-col justify-between"
+                >
+                  <div className="space-y-3">
+                    <div className="flex items-start justify-between">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-black text-blue-900 text-base">
+                            {s.course?.code || "Subject"}
+                          </span>
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-900 border border-amber-300">
+                            {s.section || "Section A"}
+                          </span>
+                        </div>
+                        <p className="text-xs font-semibold text-slate-700 line-clamp-1 mt-0.5">
+                          {s.course?.title}
+                        </p>
+                      </div>
+                      <span className="px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-100 text-slate-800 border border-slate-200">
+                        {enrolledInSched}/{s.maxCapacity}
+                      </span>
+                    </div>
+
+                    <div className="rounded-xl bg-slate-50 p-3 text-xs space-y-2">
+                      <div className="flex items-center gap-2 text-slate-700">
+                        <Calendar className="w-4 h-4 text-blue-600" />
+                        <span className="font-bold">{s.dayOfWeek}</span>
+                        <span className="text-slate-400">•</span>
+                        <span>
+                          {s.startTime} – {s.endTime}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2 text-slate-600">
+                        <Building className="w-4 h-4 text-slate-400" />
+                        <span>{s.room || "Google Classroom Virtual Room"}</span>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between text-xs pt-2 border-t border-slate-100">
+                      <span className="text-slate-500 font-medium">Assigned Faculty:</span>
+                      {s.teacher ? (
+                        <span className="font-bold text-purple-900 bg-purple-50 px-2 py-0.5 rounded-md border border-purple-200">
+                          {s.teacher.name}
+                        </span>
+                      ) : (
+                        <span className="font-bold text-amber-800 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-300">
+                          Available for Bidding
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="pt-2 border-t border-slate-100 flex items-center gap-2">
+                    <button
+                      onClick={() => {
+                        setPrintableSchedule(s);
+                        setPrintableFormType("ROSTER");
+                      }}
+                      className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-900 border border-blue-200 text-xs font-bold transition-all shadow-xs"
+                    >
+                      <FileText className="w-3.5 h-3.5 text-blue-800" />
+                      <span>Print Roster</span>
+                    </button>
+                    <button
+                      onClick={() => {
+                        setPrintableSchedule(s);
+                        setPrintableFormType("GRADES");
+                      }}
+                      className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-purple-50 hover:bg-purple-100 text-purple-900 border border-purple-200 text-xs font-bold transition-all shadow-xs"
+                    >
+                      <Award className="w-3.5 h-3.5 text-purple-800" />
+                      <span>Grade Sheet</span>
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* =========================================================================
+          TAB 8: NEW APPLICANTS DESK
+      ========================================================================= */}
+      {activeTab === "applicants" && (
+        <div id="applicants" className="space-y-6 scroll-mt-20">
+          <div className="bg-white p-5 rounded-2xl border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h3 className="font-extrabold text-slate-900 text-base">
+                New Candidate Application Queue ({applicants.length} Total Intake)
+              </h3>
+              <p className="text-xs text-slate-500">
+                Review submitted formal ETEEAP Application Forms and provision portal credentials.
+              </p>
+            </div>
+            <span className="text-xs font-bold px-3 py-1.5 rounded-xl bg-amber-100 text-amber-900 border border-amber-300">
+              {pendingApplicantsCount} Pending Approval &amp; Password
+            </span>
+          </div>
+
           <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-            <div className="p-4 sm:p-5 border-b border-slate-200 bg-slate-50/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div>
-                <h3 className="font-bold text-base text-slate-900">
-                  Registered ETEEAP Candidate Applicants
-                </h3>
-                <p className="text-xs text-slate-500">
-                  Review submitted application forms, approve candidates, and assign initial institutional login passwords.
-                </p>
-              </div>
-
-              <Link
-                href="/apply"
-                target="_blank"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition-all shadow-xs"
-              >
-                <FileText className="w-3.5 h-3.5 text-blue-900" />
-                <span>Open Public Application Form</span>
-              </Link>
-            </div>
-
-            <div className="p-4 bg-blue-50/70 border-b border-blue-100 flex items-start gap-3">
-              <AlertCircle className="w-4 h-4 text-blue-700 shrink-0 mt-0.5" />
-              <div className="text-xs text-blue-900 leading-relaxed">
-                <strong className="font-bold">Applicant Self-Service Policy:</strong> Prospective candidates submit their official ETEEAP application forms themselves through the public <strong>Apply</strong> button on the home page. The Director reviews submitted portfolios, schedules qualifying interviews, and issues official portal credentials.
-              </div>
-            </div>
-
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-100/70 text-slate-600 uppercase tracking-wider font-bold text-[11px] border-b border-slate-200">
+              <table className="w-full text-left text-sm">
+                <thead className="bg-slate-50 text-[11px] font-bold text-slate-500 uppercase tracking-wider border-b border-slate-200">
                   <tr>
                     <th className="px-4 py-3">Applicant Name</th>
-                    <th className="px-4 py-3">Institutional Login Email</th>
-                    <th className="px-4 py-3">Target Program</th>
-                    <th className="px-4 py-3">Application Date</th>
-                    <th className="px-4 py-3">Status</th>
+                    <th className="px-4 py-3">Preferred Program</th>
+                    <th className="px-4 py-3">Submission Date</th>
+                    <th className="px-4 py-3">Account Status</th>
                     <th className="px-4 py-3 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {applicants.length === 0 ? (
-                    <tr>
-                      <td colSpan={6} className="px-4 py-12 text-center text-slate-400 italic">
-                        No candidate applications recorded yet.
+                  {applicants.map((a) => (
+                    <tr key={a.id} className="hover:bg-slate-50/70">
+                      <td className="px-4 py-3">
+                        <span className="font-black text-slate-900">{a.name}</span>
+                        <span className="text-xs text-slate-500 block">{a.email}</span>
+                      </td>
+                      <td className="px-4 py-3 font-bold text-blue-900">
+                        {a.applicationData?.firstPriorityProgramTitle || "ETEEAP Degree"}
+                      </td>
+                      <td className="px-4 py-3 text-xs text-slate-600">
+                        {a.createdAt ? new Date(a.createdAt).toLocaleDateString() : "Recent"}
+                      </td>
+                      <td className="px-4 py-3">
+                        {a.isApproved && a.passwordSet ? (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-black bg-emerald-100 text-emerald-900 border border-emerald-300">
+                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                            <span>Activated</span>
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-black bg-amber-100 text-amber-900 border border-amber-300">
+                            <AlertCircle className="w-3.5 h-3.5 text-amber-600" />
+                            <span>Needs Password</span>
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3 text-right space-x-2">
+                        <button
+                          onClick={() => setSelectedApplicantForView(a)}
+                          className="px-3 py-1.5 rounded-xl border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-bold transition-all"
+                        >
+                          View Form
+                        </button>
+                        {(!a.isApproved || !a.passwordSet) && (
+                          <button
+                            onClick={() => setSelectedApplicantForPassword(a)}
+                            className="px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-extrabold shadow-sm transition-all"
+                          >
+                            Set Password
+                          </button>
+                        )}
                       </td>
                     </tr>
-                  ) : (
-                    applicants.map((app) => {
-                      const isPending = !app.isApproved || !app.passwordSet;
-                      const prog = programs.find((p) => p.id === app.programId);
-                      return (
-                        <tr key={app.id} className="hover:bg-slate-50/80 transition-colors">
-                          <td className="px-4 py-3.5">
-                            <div className="font-bold text-slate-900 text-sm">{app.name}</div>
-                            <div className="text-slate-500 text-[11px]">{app.phone || "No phone provided"}</div>
-                          </td>
-                          <td className="px-4 py-3.5 font-mono text-xs font-semibold text-blue-950">
-                            {app.email}
-                          </td>
-                          <td className="px-4 py-3.5">
-                            <span className="font-semibold text-slate-800">
-                              {prog?.code || "ETEEAP"}
-                            </span>
-                            <span className="text-[11px] text-slate-500 block truncate max-w-xs">
-                              {prog?.title || "Degree Equivalency"}
-                            </span>
-                          </td>
-                          <td className="px-4 py-3.5 text-slate-600">
-                            {app.createdAt ? new Date(app.createdAt).toLocaleDateString() : "—"}
-                          </td>
-                          <td className="px-4 py-3.5">
-                            {isPending ? (
-                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black bg-amber-100 text-amber-900 border border-amber-300">
-                                <span className="w-1.5 h-1.5 rounded-full bg-amber-600 animate-pulse" />
-                                <span>PENDING PASSWORD</span>
-                              </span>
-                            ) : app.interviewDate ? (
-                              <div className="space-y-1">
-                                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-900 border border-emerald-300">
-                                  <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                                  <span>APPROVED &amp; ACTIVE</span>
-                                </span>
-                                <div className="text-[10px] text-amber-950 font-bold bg-amber-50 px-2 py-0.5 rounded border border-amber-200 flex items-center gap-1">
-                                  <Calendar className="w-3 h-3 text-amber-700 shrink-0" />
-                                  <span>{app.interviewDate} ({app.interviewTime || "10:00 AM"})</span>
-                                </div>
-                              </div>
-                            ) : (
-                              <div className="space-y-1">
-                                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-900 border border-emerald-300">
-                                  <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                                  <span>APPROVED &amp; ACTIVE</span>
-                                </span>
-                                <span className="text-[10px] text-amber-700 block font-semibold">
-                                  Ready for Interview
-                                </span>
-                              </div>
-                            )}
-                          </td>
-                          <td className="px-4 py-3.5 text-right">
-                            <div className="flex items-center justify-end gap-2">
-                              <button
-                                type="button"
-                                onClick={() => setSelectedApplicantForView(app)}
-                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-bold transition-all shadow-xs"
-                                title="View official application form"
-                              >
-                                <FileText className="w-3.5 h-3.5 text-blue-800" />
-                                <span>View Form</span>
-                              </button>
-
-                              {isPending ? (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setSelectedApplicantForPassword(app);
-                                    setApplicantPasswordInput("PalSU@" + new Date().getFullYear());
-                                  }}
-                                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-bold shadow-sm transition-all hover:scale-105"
-                                >
-                                  <Key className="w-3.5 h-3.5 text-amber-300" />
-                                  <span>Approve &amp; Set Password</span>
-                                </button>
-                              ) : (
-                                <>
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setSchedulingStudent(app);
-                                      setInterviewDateInput(app.interviewDate || new Date().toISOString().split("T")[0]);
-                                      setInterviewTimeInput(app.interviewTime || "10:00 AM - 11:00 AM");
-                                      setInterviewVenueInput(
-                                        app.interviewVenue || "Office of the University ETEEAP Director, PalSU Main Campus"
-                                      );
-                                      setInterviewNotesInput(app.interviewNotes || "");
-                                    }}
-                                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold shadow-sm transition-all"
-                                  >
-                                    <Calendar className="w-3.5 h-3.5" />
-                                    <span>{app.interviewDate ? "Edit Interview" : "Schedule Interview"}</span>
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setSelectedApplicantForPassword(app);
-                                      setApplicantPasswordInput("");
-                                    }}
-                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 text-xs font-semibold"
-                                    title="Reset student portal password"
-                                  >
-                                    <Key className="w-3 h-3 text-slate-400" />
-                                    <span>Reset Password</span>
-                                  </button>
-                                </>
-                              )}
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })
-                  )}
+                  ))}
                 </tbody>
               </table>
             </div>
@@ -1804,98 +2532,58 @@ export default function DirectorDashboardPage() {
         </div>
       )}
 
-      {/* TAB: CANDIDATE INTERVIEWS & ASSESSOR ASSIGNMENT */}
+      {/* =========================================================================
+          TAB 9: CANDIDATE INTERVIEWS DESK
+      ========================================================================= */}
       {activeTab === "interviews" && (
         <div id="interviews" className="space-y-6 scroll-mt-20">
-          {/* Header Stats Bar */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="p-5 rounded-2xl bg-amber-50 border border-amber-300 shadow-sm flex items-center gap-4">
-              <div className="w-12 h-12 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center font-bold">
-                <Calendar className="w-6 h-6" />
-              </div>
-              <div>
-                <span className="text-xs text-amber-900 font-bold uppercase tracking-wider block">
-                  For Initial Interview
-                </span>
-                <span className="text-2xl font-black text-amber-950">
-                  {students.filter((s) => s.enrollmentStatus === "FOR_INTERVIEW").length}
-                </span>
-              </div>
+          <div className="bg-white p-5 rounded-2xl border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h3 className="font-extrabold text-slate-900 text-base">
+                Candidate Initial Interviews &amp; Assessor Assignment Desk
+              </h3>
+              <p className="text-xs text-slate-500">
+                Conduct executive admissions interviews, verify qualifications, and designate college faculty assessors.
+              </p>
             </div>
-
-            <div className="p-5 rounded-2xl bg-blue-50 border border-blue-200 shadow-sm flex items-center gap-4">
-              <div className="w-12 h-12 rounded-xl bg-blue-900 text-white flex items-center justify-center font-bold">
-                <Award className="w-6 h-6" />
-              </div>
-              <div>
-                <span className="text-xs text-blue-900 font-bold uppercase tracking-wider block">
-                  For Faculty Assessment
-                </span>
-                <span className="text-2xl font-black text-blue-950">
-                  {students.filter((s) => s.enrollmentStatus === "FOR_ASSESSMENT").length}
-                </span>
-              </div>
-            </div>
-
-            <div className="p-5 rounded-2xl bg-emerald-50 border border-emerald-300 shadow-sm flex items-center gap-4">
-              <div className="w-12 h-12 rounded-xl bg-emerald-700 text-white flex items-center justify-center font-bold">
-                <Users className="w-6 h-6" />
-              </div>
-              <div>
-                <span className="text-xs text-emerald-900 font-bold uppercase tracking-wider block">
-                  Available Faculty Assessors
-                </span>
-                <span className="text-2xl font-black text-emerald-950">
-                  {teachers.length}
-                </span>
-              </div>
+            <div className="flex items-center gap-1.5 text-xs">
+              <button
+                onClick={() => setInterviewFilter("ALL")}
+                className={`px-3 py-1.5 rounded-xl font-bold ${
+                  interviewFilter === "ALL" ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-700"
+                }`}
+              >
+                All
+              </button>
+              <button
+                onClick={() => setInterviewFilter("FOR_INTERVIEW")}
+                className={`px-3 py-1.5 rounded-xl font-bold ${
+                  interviewFilter === "FOR_INTERVIEW" ? "bg-blue-900 text-white" : "bg-blue-50 text-blue-900"
+                }`}
+              >
+                For Interview
+              </button>
+              <button
+                onClick={() => setInterviewFilter("FOR_ASSESSMENT")}
+                className={`px-3 py-1.5 rounded-xl font-bold ${
+                  interviewFilter === "FOR_ASSESSMENT" ? "bg-purple-900 text-white" : "bg-purple-50 text-purple-900"
+                }`}
+              >
+                For Assessment
+              </button>
             </div>
           </div>
 
-          {/* Interview Candidate Queue Card */}
           <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-            <div className="p-4 sm:p-5 border-b border-slate-200 bg-slate-50/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <h3 className="font-bold text-base text-slate-900">
-                  Candidate Initial Interview &amp; Assessor Allocation Queue
-                </h3>
-                <p className="text-xs text-slate-500">
-                  Interview candidates with 10/10 verified documents, inspect full application forms, and assign specialized faculty assessors.
-                </p>
-              </div>
-
-              {/* Filter Tabs */}
-              <div className="flex items-center gap-1.5 p-1 bg-slate-200/80 rounded-xl">
-                {(["ALL", "FOR_INTERVIEW", "FOR_ASSESSMENT"] as const).map((filter) => (
-                  <button
-                    key={filter}
-                    onClick={() => setInterviewFilter(filter)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                      interviewFilter === filter
-                        ? "bg-white text-blue-900 shadow-xs"
-                        : "text-slate-600 hover:text-slate-900"
-                    }`}
-                  >
-                    {filter === "ALL"
-                      ? "All Queue"
-                      : filter === "FOR_INTERVIEW"
-                      ? "For Interview"
-                      : "For Assessment"}
-                  </button>
-                ))}
-              </div>
-            </div>
-
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs min-w-[980px]">
+              <table className="w-full text-left text-sm">
                 <thead className="bg-slate-50 text-[11px] font-bold text-slate-500 uppercase tracking-wider border-b border-slate-200">
                   <tr>
-                    <th className="px-4 py-3.5 w-[20%] min-w-[170px] font-bold text-slate-600">Candidate</th>
-                    <th className="px-4 py-3.5 w-[18%] min-w-[160px] font-bold text-slate-600">Degree Track</th>
-                    <th className="px-4 py-3.5 w-[14%] min-w-[130px] font-bold text-slate-600 whitespace-nowrap">Stage Status</th>
-                    <th className="px-4 py-3.5 w-[20%] min-w-[180px] font-bold text-slate-600">Interview Schedule</th>
-                    <th className="px-4 py-3.5 w-[14%] min-w-[150px] font-bold text-slate-600">Assigned Faculty Assessor</th>
-                    <th className="px-4 py-3.5 w-[14%] min-w-[280px] text-right font-bold text-slate-600 whitespace-nowrap">Actions</th>
+                    <th className="px-4 py-3">Candidate</th>
+                    <th className="px-4 py-3">Target Degree</th>
+                    <th className="px-4 py-3">Scheduled Interview</th>
+                    <th className="px-4 py-3">Assigned Assessor</th>
+                    <th className="px-4 py-3 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -1903,145 +2591,64 @@ export default function DirectorDashboardPage() {
                     .filter((s) => {
                       if (interviewFilter === "FOR_INTERVIEW") return s.enrollmentStatus === "FOR_INTERVIEW";
                       if (interviewFilter === "FOR_ASSESSMENT") return s.enrollmentStatus === "FOR_ASSESSMENT";
-                      return s.enrollmentStatus === "FOR_INTERVIEW" || s.enrollmentStatus === "FOR_ASSESSMENT";
+                      return true;
                     })
-                    .map((student) => {
-                      const prog = programs.find((p) => p.id === student.programId);
-                      const isInterview = student.enrollmentStatus === "FOR_INTERVIEW";
-                      const isAssessment = student.enrollmentStatus === "FOR_ASSESSMENT";
-                      const assessor = teachers.find((t) => t.id === student.assignedAssessorId);
-
-                      return (
-                        <tr key={student.id} className="hover:bg-slate-50/70 transition-colors">
-                          <td className="px-4 py-3.5 whitespace-nowrap">
-                            <span className="font-bold text-slate-900 text-sm block">
-                              {student.name}
-                            </span>
-                            <span className="text-[11px] text-slate-500 font-mono block">
-                              {student.studentIdNumber ? `ID: ${student.studentIdNumber}` : student.email}
-                            </span>
-                          </td>
-                          <td className="px-4 py-3.5">
-                            <span className="font-semibold text-blue-900 block">
-                              {prog?.code || "ETEEAP"}
-                            </span>
-                            <span className="text-[11px] text-slate-500 line-clamp-1 block max-w-[200px]" title={prog?.title || "Degree Track"}>
-                              {prog?.title || "Degree Track"}
-                            </span>
-                          </td>
-                          <td className="px-4 py-3.5 whitespace-nowrap">
-                            {isInterview ? (
-                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-900 border border-amber-300">
-                                <Calendar className="w-3.5 h-3.5 text-amber-700" />
-                                <span>FOR_INTERVIEW</span>
-                              </span>
-                            ) : isAssessment ? (
-                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-indigo-100 text-indigo-900 border border-indigo-300">
-                                <Award className="w-3.5 h-3.5 text-indigo-700" />
-                                <span>FOR_ASSESSMENT</span>
-                              </span>
-                            ) : (
-                              <span className="px-2 py-0.5 rounded text-xs font-medium bg-slate-100 text-slate-600">
-                                {student.enrollmentStatus || "APPLICANT"}
-                              </span>
-                            )}
-                          </td>
-                          <td className="px-4 py-3.5">
-                            {student.interviewDate ? (
-                              <div className="space-y-0.5">
-                                <div className="flex items-center gap-1 font-bold text-slate-900 whitespace-nowrap">
-                                  <Calendar className="w-3.5 h-3.5 text-blue-800 shrink-0" />
-                                  <span>{new Date(student.interviewDate).toLocaleDateString()}</span>
-                                  {student.interviewTime && (
-                                    <span className="text-slate-500 font-normal text-[11px]">
-                                      • {student.interviewTime}
-                                    </span>
-                                  )}
-                                </div>
-                                {student.interviewVenue && (
-                                  <p className="text-[11px] text-slate-500 flex items-center gap-1 line-clamp-1 max-w-[210px]" title={student.interviewVenue}>
-                                    <MapPin className="w-3 h-3 text-slate-400 shrink-0" />
-                                    <span className="truncate">{student.interviewVenue}</span>
-                                  </p>
-                                )}
-                              </div>
-                            ) : (
-                              <span className="text-slate-400 italic whitespace-nowrap text-xs">Not yet scheduled</span>
-                            )}
-                          </td>
-                          <td className="px-4 py-3.5">
-                            {assessor ? (
-                              <div>
-                                <span className="font-bold text-emerald-900 flex items-center gap-1 whitespace-nowrap">
-                                  <UserCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                                  <span>{assessor.name}</span>
-                                </span>
-                                <span className="text-[11px] text-slate-500 line-clamp-1 max-w-[170px]" title={assessor.department || "Faculty Evaluator"}>
-                                  {assessor.department || "Faculty Evaluator"}
-                                </span>
-                              </div>
-                            ) : (
-                              <span className="text-amber-800 font-semibold bg-amber-50 px-2.5 py-1 rounded-md border border-amber-200 text-[11px] inline-block whitespace-nowrap">
-                                Unassigned
-                              </span>
-                            )}
-                          </td>
-                          <td className="px-4 py-3.5 text-right whitespace-nowrap">
-                            <div className="flex items-center justify-end gap-1.5 flex-nowrap shrink-0">
-                              {/* 1-Click View Application Form */}
-                              <button
-                                type="button"
-                                onClick={() => setSelectedApplicantForView(student)}
-                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-bold transition-all shadow-xs shrink-0"
-                                title="View official candidate application form & dossier"
-                              >
-                                <FileText className="w-3.5 h-3.5 text-blue-800" />
-                                <span>View Form</span>
-                              </button>
-
-                              {/* Schedule / Reschedule Interview */}
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setSchedulingStudent(student);
-                                  setInterviewDateInput(student.interviewDate || new Date().toISOString().split("T")[0]);
-                                  setInterviewTimeInput(student.interviewTime || "10:00 AM - 11:00 AM");
-                                  setInterviewVenueInput(
-                                    student.interviewVenue || "Office of the University ETEEAP Director, PalSU Main Campus"
-                                  );
-                                  setInterviewNotesInput(student.interviewNotes || "");
-                                }}
-                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-950 text-xs font-bold border border-amber-300 transition-all shrink-0"
-                              >
-                                <Calendar className="w-3.5 h-3.5 text-amber-700" />
-                                <span>{student.interviewDate ? "Reschedule" : "Set Schedule"}</span>
-                              </button>
-
-                              {/* Assign Assessor */}
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setAssigningStudent(student);
-                                  setSelectedAssessorId(student.assignedAssessorId || (teachers[0]?.id || ""));
-                                  setAssessorNotesInput(student.interviewNotes || "");
-                                }}
-                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold shadow-xs transition-all hover:scale-105 shrink-0"
-                              >
-                                <Award className="w-3.5 h-3.5 text-amber-300" />
-                                <span>{assessor ? "Reassign Assessor" : "Assign Assessor"}</span>
-                              </button>
+                    .map((s) => (
+                      <tr key={s.id} className="hover:bg-slate-50/70">
+                        <td className="px-4 py-3">
+                          <span className="font-black text-slate-900">{s.name}</span>
+                          <span className="text-xs text-slate-500 block">{s.email}</span>
+                        </td>
+                        <td className="px-4 py-3 font-bold text-blue-900">
+                          {programs.find((p) => p.id === s.programId)?.code || "ETEEAP Degree"}
+                        </td>
+                        <td className="px-4 py-3 text-xs">
+                          {s.interviewDate ? (
+                            <div className="font-semibold text-slate-800">
+                              <span>{s.interviewDate}</span>
+                              <span className="text-slate-400 block">{s.interviewTime}</span>
                             </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  {students.filter((s) => s.enrollmentStatus === "FOR_INTERVIEW" || s.enrollmentStatus === "FOR_ASSESSMENT").length === 0 && (
-                    <tr>
-                      <td colSpan={6} className="text-center py-8 text-slate-400">
-                        No candidates currently in the interview or assessment queue.
-                      </td>
-                    </tr>
-                  )}
+                          ) : (
+                            <span className="text-slate-400 italic">Unscheduled</span>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 text-xs">
+                          {s.assignedAssessor ? (
+                            <span className="font-bold text-purple-900 bg-purple-50 px-2.5 py-0.5 rounded-md border border-purple-200">
+                              {s.assignedAssessor.name}
+                            </span>
+                          ) : (
+                            <span className="text-amber-800 font-semibold">Unassigned</span>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 text-right space-x-2">
+                          <button
+                            onClick={() => {
+                              setSchedulingStudent(s);
+                              setInterviewDateInput(s.interviewDate || new Date().toISOString().split("T")[0]);
+                              setInterviewTimeInput(s.interviewTime || "10:00 AM - 11:00 AM");
+                              setInterviewVenueInput(
+                                s.interviewVenue || "Office of the University ETEEAP Director, PalSU Main Campus"
+                              );
+                              setInterviewNotesInput(s.interviewNotes || "");
+                            }}
+                            className="px-3 py-1.5 rounded-xl border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-bold"
+                          >
+                            Schedule
+                          </button>
+                          <button
+                            onClick={() => {
+                              setAssigningStudent(s);
+                              setSelectedAssessorId(s.assignedAssessorId || "");
+                              setAssessorNotesInput(s.interviewNotes || "");
+                            }}
+                            className="px-3.5 py-1.5 rounded-xl bg-purple-900 hover:bg-purple-800 text-white text-xs font-bold"
+                          >
+                            Assign Assessor
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
                 </tbody>
               </table>
             </div>
@@ -2049,252 +2656,16 @@ export default function DirectorDashboardPage() {
         </div>
       )}
 
-      {/* Add Course Modal */}
-      {showAddCourseModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
-          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl border border-slate-200">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <div>
-                <h3 className="font-bold text-base text-slate-900 flex items-center gap-2">
-                  <BookOpen className="w-5 h-5 text-blue-900" />
-                  <span>Add Course to Program Curriculum</span>
-                </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Import a course from another degree program or define a new subject
-                </p>
-              </div>
-              <button
-                onClick={() => {
-                  setShowAddCourseModal(false);
-                  setSelectedExistingCourseId("");
-                }}
-                className="text-slate-400 hover:text-slate-600 font-bold p-1 rounded-lg hover:bg-slate-100 transition-colors"
-              >
-                ✕
-              </button>
-            </div>
-
-            {/* Mode Selector Tabs */}
-            <div className="grid grid-cols-2 gap-2 mt-4 p-1 rounded-xl bg-slate-100">
-              <button
-                type="button"
-                onClick={() => setCourseSourceMode("EXISTING")}
-                className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-bold transition-all ${
-                  courseSourceMode === "EXISTING"
-                    ? "bg-white text-blue-950 shadow-sm border border-slate-200/80"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                <BookOpen className="w-3.5 h-3.5 text-blue-700" />
-                <span>Choose from Other Programs</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setCourseSourceMode("NEW")}
-                className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-bold transition-all ${
-                  courseSourceMode === "NEW"
-                    ? "bg-white text-blue-950 shadow-sm border border-slate-200/80"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                <Plus className="w-3.5 h-3.5 text-emerald-700" />
-                <span>Create Brand New Course</span>
-              </button>
-            </div>
-
-            <form onSubmit={handleAddCourse} className="mt-4 space-y-3.5">
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Target Degree Program
-                </label>
-                <select
-                  value={courseTargetProgramId || selectedProgramId}
-                  onChange={(e) => {
-                    setCourseTargetProgramId(e.target.value);
-                    setSelectedExistingCourseId("");
-                  }}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white font-semibold text-slate-900 focus:ring-2 focus:ring-blue-500"
-                >
-                  {programs.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.code} — {p.title}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {courseSourceMode === "EXISTING" ? (
-                <>
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
-                      Select Course from Another Degree Program
-                    </label>
-                    <select
-                      required
-                      value={selectedExistingCourseId}
-                      onChange={(e) => setSelectedExistingCourseId(e.target.value)}
-                      className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white font-medium text-slate-900 focus:ring-2 focus:ring-blue-500"
-                    >
-                      <option value="">-- Choose a course already added to other programs --</option>
-                      {programs
-                        .filter((p) => p.id !== (courseTargetProgramId || selectedProgramId))
-                        .map((otherProg) => {
-                          const targetProgId = courseTargetProgramId || selectedProgramId;
-                          const targetProgCourses = courses.filter((c) => c.programId === targetProgId);
-                          const targetProgCodes = new Set(targetProgCourses.map((c) => c.code.toUpperCase()));
-                          const otherCourses = courses.filter(
-                            (c) => c.programId === otherProg.id && !targetProgCodes.has(c.code.toUpperCase())
-                          );
-                          if (otherCourses.length === 0) return null;
-                          return (
-                            <optgroup key={otherProg.id} label={`${otherProg.code} — ${otherProg.title}`}>
-                              {otherCourses.map((c) => (
-                                <option key={c.id} value={c.id}>
-                                  {c.code} — {c.title} ({c.units} Units)
-                                </option>
-                              ))}
-                            </optgroup>
-                          );
-                        })}
-                    </select>
-                    <p className="text-[11px] text-slate-500 mt-1">
-                      Courses already part of this program's curriculum matrix are automatically filtered out.
-                    </p>
-                  </div>
-
-                  {/* Selected Course Preview Card */}
-                  {selectedExistingCourseId && (() => {
-                    const selCourse = courses.find((c) => c.id === selectedExistingCourseId);
-                    const sourceProg = programs.find((p) => p.id === selCourse?.programId);
-                    if (!selCourse) return null;
-                    return (
-                      <div className="p-3.5 rounded-xl border border-blue-200 bg-gradient-to-r from-blue-50/80 to-indigo-50/50 space-y-2">
-                        <div className="flex items-center justify-between">
-                          <span className="font-extrabold text-sm text-blue-950">{selCourse.code}</span>
-                          <span className="px-2.5 py-0.5 rounded-full bg-blue-200/80 text-blue-950 font-black text-xs border border-blue-300/60">
-                            +{selCourse.units} Academic Units
-                          </span>
-                        </div>
-                        <p className="text-xs font-bold text-slate-800">{selCourse.title}</p>
-                        <div className="flex items-center gap-1.5 text-[11px] text-blue-800 pt-1 border-t border-blue-200/60 font-medium">
-                          <GraduationCap className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-                          <span>Original Degree Curriculum: <strong>{sourceProg?.code}</strong> ({sourceProg?.title})</span>
-                        </div>
-                      </div>
-                    );
-                  })()}
-                </>
-              ) : (
-                <>
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
-                      Course Code
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="e.g. HRM 450 or MM 320"
-                      value={newCourseCode}
-                      onChange={(e) => setNewCourseCode(e.target.value.toUpperCase())}
-                      className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-blue-500 font-bold"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
-                      Course Title
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="e.g. Strategic Talent Analytics"
-                      value={newCourseTitle}
-                      onChange={(e) => setNewCourseTitle(e.target.value)}
-                      className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-blue-500"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
-                      Credit Units
-                    </label>
-                    <input
-                      type="number"
-                      required
-                      min="1"
-                      max="6"
-                      value={newCourseUnits}
-                      onChange={(e) => setNewCourseUnits(e.target.value)}
-                      className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-blue-500"
-                    />
-                  </div>
-                </>
-              )}
-
-              {/* Prerequisite in Target Program */}
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Enforced Prerequisite in Target Curriculum (Optional)
-                </label>
-                <select
-                  value={newCoursePrereq}
-                  onChange={(e) => setNewCoursePrereq(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white font-medium"
-                >
-                  <option value="">None (Entry Level Course)</option>
-                  {courses
-                    .filter((c) => c.programId === (courseTargetProgramId || selectedProgramId))
-                    .map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.code} — {c.title} ({c.units} Units)
-                      </option>
-                    ))}
-                </select>
-                <p className="text-[11px] text-slate-400 mt-1">
-                  Candidate must satisfy this prerequisite within this curriculum before enrolling in this course.
-                </p>
-              </div>
-
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowAddCourseModal(false);
-                    setSelectedExistingCourseId("");
-                  }}
-                  className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={courseSourceMode === "EXISTING" && !selectedExistingCourseId}
-                  className="px-4 py-2 text-xs font-bold bg-blue-900 hover:bg-blue-800 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-lg shadow-sm flex items-center gap-1.5"
-                >
-                  {courseSourceMode === "EXISTING" ? (
-                    <>
-                      <BookOpen className="w-3.5 h-3.5" />
-                      <span>Add Selected Course to Curriculum</span>
-                    </>
-                  ) : (
-                    <>
-                      <Plus className="w-3.5 h-3.5" />
-                      <span>Create &amp; Add Course</span>
-                    </>
-                  )}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      {/* =========================================================================
+          GLOBAL MODALS (ADD PROGRAM, ADD BLOCK, ADD COURSE, ADD SCHEDULE, ETC.)
+      ========================================================================= */}
 
       {/* Add Degree Program Modal */}
       {showAddProgramModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
           <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl border border-slate-200">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <h3 className="font-bold text-base text-slate-900 flex items-center gap-2">
+              <h3 className="font-extrabold text-base text-slate-900 flex items-center gap-2">
                 <FolderPlus className="w-5 h-5 text-emerald-600" />
                 <span>Add ETEEAP Degree Program</span>
               </h3>
@@ -2308,61 +2679,58 @@ export default function DirectorDashboardPage() {
 
             <form onSubmit={handleAddProgram} className="mt-4 space-y-3">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Program Code (e.g. BSBA-MM, BSCS, BSA)
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Program Code (e.g. BSBA-BE, BSBA-FM, BSPetE)
                 </label>
                 <input
                   type="text"
                   required
-                  placeholder="e.g. BSBA-MM"
+                  placeholder="e.g. BSBA-BE"
                   value={newProgramCode}
                   onChange={(e) => setNewProgramCode(e.target.value.toUpperCase())}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm font-bold focus:ring-2 focus:ring-blue-500"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold focus:ring-2 focus:ring-blue-500"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label className="block text-xs font-bold text-slate-700 mb-1">
                   Program Degree Title
                 </label>
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Bachelor of Science in Business Administration - Major in Marketing Management"
+                  placeholder="e.g. Bachelor of Science in Petroleum Engineering"
                   value={newProgramTitle}
                   onChange={(e) => setNewProgramTitle(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-blue-500"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-blue-500"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Initial Units Required for Degree
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Total Units Required (BOR Res 62)
                 </label>
                 <input
                   type="number"
                   required
-                  min="0"
-                  max="200"
+                  min="50"
+                  max="300"
                   value={newProgramUnits}
                   onChange={(e) => setNewProgramUnits(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-blue-500"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold focus:ring-2 focus:ring-blue-500"
                 />
-                <p className="text-[11px] text-slate-500 mt-1">
-                  Required units will dynamically calculate based on the sum of course units in its curriculum matrix.
-                </p>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Program Description &amp; Target Demographic (Optional)
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Program Description &amp; Curricular Document Reference
                 </label>
                 <textarea
                   rows={2}
-                  placeholder="e.g. Accelerated equivalency curriculum designed for working sales professionals and brand managers."
+                  placeholder="e.g. Curriculum Program of Study Effective SY 2018-2019 (BOR Resolution No. 62, s. 2019) • Doc. Ref. No: PSU-CIM-CUR-015B"
                   value={newProgramDesc}
                   onChange={(e) => setNewProgramDesc(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-blue-500"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-blue-500"
                 />
               </div>
 
@@ -2370,13 +2738,13 @@ export default function DirectorDashboardPage() {
                 <button
                   type="button"
                   onClick={() => setShowAddProgramModal(false)}
-                  className="px-4 py-2 text-xs text-slate-600 hover:bg-slate-100 rounded-lg"
+                  className="px-4 py-2 text-xs text-slate-600 hover:bg-slate-100 rounded-xl"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg shadow-sm"
+                  className="px-4 py-2 text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl shadow-sm"
                 >
                   Create Program
                 </button>
@@ -2391,9 +2759,9 @@ export default function DirectorDashboardPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
           <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl border border-slate-200">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <h3 className="font-bold text-base text-slate-900 flex items-center gap-2">
+              <h3 className="font-extrabold text-base text-slate-900 flex items-center gap-2">
                 <Calendar className="w-5 h-5 text-blue-900" />
-                <span>Configure Academic Subject Block</span>
+                <span>Add Modular Subject Block</span>
               </h3>
               <button
                 onClick={() => setShowAddBlockModal(false)}
@@ -2405,90 +2773,74 @@ export default function DirectorDashboardPage() {
 
             <form onSubmit={handleAddBlock} className="mt-4 space-y-3">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label className="block text-xs font-bold text-slate-700 mb-1">
                   Academic Year
                 </label>
                 <select
                   value={newBlockAYId || academicYears[0]?.id}
                   onChange={(e) => setNewBlockAYId(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white font-semibold"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white"
                 >
                   {academicYears.map((ay) => (
                     <option key={ay.id} value={ay.id}>
-                      {ay.label} {ay.isActive ? "(Active Term)" : ""}
+                      {ay.label} {ay.isActive ? "(Active AY)" : ""}
                     </option>
                   ))}
                 </select>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Block Number
-                  </label>
-                  <input
-                    type="number"
-                    required
-                    min="1"
-                    max="6"
-                    value={newBlockNumber}
-                    onChange={(e) => setNewBlockNumber(e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm font-bold focus:ring-2 focus:ring-blue-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Max Subject Cap
-                  </label>
-                  <input
-                    type="number"
-                    required
-                    min="1"
-                    max="10"
-                    value={newBlockMaxSubjects}
-                    onChange={(e) => setNewBlockMaxSubjects(e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-blue-500"
-                  />
-                </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Block Sequence Number
+                </label>
+                <input
+                  type="number"
+                  min="1"
+                  max="12"
+                  required
+                  value={newBlockNumber}
+                  onChange={(e) => setNewBlockNumber(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold"
+                />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Term Start Date
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Start Date
                   </label>
                   <input
                     type="date"
                     required
                     value={newBlockStart}
                     onChange={(e) => setNewBlockStart(e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Term End Date
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    End Date
                   </label>
                   <input
                     type="date"
                     required
                     value={newBlockEnd}
                     onChange={(e) => setNewBlockEnd(e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Automated Faculty Grading Cutoff Deadline
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Grading Cutoff Deadline
                 </label>
                 <input
                   type="date"
                   required
                   value={newBlockGradingDeadline}
                   onChange={(e) => setNewBlockGradingDeadline(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-rose-500 text-rose-800 font-semibold"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold"
                 />
               </div>
 
@@ -2496,15 +2848,134 @@ export default function DirectorDashboardPage() {
                 <button
                   type="button"
                   onClick={() => setShowAddBlockModal(false)}
-                  className="px-4 py-2 text-xs text-slate-600 hover:bg-slate-100 rounded-lg"
+                  className="px-4 py-2 text-xs text-slate-600 hover:bg-slate-100 rounded-xl"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 text-xs font-bold bg-blue-900 hover:bg-blue-800 text-white rounded-lg shadow-sm"
+                  className="px-4 py-2 text-xs font-bold bg-blue-900 hover:bg-blue-800 text-white rounded-xl shadow-sm"
                 >
-                  Create Academic Block
+                  Create Block
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Add Course Modal */}
+      {showAddCourseModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl border border-slate-200">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <h3 className="font-extrabold text-base text-slate-900 flex items-center gap-2">
+                <BookOpen className="w-5 h-5 text-blue-900" />
+                <span>Add Subject to Curriculum</span>
+              </h3>
+              <button
+                onClick={() => setShowAddCourseModal(false)}
+                className="text-slate-400 hover:text-slate-600 font-bold"
+              >
+                ✕
+              </button>
+            </div>
+
+            <form onSubmit={handleAddCourse} className="mt-4 space-y-3">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Target Program
+                </label>
+                <select
+                  value={courseTargetProgramId || selectedProgramId}
+                  onChange={(e) => setCourseTargetProgramId(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-white"
+                >
+                  {programs.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.code} — {p.title}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Course Code (e.g. BAC 1, PetE 11PO)
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. BAC 1"
+                  value={newCourseCode}
+                  onChange={(e) => setNewCourseCode(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Subject Title
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Basic Microeconomics"
+                  value={newCourseTitle}
+                  onChange={(e) => setNewCourseTitle(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Credit Units
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="10"
+                    required
+                    value={newCourseUnits}
+                    onChange={(e) => setNewCourseUnits(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Prerequisite (Optional)
+                  </label>
+                  <select
+                    value={newCoursePrereq}
+                    onChange={(e) => setNewCoursePrereq(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"
+                  >
+                    <option value="">— None (Entry) —</option>
+                    {courses
+                      .filter((c) => c.programId === (courseTargetProgramId || selectedProgramId))
+                      .map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.code}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setShowAddCourseModal(false)}
+                  className="px-4 py-2 text-xs text-slate-600 hover:bg-slate-100 rounded-xl"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 text-xs font-bold bg-blue-900 hover:bg-blue-800 text-white rounded-xl shadow-sm"
+                >
+                  Add Course
                 </button>
               </div>
             </form>
@@ -2517,8 +2988,9 @@ export default function DirectorDashboardPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
           <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl border border-slate-200">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <h3 className="font-bold text-base text-slate-900">
-                Open Class Schedule Slot
+              <h3 className="font-extrabold text-base text-slate-900 flex items-center gap-2">
+                <Clock className="w-5 h-5 text-amber-500" />
+                <span>Open Subject Schedule Slot</span>
               </h3>
               <button
                 onClick={() => setShowAddScheduleModal(false)}
@@ -2530,107 +3002,109 @@ export default function DirectorDashboardPage() {
 
             <form onSubmit={handleAddSchedule} className="mt-4 space-y-3">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Subject Course
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Subject to Schedule
                 </label>
                 <select
                   required
                   value={newSchedCourseId}
                   onChange={(e) => setNewSchedCourseId(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-white"
                 >
-                  <option value="">Select course...</option>
+                  <option value="">— Select Subject —</option>
                   {courses.map((c) => (
                     <option key={c.id} value={c.id}>
-                      {c.code} — {c.title}
+                      {c.code} — {c.title} ({c.units} Units)
                     </option>
                   ))}
                 </select>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
                     Subject Block
                   </label>
                   <select
-                    required
                     value={newSchedBlockId}
                     onChange={(e) => setNewSchedBlockId(e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white font-bold"
                   >
                     {blocks.map((b) => (
                       <option key={b.id} value={b.id}>
-                        Block {b.blockNumber} (AY 2025-2026)
+                        Block {b.blockNumber}
                       </option>
                     ))}
                   </select>
                 </div>
-
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Class Section Name
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Section Code
                   </label>
                   <input
                     type="text"
                     required
-                    placeholder="e.g. Section A"
                     value={newSchedSection}
                     onChange={(e) => setNewSchedSection(e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm font-bold focus:ring-2 focus:ring-blue-500"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-3 gap-2">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Day</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Day
+                  </label>
                   <select
                     value={newSchedDay}
                     onChange={(e) => setNewSchedDay(e.target.value)}
-                    className="w-full px-2 py-2 rounded-lg border border-slate-300 text-xs bg-white"
+                    className="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-xs bg-white font-semibold"
                   >
-                    <option value="Monday">Monday</option>
-                    <option value="Tuesday">Tuesday</option>
-                    <option value="Wednesday">Wednesday</option>
-                    <option value="Thursday">Thursday</option>
-                    <option value="Friday">Friday</option>
                     <option value="Saturday">Saturday</option>
-                    <option value="M-F">M-F (Daily)</option>
+                    <option value="Sunday">Sunday</option>
+                    <option value="M-F">M-F Evening</option>
+                    <option value="Monday">Monday</option>
+                    <option value="Wednesday">Wednesday</option>
+                    <option value="Friday">Friday</option>
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Start</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Start Time
+                  </label>
                   <input
                     type="time"
                     required
                     value={newSchedStart}
                     onChange={(e) => setNewSchedStart(e.target.value)}
-                    className="w-full px-2 py-2 rounded-lg border border-slate-300 text-xs"
+                    className="w-full px-2 py-2 rounded-xl border border-slate-300 text-xs font-mono"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">End</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    End Time
+                  </label>
                   <input
                     type="time"
                     required
                     value={newSchedEnd}
                     onChange={(e) => setNewSchedEnd(e.target.value)}
-                    className="w-full px-2 py-2 rounded-lg border border-slate-300 text-xs"
+                    className="w-full px-2 py-2 rounded-xl border border-slate-300 text-xs font-mono"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Assigned Faculty (Leave empty for Faculty Bidding)
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Assigned Faculty Assessor (Optional)
                 </label>
                 <select
                   value={newSchedTeacherId}
                   onChange={(e) => setNewSchedTeacherId(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white font-medium"
                 >
-                  <option value="">Leave open for Faculty Bidding</option>
+                  <option value="">— Open for Faculty Bidding —</option>
                   {teachers.map((t) => (
                     <option key={t.id} value={t.id}>
                       {t.name}
@@ -2640,12 +3114,15 @@ export default function DirectorDashboardPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Room</label>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Virtual Room / Google Classroom URL
+                </label>
                 <input
                   type="text"
+                  required
                   value={newSchedRoom}
                   onChange={(e) => setNewSchedRoom(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs"
                 />
               </div>
 
@@ -2653,13 +3130,13 @@ export default function DirectorDashboardPage() {
                 <button
                   type="button"
                   onClick={() => setShowAddScheduleModal(false)}
-                  className="px-4 py-2 text-xs text-slate-600 hover:bg-slate-100 rounded-lg"
+                  className="px-4 py-2 text-xs text-slate-600 hover:bg-slate-100 rounded-xl"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 text-xs font-bold bg-blue-900 hover:bg-blue-800 text-white rounded-lg"
+                  className="px-4 py-2 text-xs font-bold bg-amber-500 hover:bg-amber-600 text-slate-950 rounded-xl shadow-sm"
                 >
                   Open Schedule
                 </button>
@@ -2669,26 +3146,15 @@ export default function DirectorDashboardPage() {
         </div>
       )}
 
-
-
       {/* Set Password & Approve Applicant Modal */}
       {selectedApplicantForPassword && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
           <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl border border-slate-200">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <div className="flex items-center gap-2">
-                <div className="p-2 rounded-xl bg-emerald-100 text-emerald-800">
-                  <Key className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="font-bold text-base text-slate-900 leading-tight">
-                    Set Portal Password
-                  </h3>
-                  <p className="text-[11px] text-slate-500">
-                    Approve and issue initial login credentials
-                  </p>
-                </div>
-              </div>
+              <h3 className="font-extrabold text-base text-slate-900 flex items-center gap-2">
+                <Key className="w-5 h-5 text-amber-500" />
+                <span>Establish Candidate Portal Password</span>
+              </h3>
               <button
                 onClick={() => setSelectedApplicantForPassword(null)}
                 className="text-slate-400 hover:text-slate-600 font-bold"
@@ -2698,58 +3164,49 @@ export default function DirectorDashboardPage() {
             </div>
 
             <form onSubmit={handleApproveAndSetPassword} className="mt-4 space-y-4">
-              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1 text-xs">
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Applicant:</span>
-                  <span className="font-bold text-slate-900">{selectedApplicantForPassword.name}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Portal Login Email:</span>
-                  <span className="font-mono font-bold text-blue-900">{selectedApplicantForPassword.email}</span>
-                </div>
+              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
+                <span className="font-black text-slate-900 text-sm block">
+                  {selectedApplicantForPassword.name}
+                </span>
+                <span className="text-blue-900 font-medium block">
+                  {selectedApplicantForPassword.email}
+                </span>
+                <span className="text-slate-500 block text-[11px]">
+                  Preferred Degree:{" "}
+                  <strong>
+                    {selectedApplicantForPassword.applicationData?.firstPriorityProgramTitle || "ETEEAP Program"}
+                  </strong>
+                </span>
               </div>
 
               <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="text-xs font-bold text-slate-700">
-                    Assign Portal Password <span className="text-rose-600">*</span>
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => setApplicantPasswordInput("PalSU@" + new Date().getFullYear())}
-                    className="text-[11px] font-bold text-blue-700 hover:underline"
-                  >
-                    Use Default (PalSU@{new Date().getFullYear()})
-                  </button>
-                </div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Establish Initial Login Password:
+                </label>
                 <input
                   type="text"
                   required
-                  placeholder="e.g. PalSU@2026"
+                  placeholder="e.g. PalSU@2026Candidate"
                   value={applicantPasswordInput}
                   onChange={(e) => setApplicantPasswordInput(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-mono focus:ring-2 focus:ring-emerald-500"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-mono font-bold focus:ring-2 focus:ring-amber-500"
                 />
-                <p className="text-[11px] text-slate-500 mt-1">
-                  Once set, the applicant can immediately sign in at the official portal using their assigned email.
-                </p>
               </div>
 
               <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
                 <button
                   type="button"
                   onClick={() => setSelectedApplicantForPassword(null)}
-                  className="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-lg"
+                  className="px-4 py-2 text-xs text-slate-600 hover:bg-slate-100 rounded-xl"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  disabled={settingPasswordLoading || !applicantPasswordInput}
-                  className="px-5 py-2 text-xs font-bold bg-emerald-700 hover:bg-emerald-600 text-white rounded-xl shadow-md transition-all flex items-center gap-1.5"
+                  disabled={settingPasswordLoading}
+                  className="px-4 py-2 text-xs font-black bg-amber-500 hover:bg-amber-600 text-slate-950 rounded-xl shadow-md"
                 >
-                  <Key className="w-3.5 h-3.5 text-amber-300" />
-                  <span>{settingPasswordLoading ? "Saving..." : "Approve & Activate Account"}</span>
+                  {settingPasswordLoading ? "Saving..." : "Approve & Activate Account"}
                 </button>
               </div>
             </form>
@@ -2769,21 +3226,17 @@ export default function DirectorDashboardPage() {
               <span className="px-3 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-[10px] font-black uppercase tracking-wider">
                 Account Approved &amp; Activated
               </span>
-              <h3 className="font-extrabold text-lg text-slate-900 mt-1">
-                Applicant Credential Slip
-              </h3>
-              <p className="text-xs text-slate-500">
-                Provide these portal login credentials to the applicant.
-              </p>
+              <h3 className="font-extrabold text-lg text-slate-900 mt-1">Applicant Credential Slip</h3>
+              <p className="text-xs text-slate-500">Provide these login credentials to the applicant.</p>
             </div>
 
             <div className="p-4 rounded-xl bg-slate-50 border border-slate-300 text-left space-y-2 font-mono text-xs">
               <div>
-                <span className="text-slate-500 text-[10px] uppercase font-sans font-bold block">Candidate Full Name:</span>
+                <span className="text-slate-500 text-[10px] uppercase font-sans font-bold block">Candidate:</span>
                 <span className="font-bold text-slate-900 text-sm font-sans">{credentialSlipModal.applicant.name}</span>
               </div>
               <div>
-                <span className="text-slate-500 text-[10px] uppercase font-sans font-bold block">Institutional Portal Email:</span>
+                <span className="text-slate-500 text-[10px] uppercase font-sans font-bold block">Portal Email:</span>
                 <span className="font-bold text-blue-900">{credentialSlipModal.applicant.email}</span>
               </div>
               <div>
@@ -2791,10 +3244,6 @@ export default function DirectorDashboardPage() {
                 <span className="font-black text-emerald-800 text-sm bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 inline-block">
                   {credentialSlipModal.password}
                 </span>
-              </div>
-              <div>
-                <span className="text-slate-500 text-[10px] uppercase font-sans font-bold block">Login URL:</span>
-                <span className="text-slate-700">https://palsu-eteeapms.edu.ph/login</span>
               </div>
             </div>
 
@@ -2815,7 +3264,7 @@ export default function DirectorDashboardPage() {
                 className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold transition-all flex items-center gap-1.5 shadow-sm"
               >
                 <Calendar className="w-3.5 h-3.5 text-slate-950" />
-                <span>Schedule Initial Interview</span>
+                <span>Schedule Interview</span>
               </button>
 
               <button
@@ -2830,13 +3279,13 @@ export default function DirectorDashboardPage() {
                 className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold transition-all flex items-center gap-1.5"
               >
                 <Copy className="w-3.5 h-3.5 text-amber-300" />
-                <span>{copiedCredential ? "Copied to Clipboard!" : "Copy Credentials"}</span>
+                <span>{copiedCredential ? "Copied!" : "Copy Details"}</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setCredentialSlipModal(null)}
-                className="px-4 py-2 rounded-xl border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-bold transition-all"
+                className="px-4 py-2 rounded-xl border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-bold"
               >
                 Done
               </button>
@@ -2848,21 +3297,12 @@ export default function DirectorDashboardPage() {
       {/* Schedule Interview Modal */}
       {schedulingStudent && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
-          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl border border-slate-200">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl border border-slate-200">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <div className="flex items-center gap-2">
-                <div className="p-2 rounded-xl bg-amber-100 text-amber-900">
-                  <Calendar className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="font-bold text-base text-slate-900 leading-tight">
-                    Schedule Initial Interview
-                  </h3>
-                  <p className="text-[11px] text-slate-500">
-                    Set official candidate interview date, time, and venue/mode
-                  </p>
-                </div>
-              </div>
+              <h3 className="font-extrabold text-base text-slate-900 flex items-center gap-2">
+                <Calendar className="w-5 h-5 text-amber-500" />
+                <span>Schedule Candidate Initial Interview</span>
+              </h3>
               <button
                 onClick={() => setSchedulingStudent(null)}
                 className="text-slate-400 hover:text-slate-600 font-bold"
@@ -2871,94 +3311,70 @@ export default function DirectorDashboardPage() {
               </button>
             </div>
 
-            <form onSubmit={handleSaveInterviewSchedule} className="mt-4 space-y-4">
-              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Candidate:</span>
-                  <span className="font-bold text-slate-900">{schedulingStudent.name}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Program Track:</span>
-                  <span className="font-semibold text-blue-900">
-                    {programs.find((p) => p.id === schedulingStudent.programId)?.code || "ETEEAP Track"}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Contact / Email:</span>
-                  <span className="font-mono text-slate-700">{schedulingStudent.email}</span>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Interview Date <span className="text-rose-600">*</span>
-                  </label>
-                  <input
-                    type="date"
-                    required
-                    value={interviewDateInput}
-                    onChange={(e) => setInterviewDateInput(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-amber-500 bg-white"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Time Slot <span className="text-rose-600">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. 10:00 AM - 11:00 AM"
-                    value={interviewTimeInput}
-                    onChange={(e) => setInterviewTimeInput(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-amber-500 bg-white"
-                  />
-                </div>
+            <form onSubmit={handleSaveInterviewSchedule} className="mt-4 space-y-3">
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-0.5">
+                <span className="font-black text-slate-900 text-sm block">{schedulingStudent.name}</span>
+                <span className="text-blue-900 font-medium block">{schedulingStudent.email}</span>
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Interview Venue / Online Meeting Link <span className="text-rose-600">*</span>
-                </label>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Interview Date:</label>
+                <input
+                  type="date"
+                  required
+                  value={interviewDateInput}
+                  onChange={(e) => setInterviewDateInput(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Time Slot:</label>
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Office of the Director, PalSU Main Campus or Zoom/Meet URL"
-                  value={interviewVenueInput}
-                  onChange={(e) => setInterviewVenueInput(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-amber-500 bg-white"
+                  value={interviewTimeInput}
+                  onChange={(e) => setInterviewTimeInput(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Pre-Interview Notes &amp; Required Documents to Bring
-                </label>
-                <textarea
-                  rows={3}
-                  placeholder="e.g. Bring original physical copies of Transcript of Records, Certificate of Employment, and COE for notarization."
-                  value={interviewNotesInput}
-                  onChange={(e) => setInterviewNotesInput(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-amber-500 bg-white"
+                <label className="block text-xs font-bold text-slate-700 mb-1">Venue / Online Link:</label>
+                <input
+                  type="text"
+                  required
+                  value={interviewVenueInput}
+                  onChange={(e) => setInterviewVenueInput(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs"
                 />
               </div>
 
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Director Notes:</label>
+                <textarea
+                  rows={2}
+                  value={interviewNotesInput}
+                  onChange={(e) => setInterviewNotesInput(e.target.value)}
+                  placeholder="Notes on candidate background or verification focus..."
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
                 <button
                   type="button"
                   onClick={() => setSchedulingStudent(null)}
-                  className="px-4 py-2 rounded-xl border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-bold"
+                  className="px-4 py-2 text-xs text-slate-600 hover:bg-slate-100 rounded-xl"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={savingInterview}
-                  className="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold shadow-md transition-all flex items-center gap-1.5"
+                  className="px-4 py-2 text-xs font-black bg-amber-500 hover:bg-amber-600 text-slate-950 rounded-xl shadow-md"
                 >
-                  <Calendar className="w-4 h-4" />
-                  <span>{savingInterview ? "Saving Schedule..." : "Confirm & Save Schedule"}</span>
+                  {savingInterview ? "Saving..." : "Save Interview Schedule"}
                 </button>
               </div>
             </form>
@@ -2969,21 +3385,12 @@ export default function DirectorDashboardPage() {
       {/* Assign Faculty Assessor Modal */}
       {assigningStudent && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
-          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl border border-slate-200">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl border border-slate-200">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <div className="flex items-center gap-2">
-                <div className="p-2 rounded-xl bg-blue-100 text-blue-900">
-                  <Award className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="font-bold text-base text-slate-900 leading-tight">
-                    Assign Faculty Assessor
-                  </h3>
-                  <p className="text-[11px] text-slate-500">
-                    Delegate candidate portfolio accreditation and update stage to FOR_ASSESSMENT
-                  </p>
-                </div>
-              </div>
+              <h3 className="font-extrabold text-base text-slate-900 flex items-center gap-2">
+                <Users className="w-5 h-5 text-purple-600" />
+                <span>Designate Faculty Assessor</span>
+              </h3>
               <button
                 onClick={() => setAssigningStudent(null)}
                 className="text-slate-400 hover:text-slate-600 font-bold"
@@ -2992,76 +3399,60 @@ export default function DirectorDashboardPage() {
               </button>
             </div>
 
-            <form onSubmit={handleAssignAssessor} className="mt-4 space-y-4">
-              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Candidate:</span>
-                  <span className="font-bold text-slate-900">{assigningStudent.name}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Program Track:</span>
-                  <span className="font-semibold text-blue-900">
-                    {programs.find((p) => p.id === assigningStudent.programId)?.title || "Degree Program"}
-                  </span>
-                </div>
-                {assigningStudent.interviewDate && (
-                  <div className="flex justify-between text-slate-600">
-                    <span>Interview Conducted:</span>
-                    <span className="font-medium">{new Date(assigningStudent.interviewDate).toLocaleDateString()}</span>
-                  </div>
-                )}
+            <form onSubmit={handleAssignAssessor} className="mt-4 space-y-3">
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-0.5">
+                <span className="font-black text-slate-900 text-sm block">{assigningStudent.name}</span>
+                <span className="text-blue-900 font-medium block">
+                  Degree: {programs.find((p) => p.id === assigningStudent.programId)?.code || "ETEEAP Track"}
+                </span>
               </div>
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Select Faculty Assessor <span className="text-rose-600">*</span>
+                  Designate Certified College Assessor:
                 </label>
                 <select
                   required
                   value={selectedAssessorId}
                   onChange={(e) => setSelectedAssessorId(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold focus:ring-2 focus:ring-blue-500 bg-white"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-white"
                 >
-                  <option value="">-- Choose Faculty Assessor --</option>
+                  <option value="">— Select Assessor —</option>
                   {teachers.map((t) => (
                     <option key={t.id} value={t.id}>
-                      {t.name} • {t.department || "Faculty Evaluator"}
+                      {t.name} ({t.department || "Faculty"})
                     </option>
                   ))}
                 </select>
-                <p className="text-[11px] text-slate-500 mt-1">
-                  The designated assessor will gain exclusive scoped access to review this candidate’s application form and assess curriculum course credits.
-                </p>
               </div>
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Director’s Endorsement &amp; Specialization Notes
+                  Director Endorsement Instructions:
                 </label>
                 <textarea
-                  rows={3}
-                  placeholder="e.g. Candidate demonstrates 8+ years of supervisory operations experience. Prioritize evaluating HRM 101, HRM 311, and MGT 101 based on work portfolio evidence."
+                  rows={2}
                   value={assessorNotesInput}
                   onChange={(e) => setAssessorNotesInput(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-blue-500 bg-white"
+                  placeholder="Instructions for portfolio assessment, TOR validation, or oral defense..."
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs"
                 />
               </div>
 
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
                 <button
                   type="button"
                   onClick={() => setAssigningStudent(null)}
-                  className="px-4 py-2 rounded-xl border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-bold"
+                  className="px-4 py-2 text-xs text-slate-600 hover:bg-slate-100 rounded-xl"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  disabled={savingAssessor || !selectedAssessorId}
-                  className="px-5 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold shadow-md transition-all flex items-center gap-1.5"
+                  disabled={savingAssessor}
+                  className="px-4 py-2 text-xs font-black bg-purple-900 hover:bg-purple-800 text-white rounded-xl shadow-md"
                 >
-                  <Award className="w-4 h-4 text-amber-300" />
-                  <span>{savingAssessor ? "Assigning..." : "Confirm & Update to FOR_ASSESSMENT"}</span>
+                  {savingAssessor ? "Assigning..." : "Assign & Forward to Assessment"}
                 </button>
               </div>
             </form>
@@ -3069,7 +3460,7 @@ export default function DirectorDashboardPage() {
         </div>
       )}
 
-      {/* Printable Application Form Modal */}
+      {/* Printable Modals */}
       <PrintableApplicationModal
         isOpen={!!selectedApplicantForView}
         onClose={() => setSelectedApplicantForView(null)}
@@ -3078,17 +3469,26 @@ export default function DirectorDashboardPage() {
         submissionDate={selectedApplicantForView?.createdAt}
       />
 
-      {/* Printable Section Roster & Grade Sheet Modal */}
       <PrintableSectionModal
         isOpen={!!printableSchedule}
         onClose={() => setPrintableSchedule(null)}
         schedule={printableSchedule}
-        enrolledStudents={
-          printableSchedule
-            ? studentSchedules.filter((ss) => ss.scheduleId === printableSchedule.id)
-            : []
-        }
+        enrolledStudents={studentSchedules
+          .filter((ss) => ss.scheduleId === printableSchedule?.id)
+          .map((ss) => ({
+            ...ss,
+            student: students.find((st) => st.id === ss.studentId),
+          }))}
         initialFormType={printableFormType}
+        programs={programs}
+      />
+
+      <PrintableGraduationClearanceModal
+        isOpen={showClearanceModal}
+        onClose={() => setShowClearanceModal(false)}
+        auditResult={auditResult}
+        student={selectedStudent || null}
+        program={selectedProgram || null}
       />
     </div>
   );

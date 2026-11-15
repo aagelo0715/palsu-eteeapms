@@ -9,6 +9,17 @@ import { Role } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
+export async function GET(req: Request) {
+  try {
+    const { searchParams } = new URL(req.url);
+    const studentId = searchParams.get("studentId") || undefined;
+    const enrollments = await db.getStudentSchedules(studentId);
+    return NextResponse.json({ enrollments });
+  } catch (error: any) {
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+}
+
 export async function POST(req: Request) {
   try {
     const body = await req.json();
