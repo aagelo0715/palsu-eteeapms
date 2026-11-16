@@ -196,7 +196,7 @@ export default function Sidebar({
         badge: "Rosters",
       },
       {
-        label: "Master Student Directory",
+        label: "Student Directory",
         href: "/dashboard/staff#students",
         icon: Users,
       },

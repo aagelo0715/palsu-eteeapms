@@ -788,7 +788,7 @@ export default function StaffDashboardPage() {
           }`}
         >
           <Users className="w-4 h-4 text-slate-500" />
-          <span>Master Student Directory</span>
+          <span>Student Directory</span>
           <span className="px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-600">
             {students.length}
           </span>
@@ -989,7 +989,7 @@ export default function StaffDashboardPage() {
                 </div>
               </div>
 
-              {/* Card 5: Master Directory */}
+              {/* Card 5: Student Directory */}
               <div
                 onClick={() => handleTabSwitch("students")}
                 className="cursor-pointer group p-5 rounded-xl border border-slate-200 bg-slate-50/60 hover:bg-white hover:border-slate-400 hover:shadow-md transition-all space-y-3 relative overflow-hidden"
@@ -1004,7 +1004,7 @@ export default function StaffDashboardPage() {
                 </div>
                 <div>
                   <h3 className="font-black text-slate-900 text-sm group-hover:text-slate-900 transition-colors">
-                    Master Student Directory
+                    Student Directory
                   </h3>
                   <p className="text-xs text-slate-600 mt-1 leading-relaxed">
                     Browse all ETEEAP students across all 5 programs, inspect permanent student IDs, and access records.
@@ -1977,7 +1977,7 @@ export default function StaffDashboardPage() {
       )}
 
       {/* =========================================================================
-          SECTION 5: MASTER STUDENT ROSTER DIRECTORY
+          SECTION 5: STUDENT DIRECTORY
          ========================================================================= */}
       {activeTab === "students" && (
         <section id="students" className="space-y-4 scroll-mt-20">
@@ -1985,7 +1985,7 @@ export default function StaffDashboardPage() {
           <div className="p-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
             <div>
               <h3 className="font-bold text-sm text-slate-900">
-                Admissions Master Student Roster
+                Admissions Student Directory
               </h3>
               <p className="text-xs text-slate-500">
                 Browse candidates, inspect permanent ID numbers, and load active document checklists.
