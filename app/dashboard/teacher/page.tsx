@@ -700,55 +700,129 @@ export default function TeacherDashboardPage() {
     }).length;
   }, [roster, gradeInputs, savedGrades]);
 
+  // Helper to determine if a candidate's prior learning evaluation is finished
+  const isCandidateFinishedEvaluation = (student: User) => {
+    // 1. If enrollment status is already advanced beyond assessment stage
+    if (
+      student.enrollmentStatus === "COR_PAYMENT_PENDING" ||
+      student.enrollmentStatus === "ENROLLED" ||
+      student.enrollmentStatus === "GRADUATED"
+    ) {
+      return true;
+    }
+
+    // 2. Check candidate's program curriculum courses
+    const targetProg = programs.find(
+      (p) => p.id === student.programId || p.code === student.programId
+    );
+    const progId = targetProg ? targetProg.id : (student.programId || "prog_hrm");
+    const progCode = targetProg ? targetProg.code : "";
+    const studentProgCourses = courses.filter(
+      (c) => c.programId === progId || (progCode && c.programId === progCode)
+    );
+
+    // If curriculum courses exist, check if all of them have been evaluated (either CREDITED or TO_TAKE)
+    if (studentProgCourses.length > 0) {
+      const studentAss = assessments.filter((a) => a.studentId === student.id);
+      const evaluatedCourseIds = new Set(
+        studentAss
+          .filter((a) => a.status === "CREDITED" || a.status === "TO_TAKE")
+          .map((a) => a.courseId)
+      );
+      const allEvaluated = studentProgCourses.every((c) => evaluatedCourseIds.has(c.id));
+      if (allEvaluated) {
+        return true;
+      }
+    }
+
+    return false;
+  };
+
+  // Helper to check if a candidate is actively on for evaluation
+  const isCandidateOnForEvaluation = (student: User) => {
+    // Must be in assessment stage or assigned to an assessor
+    const isAssessmentStage =
+      student.enrollmentStatus === "FOR_ASSESSMENT" ||
+      student.enrollmentStatus === "ASSESSMENT" ||
+      !!student.assignedAssessorId;
+
+    // Must not be an applicant waiting for initial interview / verification
+    const isEarlyStage =
+      student.enrollmentStatus === "APPLICANT" ||
+      student.enrollmentStatus === "DOCUMENT_VERIFICATION" ||
+      student.enrollmentStatus === "FOR_INTERVIEW";
+
+    if (!isAssessmentStage || isEarlyStage) {
+      return false;
+    }
+
+    // Must not have finished evaluation
+    return !isCandidateFinishedEvaluation(student);
+  };
+
   // Candidate Accreditation & Assessment computed data (with Assessor Scoping)
   const assignedCandidates = useMemo(() => {
     if (!currentUser) return [];
+    // Only candidates who are on for evaluation and not finished evaluation
+    const evaluableStudents = students.filter(isCandidateOnForEvaluation);
+
     if (selectedAssessorScope === "ALL_FOR_ASSESSMENT") {
-      return students.filter(
-        (s) => s.enrollmentStatus === "FOR_ASSESSMENT" || !!s.assignedAssessorId
-      );
+      return evaluableStudents;
     }
     const targetAssessorId =
       selectedAssessorScope === "MY_ASSIGNED"
         ? currentUser.id
         : selectedAssessorScope;
-    return students.filter((s) => s.assignedAssessorId === targetAssessorId);
-  }, [students, currentUser, selectedAssessorScope]);
+    return evaluableStudents.filter((s) => s.assignedAssessorId === targetAssessorId);
+  }, [students, currentUser, selectedAssessorScope, courses, assessments, programs]);
 
-  // Candidates assigned to the currently logged in teacher
+  // Candidates assigned to the currently logged in teacher that are on for evaluation
   const myAssignedCandidatesCount = useMemo(() => {
     if (!currentUser) return 0;
-    return students.filter((s) => s.assignedAssessorId === currentUser.id).length;
-  }, [students, currentUser]);
+    return students.filter(
+      (s) => s.assignedAssessorId === currentUser.id && isCandidateOnForEvaluation(s)
+    ).length;
+  }, [students, currentUser, courses, assessments, programs]);
 
-  // Candidates assigned to other faculty evaluators
+  // Candidates assigned to other faculty evaluators that are on for evaluation
   const candidatesAssignedToOthers = useMemo(() => {
     if (!currentUser) return [];
     return students.filter(
-      (s) => !!s.assignedAssessorId && s.assignedAssessorId !== currentUser.id
+      (s) =>
+        !!s.assignedAssessorId &&
+        s.assignedAssessorId !== currentUser.id &&
+        isCandidateOnForEvaluation(s)
     );
-  }, [students, currentUser]);
+  }, [students, currentUser, courses, assessments, programs]);
 
-  // All candidates in FOR_ASSESSMENT stage or with an assigned assessor
+  // All candidates in FOR_ASSESSMENT stage or with an assigned assessor who are actively to be evaluated
   const allDepartmentAssessmentCandidates = useMemo(() => {
-    return students.filter(
-      (s) => s.enrollmentStatus === "FOR_ASSESSMENT" || !!s.assignedAssessorId
-    );
-  }, [students]);
+    return students.filter(isCandidateOnForEvaluation);
+  }, [students, courses, assessments, programs]);
+
+  // Finished evaluations count across department
+  const finishedEvaluationCandidatesCount = useMemo(() => {
+    return students.filter(isCandidateFinishedEvaluation).length;
+  }, [students, courses, assessments, programs]);
 
   const selectedCandidate = useMemo(() => {
-    if (assignedCandidates.length === 0) return null;
+    if (!selectedCandidateId) return null;
     return (
       assignedCandidates.find((c) => c.id === selectedCandidateId) ||
-      assignedCandidates[0]
+      students.find((c) => c.id === selectedCandidateId) ||
+      null
     );
-  }, [assignedCandidates, selectedCandidateId]);
+  }, [assignedCandidates, selectedCandidateId, students]);
 
   const candidateCourses = useMemo(() => {
     if (!selectedCandidate) return [];
-    const progId = selectedCandidate.programId || "prog_hrm";
-    return courses.filter((c) => c.programId === progId);
-  }, [courses, selectedCandidate]);
+    const targetProg = programs.find(
+      (p) => p.id === selectedCandidate.programId || p.code === selectedCandidate.programId
+    );
+    const progId = targetProg ? targetProg.id : (selectedCandidate.programId || "prog_hrm");
+    const progCode = targetProg ? targetProg.code : "";
+    return courses.filter((c) => c.programId === progId || (progCode && c.programId === progCode));
+  }, [courses, selectedCandidate, programs]);
 
   const candidateAssessments = useMemo(() => {
     if (!selectedCandidate) return [];
@@ -1605,45 +1679,92 @@ export default function TeacherDashboardPage() {
             </div>
           ) : (
             <div className="space-y-6">
-              {/* Multi-Candidate Selector Pills if more than 1 assigned */}
-              {assignedCandidates.length > 1 && (
-                <div className="flex items-center gap-2 overflow-x-auto pb-1">
-                  <span className="text-xs font-bold text-slate-500 uppercase tracking-wider shrink-0 flex items-center gap-1">
-                    <Users className="w-3.5 h-3.5" />
-                    <span>Select Candidate:</span>
-                  </span>
-                  {assignedCandidates.map((cand) => {
-                    const isSelected = selectedCandidate?.id === cand.id;
-                    return (
-                      <button
-                        key={cand.id}
-                        onClick={() => setSelectedCandidateId(cand.id)}
-                        className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all border whitespace-nowrap flex items-center gap-2 ${
-                          isSelected
-                            ? "bg-blue-900 text-white border-blue-900 shadow-xs"
-                            : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
-                        }`}
+              {/* Candidate Dropdown Selector */}
+              <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-3">
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-black uppercase tracking-wider text-slate-600 block">
+                      Select Candidate for Prior Learning Review
+                    </label>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <select
+                        value={selectedCandidateId}
+                        onChange={(e) => setSelectedCandidateId(e.target.value)}
+                        className="px-4 py-2.5 rounded-xl border border-slate-300 font-extrabold text-sm text-slate-900 bg-white min-w-[320px] focus:ring-2 focus:ring-blue-600 shadow-2xs"
                       >
-                        <div
-                          className={`w-2 h-2 rounded-full ${
-                            isSelected ? "bg-amber-400" : "bg-blue-500"
+                        <option value="">-Select Candidate-</option>
+                        {assignedCandidates.map((cand) => (
+                          <option key={cand.id} value={cand.id}>
+                            {cand.name} ({cand.programId || "BSBA"} • ID: {cand.studentIdNumber || cand.id})
+                          </option>
+                        ))}
+                      </select>
+                      {selectedCandidate && (
+                        <span className="px-3 py-1.5 rounded-lg bg-blue-100 text-blue-900 border border-blue-300 font-black text-xs">
+                          {selectedCandidate.programId || "BSBA"}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 font-bold">
+                      <Clock className="w-3.5 h-3.5 text-amber-600" />
+                      <span>Candidates To Evaluate: {assignedCandidates.length}</span>
+                    </div>
+                    {finishedEvaluationCandidatesCount > 0 && (
+                      <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-900 font-semibold" title="Candidates with finished evaluations are excluded from the dropdown list">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                        <span>Finished: {finishedEvaluationCandidatesCount}</span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Candidate Selection Quick Pills */}
+                {assignedCandidates.length > 1 && (
+                  <div className="pt-2 border-t border-slate-100 flex items-center gap-2 overflow-x-auto pb-1">
+                    <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider shrink-0 flex items-center gap-1">
+                      <Users className="w-3 h-3" />
+                      <span>Quick Select:</span>
+                    </span>
+                    {assignedCandidates.map((cand) => {
+                      const isSelected = selectedCandidate?.id === cand.id;
+                      return (
+                        <button
+                          key={cand.id}
+                          onClick={() => setSelectedCandidateId(cand.id)}
+                          className={`px-3 py-1 rounded-lg text-xs font-bold transition-all border whitespace-nowrap flex items-center gap-1.5 ${
+                            isSelected
+                              ? "bg-blue-900 text-white border-blue-900 shadow-xs"
+                              : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
                           }`}
-                        />
-                        <span>{cand.name}</span>
-                        {cand.studentIdNumber && (
-                          <span
-                            className={`text-[10px] font-mono px-1.5 py-0.2 rounded ${
-                              isSelected
-                                ? "bg-blue-800 text-blue-200"
-                                : "bg-slate-100 text-slate-600"
+                        >
+                          <div
+                            className={`w-1.5 h-1.5 rounded-full ${
+                              isSelected ? "bg-amber-400" : "bg-blue-500"
                             }`}
-                          >
-                            {cand.studentIdNumber}
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
+                          />
+                          <span>{cand.name}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {/* If No Candidate Selected */}
+              {!selectedCandidate && (
+                <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center space-y-3">
+                  <div className="w-14 h-14 rounded-2xl bg-blue-50 border border-blue-200 text-blue-900 flex items-center justify-center mx-auto shadow-2xs">
+                    <Award className="w-7 h-7 text-blue-700" />
+                  </div>
+                  <h3 className="text-base font-black text-slate-900">
+                    No Candidate Selected
+                  </h3>
+                  <p className="text-xs text-slate-500 max-w-md mx-auto leading-relaxed">
+                    Please select a candidate awaiting evaluation from the dropdown above to view their verified credentials, 10-point CHED document portfolio, and curriculum courses.
+                  </p>
                 </div>
               )}
 
@@ -2038,7 +2159,8 @@ export default function TeacherDashboardPage() {
               )}
 
               {/* Course Matrix & Subject Crediting Table */}
-              <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+              {selectedCandidate && (
+                <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
                 <div className="p-4 sm:p-5 border-b border-slate-200 bg-slate-50/80 space-y-3">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
@@ -2316,7 +2438,8 @@ export default function TeacherDashboardPage() {
                   </table>
                 </div>
               </div>
-            </div>
+            )}
+          </div>
           )}
         </div>
       )}

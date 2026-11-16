@@ -1115,18 +1115,6 @@ export default function DirectorDashboardPage() {
         </button>
 
         <button
-          onClick={() => handleTabSwitch("assessments")}
-          className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all shrink-0 ${
-            activeTab === "assessments"
-              ? "bg-blue-600 text-white shadow-md shadow-blue-500/20"
-              : "text-slate-300 hover:text-white hover:bg-slate-800"
-          }`}
-        >
-          <Award className="w-4 h-4 text-purple-400" />
-          <span>Prior Learning Review</span>
-        </button>
-
-        <button
           onClick={() => handleTabSwitch("audit")}
           className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all shrink-0 ${
             activeTab === "audit"
@@ -1415,15 +1403,15 @@ export default function DirectorDashboardPage() {
               </button>
 
               <button
-                onClick={() => handleTabSwitch("assessments")}
+                onClick={() => handleTabSwitch("interviews")}
                 className="p-3.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-left transition-all hover:-translate-y-0.5 space-y-1"
               >
                 <div className="flex items-center justify-between text-purple-300">
-                  <Award className="w-5 h-5" />
-                  <span className="text-xs font-black">Accreditation</span>
+                  <UserCheck className="w-5 h-5" />
+                  <span className="text-xs font-black">Assessor Queue</span>
                 </div>
-                <div className="font-bold text-sm text-white">Prior Learning Review</div>
-                <p className="text-[11px] text-blue-200/70">Accredit work portfolio &amp; TOR</p>
+                <div className="font-bold text-sm text-white">Candidate Allocations</div>
+                <p className="text-[11px] text-blue-200/70">Assign candidates to assessors</p>
               </button>
 
               <button
@@ -1764,335 +1752,40 @@ export default function DirectorDashboardPage() {
       )}
 
       {/* =========================================================================
-          TAB 4: PRIOR LEARNING EQUIVALENCY & ACCREDITATION REVIEW
+          TAB 4: PRIOR LEARNING REVIEW (RESTRICTED TO FACULTY ASSESSORS)
       ========================================================================= */}
       {activeTab === "assessments" && (
-        <div id="assessments" className="space-y-6 scroll-mt-20">
-          {/* Candidate Selector with Comprehensive Profile Card */}
-          <div className="bg-white p-5 rounded-2xl border border-slate-200 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <label className="text-[11px] font-black uppercase tracking-wider text-slate-500 block mb-1">
-                  Select Candidate Portfolio for Equivalency Evaluation
-                </label>
-                <select
-                  value={selectedStudentId}
-                  onChange={(e) => setSelectedStudentId(e.target.value)}
-                  className="px-3.5 py-2 rounded-xl border border-slate-300 font-extrabold text-sm text-blue-950 bg-white focus:ring-2 focus:ring-blue-500"
-                >
-                  {students.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name} ({s.email}) — Status: {s.enrollmentStatus || "APPLICANT"}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  onClick={() => handleBatchAccreditGE(selectedStudentId)}
-                  disabled={batchAccreditingGE}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-purple-700 hover:bg-purple-600 text-white text-xs font-bold shadow-sm transition-all"
-                >
-                  <Sparkles className="w-4 h-4 text-amber-300" />
-                  <span>{batchAccreditingGE ? "Accrediting..." : "Batch Accredit General Education"}</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Candidate Equivalency Metrics Bar */}
-            {selectedStudent && (
-              <div className="pt-4 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
-                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-                  <span className="text-[10px] uppercase font-bold text-slate-400 block">Candidate Degree Track</span>
-                  <span className="font-extrabold text-slate-900 text-sm">
-                    {programs.find((p) => p.id === selectedStudent.programId)?.code || "BSBA-HRM"}
-                  </span>
-                </div>
-
-                <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200">
-                  <span className="text-[10px] uppercase font-bold text-emerald-700 block">Credited (Work Portfolio)</span>
-                  <span className="font-black text-emerald-900 text-sm">
-                    {assessments
-                      .filter(
-                        (a) =>
-                          a.studentId === selectedStudent.id &&
-                          a.status === "CREDITED" &&
-                          a.creditSource !== "PREVIOUS_TOR"
-                      )
-                      .reduce((sum, a) => sum + (courses.find((c) => c.id === a.courseId)?.units || 0), 0)}{" "}
-                    Units
-                  </span>
-                </div>
-
-                <div className="p-3 rounded-xl bg-indigo-50 border border-indigo-200">
-                  <span className="text-[10px] uppercase font-bold text-indigo-700 block">Credited (Previous TOR)</span>
-                  <span className="font-black text-indigo-900 text-sm">
-                    {assessments
-                      .filter(
-                        (a) =>
-                          a.studentId === selectedStudent.id &&
-                          a.status === "CREDITED" &&
-                          a.creditSource === "PREVIOUS_TOR"
-                      )
-                      .reduce((sum, a) => sum + (courses.find((c) => c.id === a.courseId)?.units || 0), 0)}{" "}
-                    Units
-                  </span>
-                </div>
-
-                <div className="p-3 rounded-xl bg-blue-900 text-white">
-                  <span className="text-[10px] uppercase font-bold text-blue-200 block">Total Accreditated</span>
-                  <span className="font-black text-white text-sm">
-                    {assessments
-                      .filter((a) => a.studentId === selectedStudent.id && a.status === "CREDITED")
-                      .reduce((sum, a) => sum + (courses.find((c) => c.id === a.courseId)?.units || 0), 0)}{" "}
-                    Units
-                  </span>
-                </div>
-              </div>
-            )}
+        <div id="assessments" className="rounded-2xl border border-amber-200 bg-amber-50/80 p-8 text-center space-y-4 shadow-sm scroll-mt-20">
+          <div className="w-16 h-16 rounded-2xl bg-amber-100 border border-amber-300 text-amber-800 flex items-center justify-center mx-auto shadow-xs">
+            <Award className="w-8 h-8 text-amber-700" />
           </div>
-
-          {/* Curriculum Courses Accreditation Table */}
-          <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-            <div className="p-4 border-b border-slate-200 bg-slate-50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <h3 className="font-black text-sm text-slate-900">
-                  Prior Work Experience &amp; Competency Matrix for {selectedStudent?.name}
-                </h3>
-                <p className="text-xs text-slate-500">
-                  Issue CREDITED (Work Portfolio / Previous TOR with grade) or TO_TAKE modular instruction.
-                </p>
-              </div>
-
-              <div className="flex items-center gap-2 text-xs">
-                <Search className="w-4 h-4 text-slate-400" />
-                <input
-                  type="text"
-                  placeholder="Filter subjects..."
-                  value={assessmentSearch}
-                  onChange={(e) => setAssessmentSearch(e.target.value)}
-                  className="px-3 py-1 rounded-lg border border-slate-300 font-medium"
-                />
-              </div>
-            </div>
-
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="bg-slate-50 text-[11px] font-bold text-slate-500 uppercase tracking-wider border-b border-slate-200">
-                  <tr>
-                    <th className="px-4 py-3">Course Code &amp; Title</th>
-                    <th className="px-4 py-3">Units</th>
-                    <th className="px-4 py-3">Current Equivalency</th>
-                    <th className="px-4 py-3">Accreditation Basis / Justification</th>
-                    <th className="px-4 py-3 text-right">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {courses
-                    .filter((c) => c.programId === (selectedStudent?.programId || "prog_hrm"))
-                    .filter((c) => {
-                      if (!assessmentSearch.trim()) return true;
-                      const q = assessmentSearch.toLowerCase();
-                      return c.code.toLowerCase().includes(q) || c.title.toLowerCase().includes(q);
-                    })
-                    .map((c) => {
-                      const asm = assessments.find(
-                        (a) => a.studentId === selectedStudentId && a.courseId === c.id
-                      );
-
-                      return (
-                        <tr key={c.id} className="hover:bg-slate-50/70 transition-colors">
-                          <td className="px-4 py-3">
-                            <span className="font-black text-blue-900">{c.code}</span>
-                            <span className="text-xs text-slate-600 block">{c.title}</span>
-                          </td>
-                          <td className="px-4 py-3 text-xs font-bold text-slate-800">{c.units} Units</td>
-                          <td className="px-4 py-3">
-                            {asm ? (
-                              asm.status === "CREDITED" ? (
-                                <div className="space-y-1">
-                                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-black bg-emerald-100 text-emerald-900 border border-emerald-300">
-                                    <BadgeCheck className="w-3.5 h-3.5 text-emerald-600" />
-                                    <span>CREDITED ({asm.grade || "1.25"})</span>
-                                  </span>
-                                  <div>
-                                    {asm.creditSource === "PREVIOUS_TOR" ? (
-                                      <span className="inline-flex items-center gap-1 text-[10px] font-bold text-indigo-800 bg-indigo-50 px-2 py-0.5 rounded-full border border-indigo-200">
-                                        <FileText className="w-3 h-3 text-indigo-600" />
-                                        <span>Previous TOR</span>
-                                      </span>
-                                    ) : (
-                                      <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                                        <Briefcase className="w-3 h-3 text-emerald-600" />
-                                        <span>Work Portfolio</span>
-                                      </span>
-                                    )}
-                                  </div>
-                                </div>
-                              ) : (
-                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-100 text-blue-900 border border-blue-300">
-                                  <span>TO TAKE (Module)</span>
-                                </span>
-                              )
-                            ) : (
-                              <span className="text-xs text-slate-400 italic">Pending Assessment</span>
-                            )}
-                          </td>
-                          <td className="px-4 py-3 text-xs text-slate-600 max-w-xs line-clamp-2">
-                            {asm?.basisExperience || "No prior learning notes encoded."}
-                          </td>
-                          <td className="px-4 py-3 text-right">
-                            <button
-                              onClick={() => {
-                                setAssessingCourseId(c.id);
-                                setAssessmentStatus(asm?.status === "CREDITED" ? "CREDITED" : "CREDITED");
-                                setAssessmentCreditSource(
-                                  (asm?.creditSource as any) ||
-                                    (asm?.basisExperience?.toLowerCase().includes("tor") ? "PREVIOUS_TOR" : "WORK_PORTFOLIO")
-                                );
-                                setAssessmentBasis(
-                                  asm?.basisExperience ||
-                                    `Demonstrated competency in ${c.title} through 5+ years verified industry supervisory experience.`
-                                );
-                                setAssessmentGrade(asm?.grade || "1.25");
-                              }}
-                              className="px-3 py-1.5 rounded-xl bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold shadow-sm transition-all"
-                            >
-                              Evaluate
-                            </button>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                </tbody>
-              </table>
-            </div>
+          <div className="max-w-lg mx-auto space-y-2">
+            <span className="px-3 py-1 rounded-full text-[11px] font-black bg-amber-200 text-amber-900 uppercase tracking-wider border border-amber-300">
+              Assessor-Restricted Module
+            </span>
+            <h3 className="text-xl font-black text-slate-900">
+              Prior Learning Review is Restricted Exclusively to Assigned Faculty Assessors
+            </h3>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              In accordance with PalSU BOR Resolution No. 62, s. 2019 and CHED CMO accreditation standards, candidate prior learning evaluations, portfolio assessments, and subject crediting must be conducted strictly by the appointed Faculty Assessor in the Faculty Assessor Workstation.
+            </p>
           </div>
-
-          {/* Inline Assessment Form Modal */}
-          {assessingCourseId && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
-              <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl border border-slate-200">
-                <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-                  <h3 className="font-extrabold text-base text-slate-900 flex items-center gap-2">
-                    <Award className="w-5 h-5 text-amber-500" />
-                    <span>Prior Learning Equivalency Decision</span>
-                  </h3>
-                  <button
-                    onClick={() => setAssessingCourseId("")}
-                    className="text-slate-400 hover:text-slate-600 font-bold"
-                  >
-                    ✕
-                  </button>
-                </div>
-
-                <form onSubmit={handleSaveAssessment} className="mt-4 space-y-4">
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
-                      Subject Under Evaluation:
-                    </label>
-                    <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
-                      <span className="font-black text-blue-950 text-sm">
-                        {courses.find((c) => c.id === assessingCourseId)?.code}
-                      </span>{" "}
-                      — {courses.find((c) => c.id === assessingCourseId)?.title} (
-                      {courses.find((c) => c.id === assessingCourseId)?.units} Units)
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">
-                        Equivalency Status:
-                      </label>
-                      <select
-                        value={assessmentStatus}
-                        onChange={(e) => setAssessmentStatus(e.target.value as any)}
-                        className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-white"
-                      >
-                        <option value="CREDITED">CREDITED (Accredited)</option>
-                        <option value="TO_TAKE">TO TAKE (Enroll in Modules)</option>
-                      </select>
-                    </div>
-
-                    {assessmentStatus === "CREDITED" && (
-                      <div>
-                        <label className="block text-xs font-bold text-slate-700 mb-1">
-                          Accreditation Source:
-                        </label>
-                        <select
-                          value={assessmentCreditSource}
-                          onChange={(e) => setAssessmentCreditSource(e.target.value as any)}
-                          className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-white"
-                        >
-                          <option value="WORK_PORTFOLIO">Work Portfolio Evidence</option>
-                          <option value="PREVIOUS_TOR">Previous Collegiate TOR</option>
-                        </select>
-                      </div>
-                    )}
-                  </div>
-
-                  {assessmentStatus === "CREDITED" && (
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">
-                        Philippine Collegiate Grade (1.00 - 3.00):
-                      </label>
-                      <select
-                        value={assessmentGrade}
-                        onChange={(e) => setAssessmentGrade(e.target.value)}
-                        className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-white font-mono"
-                      >
-                        <option value="1.00">1.00 — Excellent / Highest Competency</option>
-                        <option value="1.25">1.25 — Very Superior</option>
-                        <option value="1.50">1.50 — Superior</option>
-                        <option value="1.75">1.75 — Very Satisfactory</option>
-                        <option value="2.00">2.00 — Satisfactory</option>
-                        <option value="2.25">2.25 — Good</option>
-                        <option value="2.50">2.50 — Fair</option>
-                        <option value="2.75">2.75 — Passing</option>
-                        <option value="3.00">3.00 — Minimum Passing</option>
-                        <option value="P">P — Passed / Credit Only</option>
-                      </select>
-                    </div>
-                  )}
-
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
-                      Experiential Justification / Basis (Mandatory, min 15 chars):
-                    </label>
-                    <textarea
-                      rows={3}
-                      required={assessmentStatus === "CREDITED"}
-                      value={assessmentBasis}
-                      onChange={(e) => setAssessmentBasis(e.target.value)}
-                      placeholder="e.g. Validated 6 years senior management experience and portfolio work samples satisfying program learning outcomes."
-                      className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-blue-500"
-                    />
-                    <span className="text-[10px] text-slate-400">
-                      {assessmentBasis.length} characters (minimum 15 required for CREDITED)
-                    </span>
-                  </div>
-
-                  <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
-                    <button
-                      type="button"
-                      onClick={() => setAssessingCourseId("")}
-                      className="px-4 py-2 text-xs text-slate-600 hover:bg-slate-100 rounded-xl"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      type="submit"
-                      className="px-4 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold shadow-md"
-                    >
-                      Save Equivalency
-                    </button>
-                  </div>
-                </form>
-              </div>
-            </div>
-          )}
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+            <button
+              onClick={() => handleTabSwitch("interviews")}
+              className="px-4 py-2.5 rounded-xl bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold shadow-xs transition-all inline-flex items-center gap-2"
+            >
+              <UserCheck className="w-4 h-4 text-amber-400" />
+              <span>Go to Candidate Interviews &amp; Assessor Allocation</span>
+            </button>
+            <a
+              href="/dashboard/teacher#assessments"
+              className="px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold shadow-xs transition-all inline-flex items-center gap-2"
+            >
+              <ExternalLink className="w-4 h-4 text-blue-700" />
+              <span>Switch to Assessor Workstation</span>
+            </a>
+          </div>
         </div>
       )}
 
