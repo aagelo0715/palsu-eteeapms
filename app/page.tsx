@@ -1,124 +1,17 @@
 "use client";
 
-import React, { useState } from "react";
+import React from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
   GraduationCap,
-  ShieldCheck,
-  FileCheck,
-  BookOpen,
-  UserCheck,
   ArrowRight,
   Sparkles,
-  Calendar,
-  Layers,
-  Award,
   CheckCircle2,
-  Clock,
   KeyRound,
-  Server,
-  Zap,
   FileText,
 } from "lucide-react";
 
-const PERSONAS = [
-  {
-    id: "usr_admin",
-    role: "SYSTEM_ADMIN",
-    name: "Engr. Marcus Brody",
-    title: "System Administrator",
-    desc: "Manage users, multi-tier permissions, degree programs, and global system configs.",
-    badge: "Admin Control",
-    badgeColor: "bg-rose-100 text-rose-800 border-rose-300",
-    icon: ShieldCheck,
-    href: "/dashboard/admin",
-    avatar: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80",
-  },
-  {
-    id: "usr_director",
-    role: "ETEEAP_DIRECTOR",
-    name: "Dr. Eleanor Vance",
-    title: "ETEEAP University Director",
-    desc: "Curriculum builder, prerequisite chains, equivalency assessments, 2-key approvals, and graduation audit.",
-    badge: "Director Key",
-    badgeColor: "bg-amber-100 text-amber-800 border-amber-300",
-    icon: GraduationCap,
-    href: "/dashboard/director",
-    avatar: "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=150&auto=format&fit=crop&q=80",
-  },
-  {
-    id: "usr_staff",
-    role: "OFFICE_STAFF",
-    name: "Maria Santos",
-    title: "Admissions & Registrar Staff",
-    desc: "10-point CHED document checklist verification queue, COR payment encoder, and enrollment confirmation.",
-    badge: "Document Queue",
-    badgeColor: "bg-emerald-100 text-emerald-800 border-emerald-300",
-    icon: FileCheck,
-    href: "/dashboard/staff",
-    avatar: "https://images.unsplash.com/photo-1580489944761-15a19d654956?w=150&auto=format&fit=crop&q=80",
-  },
-  {
-    id: "usr_teacher",
-    role: "TEACHER",
-    name: "Prof. Roberto Cruz, MBA",
-    title: "College of Business Faculty Assessor",
-    desc: "Modular schedule bidding, official class rosters with 1-click admit (Key 2), and candidate competency accreditation.",
-    badge: "Faculty Assessor (Business)",
-    badgeColor: "bg-purple-100 text-purple-800 border-purple-300",
-    icon: BookOpen,
-    href: "/dashboard/teacher",
-    avatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80",
-  },
-  {
-    id: "usr_teacher_2",
-    role: "TEACHER",
-    name: "Dr. Teresa Aquino, CPA",
-    title: "Accountancy & Finance Faculty Assessor",
-    desc: "Faculty Assessor Workstation, candidate prior work accreditation, CHED credit equivalency matrix, and grade submission.",
-    badge: "Faculty Assessor (Accountancy)",
-    badgeColor: "bg-indigo-100 text-indigo-800 border-indigo-300",
-    icon: BookOpen,
-    href: "/dashboard/teacher",
-    avatar: "https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=150&auto=format&fit=crop&q=80",
-  },
-  {
-    id: "candidate_apply",
-    role: "STUDENT",
-    name: "ETEEAP Candidate Hub",
-    title: "Application & Student Portal",
-    desc: "Submit your comprehensive online application, upload documentary requirements, track equivalency evaluation, and manage enrollment.",
-    badge: "Apply / Candidate Portal",
-    badgeColor: "bg-blue-100 text-blue-800 border-blue-300",
-    icon: UserCheck,
-    href: "/apply",
-    avatar: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&auto=format&fit=crop&q=80",
-  },
-];
-
 export default function HomePage() {
-  const router = useRouter();
-  const [switching, setSwitching] = useState<string | null>(null);
-
-  const handleLaunchPersona = async (persona: typeof PERSONAS[0]) => {
-    if (persona.href === "/apply") {
-      router.push("/apply");
-      return;
-    }
-    setSwitching(persona.id);
-    try {
-      await fetch("/api/auth/session", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId: persona.id }),
-      });
-      router.push(persona.href);
-    } catch (err) {
-      console.error(err);
-      router.push(persona.href);
-    }
-  };
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col relative overflow-hidden">
@@ -152,9 +45,6 @@ export default function HomePage() {
                 <div className="flex items-center gap-2">
                   <span className="font-extrabold text-slate-900 text-lg leading-none">
                     PalSU-ETEEAPMS
-                  </span>
-                  <span className="bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-bold px-2 py-0.5 rounded">
-                    Official Academic Portal
                   </span>
                 </div>
                 <p className="text-[11px] text-slate-500 font-medium">
@@ -275,72 +165,8 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Role Launchers Section */}
-      <section className="py-12 md:py-16 max-w-7xl mx-auto px-4 sm:px-6 flex-1">
-        <div className="text-center space-y-2 mb-10">
-          <span className="text-xs font-bold uppercase tracking-wider text-blue-900">
-            University Stakeholder Portals
-          </span>
-          <h2 className="text-2xl md:text-3xl font-extrabold text-slate-900">
-            Access Your Institutional Portal
-          </h2>
-          <p className="text-sm text-slate-500 max-w-xl mx-auto">
-            Select your assigned university role below to access your dedicated workspace, records, and services.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {PERSONAS.map((p) => {
-            const Icon = p.icon;
-            const isSelected = switching === p.id;
-
-            return (
-              <div
-                key={p.id}
-                onClick={() => handleLaunchPersona(p)}
-                className="group relative rounded-2xl border border-slate-200 bg-white p-6 shadow-sm hover:shadow-xl hover:border-blue-400 transition-all cursor-pointer flex flex-col justify-between"
-              >
-                <div className="space-y-4">
-                  <div className="flex items-start justify-between">
-                    <div className="flex items-center gap-3">
-                      <img
-                        src={p.avatar}
-                        alt={p.name}
-                        className="w-12 h-12 rounded-full object-cover border-2 border-slate-200 shadow-sm group-hover:scale-105 transition-transform"
-                      />
-                      <div>
-                        <h3 className="font-bold text-base text-slate-900 group-hover:text-blue-900 transition-colors">
-                          {p.name}
-                        </h3>
-                        <p className="text-xs font-semibold text-slate-500">{p.title}</p>
-                      </div>
-                    </div>
-                  </div>
-
-                  <span
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-bold border ${p.badgeColor}`}
-                  >
-                    <Icon className="w-3.5 h-3.5" />
-                    {p.badge}
-                  </span>
-
-                  <p className="text-xs text-slate-600 leading-relaxed">{p.desc}</p>
-                </div>
-
-                <div className="pt-4 mt-4 border-t border-slate-100 flex items-center justify-between">
-                  <span className="text-xs font-bold text-blue-900 flex items-center gap-1 group-hover:underline">
-                    {isSelected ? "Signing in..." : "Enter Portal"}
-                  </span>
-                  <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-blue-900 group-hover:translate-x-1 transition-all" />
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </section>
-
       {/* Academic Governance & Quality Standards */}
-      <section className="bg-slate-100/70 border-t border-slate-200 py-12">
+      <section className="bg-slate-100/70 border-t border-slate-200 py-12 flex-1">
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <div className="text-center space-y-2 mb-8">
             <h3 className="text-xl font-bold text-slate-900">
