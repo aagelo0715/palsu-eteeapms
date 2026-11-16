@@ -132,6 +132,12 @@ export default function Sidebar({
         badge: "Interviews",
       },
       {
+        label: "10-Point Checklist",
+        href: "/dashboard/director#documents",
+        icon: FileCheck,
+        badge: "CHED List",
+      },
+      {
         label: "Programs & Prerequisites",
         href: "/dashboard/director#curriculum",
         icon: GraduationCap,

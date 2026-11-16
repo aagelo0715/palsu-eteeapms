@@ -12,6 +12,7 @@ import {
   SubjectAssessment,
   StudentSchedule,
   GraduationAuditResult,
+  ApplicationRequirement,
   formatUserFullName,
 } from "@/lib/types";
 import {
@@ -35,6 +36,9 @@ import {
   Layers,
   UserPlus,
   FileText,
+  FileCheck,
+  Upload,
+  XCircle,
   Briefcase,
   Sparkles,
   Key,
@@ -55,6 +59,9 @@ import {
   LayoutDashboard,
 } from "lucide-react";
 
+import { ETEEAP_10_REQUIREMENTS } from "@/lib/business-logic";
+import DocumentPreviewModal from "@/components/DocumentPreviewModal";
+import PrintableEndorsementModal from "@/components/PrintableEndorsementModal";
 import PrintableSectionModal from "@/components/PrintableSectionModal";
 import PrintableApplicationModal from "@/components/PrintableApplicationModal";
 import PrintableGraduationClearanceModal from "@/components/PrintableGraduationClearanceModal";
@@ -126,6 +133,7 @@ export default function DirectorDashboardPage() {
     | "audit"
     | "applicants"
     | "interviews"
+    | "documents"
   >("overview");
 
   // Core Data States
@@ -171,6 +179,15 @@ export default function DirectorDashboardPage() {
   const [auditResult, setAuditResult] = useState<GraduationAuditResult | null>(null);
   const [auditLoading, setAuditLoading] = useState(false);
   const [showClearanceModal, setShowClearanceModal] = useState(false);
+
+  // 10-Point Checklist states
+  const [requirements, setRequirements] = useState<ApplicationRequirement[]>([]);
+  const [docFilter, setDocFilter] = useState<"ALL" | "APPROVED" | "PENDING" | "REJECTED">("ALL");
+  const [previewReq, setPreviewReq] = useState<ApplicationRequirement | null>(null);
+  const [previewReqDef, setPreviewReqDef] = useState<(typeof ETEEAP_10_REQUIREMENTS)[0] | null>(null);
+  const [reviewingReqId, setReviewingReqId] = useState<string | null>(null);
+  const [reviewRemarks, setReviewRemarks] = useState<string>("");
+  const [showEndorsementModal, setShowEndorsementModal] = useState<boolean>(false);
 
   // Curriculum tab states
   const [curriculumViewMode, setCurriculumViewMode] = useState<"TABLE" | "GRAPH">("TABLE");
@@ -276,9 +293,6 @@ export default function DirectorDashboardPage() {
       if (tData.users) setTeachers(tData.users);
       if (stData.users) {
         setStudents(stData.users);
-        if (stData.users[0] && !selectedStudentId) {
-          setSelectedStudentId(stData.users[0].id);
-        }
       }
       if (aData.assessments) setAssessments(aData.assessments);
       if (ssData.enrollments) setStudentSchedules(ssData.enrollments);
@@ -308,6 +322,7 @@ export default function DirectorDashboardPage() {
           "audit",
           "applicants",
           "interviews",
+          "documents",
         ];
         if (validTabs.includes(hash)) {
           setActiveTab(hash as any);
@@ -344,11 +359,127 @@ export default function DirectorDashboardPage() {
       | "audit"
       | "applicants"
       | "interviews"
+      | "documents"
   ) => {
     setActiveTab(tab);
     if (typeof window !== "undefined") {
       window.location.hash = tab === "overview" ? "" : tab;
     }
+  };
+
+  // Fetch requirements for selected student
+  const fetchRequirements = async (studentId: string) => {
+    if (!studentId) {
+      setRequirements([]);
+      return;
+    }
+    try {
+      const res = await fetch(`/api/requirements?studentId=${studentId}`);
+      const data = await res.json();
+      if (data.requirements) {
+        setRequirements(data.requirements);
+      }
+    } catch (err) {
+      console.error("Failed to fetch student requirements:", err);
+    }
+  };
+
+  useEffect(() => {
+    if (selectedStudentId) {
+      fetchRequirements(selectedStudentId);
+    } else {
+      setRequirements([]);
+    }
+  }, [selectedStudentId]);
+
+  // Requirement status update
+  const handleUpdateReqStatus = async (
+    reqId: string,
+    status: "APPROVED" | "REJECTED",
+    customRemark?: string
+  ) => {
+    try {
+      const remarksText =
+        customRemark ||
+        reviewRemarks ||
+        (status === "APPROVED"
+          ? "Verified and authenticated by ETEEAP Executive Directorate."
+          : "Document submission does not meet CHED ETEEAP qualification guidelines.");
+
+      const res = await fetch("/api/requirements", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: reqId,
+          status,
+          remarks: remarksText,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setRequirements((prev) =>
+          prev.map((r) =>
+            r.id === reqId ? { ...r, status, remarks: remarksText } : r
+          )
+        );
+        setReviewingReqId(null);
+        setReviewRemarks("");
+        setFeedback({ type: "success", msg: data.message || "Document verification updated successfully." });
+      } else {
+        setFeedback({ type: "error", msg: data.error || "Failed to update requirement." });
+      }
+    } catch (err: any) {
+      setFeedback({ type: "error", msg: err.message });
+    }
+  };
+
+  // Upload or replace candidate document scan
+  const handleUploadRequirement = async (documentType: string, file: File) => {
+    if (!selectedStudentId) {
+      alert("Please select a candidate first.");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = async () => {
+      const fileUrl = (reader.result as string) || `/uploads/${selectedStudentId}/${documentType.toLowerCase()}.pdf`;
+      try {
+        const res = await fetch("/api/requirements", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            studentId: selectedStudentId,
+            documentType,
+            documentName: file.name,
+            fileUrl,
+          }),
+        });
+        const data = await res.json();
+        if (res.ok && data.requirement) {
+          setRequirements((prev) => {
+            const idx = prev.findIndex(
+              (r) =>
+                r.id === data.requirement.id ||
+                (r.studentId === selectedStudentId && r.documentType === documentType)
+            );
+            if (idx >= 0) {
+              const copy = [...prev];
+              copy[idx] = data.requirement;
+              return copy;
+            }
+            return [...prev, data.requirement];
+          });
+          setFeedback({
+            type: "success",
+            msg: `Successfully uploaded ${file.name} for ${selectedStudent?.name || "candidate"}.`,
+          });
+        } else {
+          setFeedback({ type: "error", msg: data.error || "Failed to upload document" });
+        }
+      } catch (err: any) {
+        setFeedback({ type: "error", msg: err.message });
+      }
+    };
+    reader.readAsDataURL(file);
   };
 
   // Run audit when selected student changes
@@ -863,6 +994,29 @@ export default function DirectorDashboardPage() {
   const programCourses = courses.filter((c) => c.programId === selectedProgramId);
   const selectedStudent = students.find((s) => s.id === selectedStudentId);
 
+  const studentRequirements = useMemo(() => {
+    if (!selectedStudentId) return [];
+    return requirements.filter((r) => r.studentId === selectedStudentId);
+  }, [requirements, selectedStudentId]);
+
+  const approvedCount = useMemo(() => {
+    return ETEEAP_10_REQUIREMENTS.filter((item) => {
+      const req = studentRequirements.find((r) => r.documentType === item.type);
+      return req?.status === "APPROVED";
+    }).length;
+  }, [studentRequirements]);
+
+  const filteredReqDefinitions = useMemo(() => {
+    return ETEEAP_10_REQUIREMENTS.filter((item) => {
+      if (docFilter === "ALL") return true;
+      const req = studentRequirements.find((r) => r.documentType === item.type);
+      if (docFilter === "APPROVED") return req?.status === "APPROVED";
+      if (docFilter === "REJECTED") return req?.status === "REJECTED";
+      if (docFilter === "PENDING") return !req || req.status === "PENDING";
+      return true;
+    });
+  }, [studentRequirements, docFilter]);
+
   // Key 1 pending count
   const pendingKey1Count = useMemo(() => {
     return studentSchedules.filter((ss) => !ss.directorApproved).length;
@@ -1177,6 +1331,21 @@ export default function DirectorDashboardPage() {
         >
           <Users className="w-4 h-4" />
           <span>Candidate Interviews</span>
+        </button>
+
+        <button
+          onClick={() => handleTabSwitch("documents")}
+          className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all shrink-0 ${
+            activeTab === "documents"
+              ? "bg-blue-600 text-white shadow-md shadow-blue-500/20"
+              : "text-slate-300 hover:text-white hover:bg-slate-800"
+          }`}
+        >
+          <FileCheck className="w-4 h-4 text-emerald-400" />
+          <span>10-Point Checklist</span>
+          <span className="px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-950 text-emerald-300 border border-emerald-800">
+            CHED List
+          </span>
         </button>
       </div>
 
@@ -1804,6 +1973,7 @@ export default function DirectorDashboardPage() {
                 onChange={(e) => setSelectedStudentId(e.target.value)}
                 className="px-3.5 py-2 rounded-xl border border-slate-300 font-extrabold text-sm text-blue-950 bg-white"
               >
+                <option value="">-Select Candidate-</option>
                 {students.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.name} — {s.email} ({programs.find((p) => p.id === s.programId)?.code || "Candidate"})
@@ -2366,6 +2536,355 @@ export default function DirectorDashboardPage() {
             </div>
           </div>
         </div>
+      )}
+
+      {/* =========================================================================
+          TAB: 10-POINT CHED REGULATORY APPLICATION CHECKLIST
+      ========================================================================= */}
+      {activeTab === "documents" && (
+        <section id="documents" className="space-y-4 scroll-mt-20">
+          {/* Candidate Selector Card */}
+          <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <div className="p-3 rounded-xl bg-blue-50 text-blue-900 shrink-0">
+                <Users className="w-6 h-6" />
+              </div>
+              <div>
+                <label className="text-xs font-bold uppercase tracking-wider text-slate-500 block">
+                  Active Candidate Document Dossier
+                </label>
+                <div className="flex flex-wrap items-center gap-2 mt-1">
+                  <select
+                    value={selectedStudentId}
+                    onChange={(e) => setSelectedStudentId(e.target.value)}
+                    className="px-3 py-2 rounded-lg border border-slate-300 font-bold text-sm text-slate-900 bg-white min-w-72 focus:ring-2 focus:ring-blue-500"
+                  >
+                    <option value="">-Select Candidate-</option>
+                    {students.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name} ({s.email}) — Status: {s.enrollmentStatus || "APPLICANT"}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            {selectedStudent && (
+              <div className="flex items-center gap-4 border-t sm:border-t-0 sm:border-l border-slate-200 pt-3 sm:pt-0 sm:pl-6">
+                <div>
+                  <div className="text-xs text-slate-500 font-medium">Document Progress</div>
+                  <div className="text-xl font-black text-slate-900">
+                    {approvedCount} <span className="text-slate-400 text-sm">/ 10 Approved</span>
+                  </div>
+                </div>
+                <div>
+                  <div className="text-xs text-slate-500 font-medium">Enrollment Stage</div>
+                  <span
+                    className={`inline-block mt-0.5 px-2.5 py-0.5 rounded-full text-xs font-bold ${
+                      selectedStudent.enrollmentStatus === "ENROLLED"
+                        ? "bg-emerald-100 text-emerald-800 border border-emerald-300"
+                        : "bg-amber-100 text-amber-800 border border-amber-300"
+                    }`}
+                  >
+                    {selectedStudent.enrollmentStatus || "APPLICANT"}
+                  </span>
+                </div>
+                <button
+                  onClick={() => setShowEndorsementModal(true)}
+                  className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold shadow-xs transition-all shrink-0"
+                  title="Print official admission endorsement slip"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  <span>Print Endorsement</span>
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Only show items on CHED-Mandated 10 ETEEAP Application Checklist Items when a candidate is selected */}
+          {!selectedStudent ? (
+            <div className="rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50/70 p-12 text-center">
+              <div className="w-16 h-16 rounded-2xl bg-blue-100/80 text-blue-900 border border-blue-200 flex items-center justify-center mx-auto shadow-xs mb-3">
+                <FileCheck className="w-8 h-8 text-blue-800" />
+              </div>
+              <h3 className="text-base font-bold text-slate-900">
+                No Candidate Selected
+              </h3>
+              <p className="text-xs text-slate-500 max-w-md mx-auto mt-1 leading-relaxed">
+                Please choose a candidate from the <strong>&quot;Active Candidate Document Dossier&quot;</strong> selector above to view and verify their CHED-Mandated 10 ETEEAP Application Checklist Items.
+              </p>
+            </div>
+          ) : (
+            /* 10-Item Document Verification Queue Table */
+            <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+              <div className="p-4 sm:p-5 border-b border-slate-200 bg-slate-50/70 flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <div>
+                  <h3 className="font-bold text-slate-900 text-base flex items-center gap-2">
+                    <FileCheck className="w-5 h-5 text-emerald-700" />
+                    <span>CHED-Mandated 10 ETEEAP Application Checklist Items</span>
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    Inspect submitted documents, preview digital scans, and mark Approved or Rejected with institutional remarks.
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-1 text-xs">
+                    <span className="text-slate-500 font-semibold">Filter:</span>
+                    <select
+                      value={docFilter}
+                      onChange={(e) => setDocFilter(e.target.value as any)}
+                      className="px-2.5 py-1 rounded-lg border border-slate-300 text-xs bg-white font-bold"
+                    >
+                      <option value="ALL">All Documents (10)</option>
+                      <option value="APPROVED">Approved Only</option>
+                      <option value="PENDING">Pending Verification</option>
+                      <option value="REJECTED">Rejected</option>
+                    </select>
+                  </div>
+
+                  <div className="w-40">
+                    <div className="flex justify-between text-[11px] font-semibold text-slate-600 mb-1">
+                      <span>Verified:</span>
+                      <span>{Math.round((approvedCount / 10) * 100)}%</span>
+                    </div>
+                    <div className="w-full h-2 rounded-full bg-slate-200 overflow-hidden">
+                      <div
+                        className="h-full bg-emerald-600 rounded-full transition-all"
+                        style={{ width: `${(approvedCount / 10) * 100}%` }}
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* 10/10 Documents Cleared Banner */}
+              {approvedCount === 10 && (
+                <div className="p-4 bg-emerald-50 border-b border-emerald-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <BadgeCheck className="w-6 h-6 text-emerald-600 shrink-0" />
+                    <div>
+                      <p className="text-sm font-extrabold text-emerald-950">
+                        All 10 Documents Verified &amp; Cleared!
+                      </p>
+                      <p className="text-xs text-emerald-700">
+                        Candidate has met all CHED regulatory requirements. Ready for initial interview and COR payment encoding.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => setShowEndorsementModal(true)}
+                      className="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shadow-xs flex items-center gap-1"
+                    >
+                      <Printer className="w-3.5 h-3.5" />
+                      <span>Print Official Endorsement</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              <div className="divide-y divide-slate-100">
+                {filteredReqDefinitions.map((item) => {
+                  const req = studentRequirements.find((r) => r.documentType === item.type);
+                  const isApproved = req?.status === "APPROVED";
+                  const isRejected = req?.status === "REJECTED";
+                  const isPending = !req || req.status === "PENDING";
+                  const isReviewing = reviewingReqId === (req?.id || item.type);
+
+                  return (
+                    <div key={item.type} className="p-4 hover:bg-slate-50/70 transition-colors">
+                      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                        <div className="flex items-start gap-3">
+                          <div
+                            className={`p-2 rounded-lg mt-0.5 ${
+                              isApproved
+                                ? "bg-emerald-100 text-emerald-800"
+                                : isRejected
+                                ? "bg-rose-100 text-rose-800"
+                                : "bg-slate-100 text-slate-600"
+                            }`}
+                          >
+                            {isApproved ? (
+                              <CheckCircle2 className="w-5 h-5 text-emerald-600" />
+                            ) : isRejected ? (
+                              <XCircle className="w-5 h-5 text-rose-600" />
+                            ) : (
+                              <FileText className="w-5 h-5 text-slate-500" />
+                            )}
+                          </div>
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <span className="font-bold text-sm text-slate-900">
+                                {item.title}
+                              </span>
+                              {isApproved && (
+                                <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                                  APPROVED
+                                </span>
+                              )}
+                              {isRejected && (
+                                <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-200">
+                                  REJECTED
+                                </span>
+                              )}
+                              {isPending && (
+                                <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-100 text-amber-800 border border-amber-200">
+                                  PENDING VERIFICATION
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-xs text-slate-500 mt-0.5">{item.description}</p>
+                            {req?.documentName && (
+                              <div className="flex items-center gap-1.5 text-xs text-slate-600 font-medium mt-1">
+                                <FileText className="w-3.5 h-3.5 text-blue-700 shrink-0" />
+                                <span className="font-mono text-xs text-slate-800">{req.documentName}</span>
+                                {req.uploadedAt && (
+                                  <span className="text-[10px] text-slate-400">
+                                    • {new Date(req.uploadedAt).toLocaleDateString()}
+                                  </span>
+                                )}
+                              </div>
+                            )}
+                            {req?.remarks && (
+                              <p className="text-xs text-slate-600 mt-1 italic">
+                                Remarks: &quot;{req.remarks}&quot;
+                              </p>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Actions */}
+                        <div className="flex items-center gap-2 self-end md:self-auto flex-wrap">
+                          {req ? (
+                            <>
+                              <button
+                                onClick={() => {
+                                  setPreviewReq(req);
+                                  setPreviewReqDef(item);
+                                }}
+                                className="px-3 py-1.5 rounded-lg border border-blue-300 bg-blue-50 hover:bg-blue-100 text-blue-900 text-xs font-bold flex items-center gap-1.5 transition-colors shadow-xs"
+                                title="Open document viewer to check and authenticate file"
+                              >
+                                <Eye className="w-3.5 h-3.5 text-blue-700" />
+                                <span>View / Check File</span>
+                              </button>
+
+                              <label
+                                className="cursor-pointer px-2.5 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-medium flex items-center gap-1 transition-colors"
+                                title="Upload new scan or replace existing document"
+                              >
+                                <Upload className="w-3 h-3 text-slate-500" />
+                                <span className="hidden sm:inline">Replace</span>
+                                <input
+                                  type="file"
+                                  accept=".pdf,image/png,image/jpeg,image/jpg,image/webp"
+                                  className="hidden"
+                                  onChange={(e) => {
+                                    const file = e.target.files?.[0];
+                                    if (file) handleUploadRequirement(item.type, file);
+                                  }}
+                                />
+                              </label>
+
+                              <button
+                                onClick={() => {
+                                  setReviewingReqId(req.id);
+                                  setReviewRemarks(req.remarks || "");
+                                }}
+                                className="px-3 py-1.5 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-100 text-xs font-semibold"
+                              >
+                                Remarks
+                              </button>
+                              <button
+                                onClick={() => handleUpdateReqStatus(req.id, "APPROVED")}
+                                className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm"
+                              >
+                                Approve
+                              </button>
+                              <button
+                                onClick={() =>
+                                  handleUpdateReqStatus(
+                                    req.id,
+                                    "REJECTED",
+                                    "Document requirement does not meet CHED equivalency standards."
+                                  )
+                                }
+                                className="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold"
+                              >
+                                Reject
+                              </button>
+                            </>
+                          ) : (
+                            <div className="flex items-center gap-2">
+                              <span className="text-xs text-slate-400 italic">No file uploaded</span>
+                              <label className="cursor-pointer px-3 py-1.5 rounded-lg bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold flex items-center gap-1.5 shadow-2xs transition-all">
+                                <Upload className="w-3.5 h-3.5 text-amber-300" />
+                                <span>Upload Scan</span>
+                                <input
+                                  type="file"
+                                  accept=".pdf,image/png,image/jpeg,image/jpg,image/webp"
+                                  className="hidden"
+                                  onChange={(e) => {
+                                    const file = e.target.files?.[0];
+                                    if (file) handleUploadRequirement(item.type, file);
+                                  }}
+                                />
+                              </label>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Inline Review Remark Input */}
+                      {isReviewing && req && (
+                        <div className="mt-3 p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-2">
+                          <label className="block text-xs font-bold text-slate-700">
+                            Verification Assessment Remarks
+                          </label>
+                          <input
+                            type="text"
+                            placeholder="e.g. Verified official security watermark from PSA."
+                            value={reviewRemarks}
+                            onChange={(e) => setReviewRemarks(e.target.value)}
+                            className="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-xs focus:ring-2 focus:ring-blue-500"
+                          />
+                          <div className="flex justify-end gap-2">
+                            <button
+                              onClick={() => setReviewingReqId(null)}
+                              className="px-2.5 py-1 text-xs text-slate-600"
+                            >
+                              Cancel
+                            </button>
+                            <button
+                              onClick={() => handleUpdateReqStatus(req.id, "APPROVED")}
+                              className="px-3 py-1 text-xs font-bold bg-emerald-600 text-white rounded"
+                            >
+                              Approve with Remark
+                            </button>
+                            <button
+                              onClick={() =>
+                                handleUpdateReqStatus(
+                                  req.id,
+                                  "REJECTED",
+                                  reviewRemarks || "Document does not fulfill CHED regulatory verification requirements."
+                                )
+                              }
+                              className="px-3 py-1 text-xs font-bold bg-rose-600 text-white rounded"
+                            >
+                              Reject with Remark
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </section>
       )}
 
       {/* =========================================================================
@@ -3201,6 +3720,27 @@ export default function DirectorDashboardPage() {
         auditResult={auditResult}
         student={selectedStudent || null}
         program={selectedProgram || null}
+      />
+
+      <DocumentPreviewModal
+        isOpen={!!previewReq}
+        onClose={() => {
+          setPreviewReq(null);
+          setPreviewReqDef(null);
+        }}
+        requirement={previewReq}
+        requirementDef={previewReqDef}
+        student={selectedStudent || null}
+        onUpdateStatus={handleUpdateReqStatus}
+        onUploadFile={handleUploadRequirement}
+      />
+
+      <PrintableEndorsementModal
+        isOpen={showEndorsementModal}
+        onClose={() => setShowEndorsementModal(false)}
+        student={selectedStudent || null}
+        program={programs.find((p) => p.id === selectedStudent?.programId) || null}
+        approvedCount={approvedCount}
       />
     </div>
   );
