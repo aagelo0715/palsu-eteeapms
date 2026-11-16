@@ -103,7 +103,7 @@ export default function PrintableQueueSummaryModal({
           <div className="flex items-center gap-2">
             <Users className="w-5 h-5 text-amber-400" />
             <span className="font-extrabold text-sm tracking-wide">
-              PalSU Admissions &amp; Registrar Master Queue Summary Report
+              PalSU Admissions Secretariat Candidate Queue Summary Report
             </span>
           </div>
 
@@ -140,7 +140,7 @@ export default function PrintableQueueSummaryModal({
                 Expanded Tertiary Education Equivalency and Accreditation Program (ETEEAP)
               </div>
               <div className="text-[10px] text-slate-500">
-                Office of Admissions &amp; Registrar Secretariat • Puerto Princesa City, Palawan
+                Office of Admissions Secretariat • Puerto Princesa City, Palawan
               </div>
               <div className="mt-1 font-bold text-slate-900 text-xs uppercase tracking-wide">
                 ADMISSIONS MASTER CANDIDATE QUEUE &amp; REGULATORY STATUS REPORT

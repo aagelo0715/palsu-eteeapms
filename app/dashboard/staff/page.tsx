@@ -592,7 +592,7 @@ export default function StaffDashboardPage() {
           <div>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 text-xs font-semibold mb-2">
               <img src="/palsu-logo.png" alt="PalSU" className="w-4 h-4 object-contain" />
-              <span>Admissions &amp; Registrar Secretariat Desk</span>
+              <span>Admissions Secretariat Desk</span>
             </div>
             <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight">
               ETEEAP Office Staff Portal
@@ -1861,7 +1861,7 @@ export default function StaffDashboardPage() {
             <div className="sm:col-span-2 lg:col-span-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-slate-100">
               <p className="text-xs text-slate-500">
                 {selectedStudent?.enrollmentStatus === "ENROLLED" ? (
-                  <span>Updating will synchronize the official student ID and receipt numbers across registrar records.</span>
+                  <span>Updating will synchronize the official student ID and receipt numbers across official records.</span>
                 ) : (
                   <span>
                     Promotes candidate to <strong>ENROLLED</strong> and transitions portal email to{" "}

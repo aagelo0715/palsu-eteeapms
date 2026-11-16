@@ -132,7 +132,7 @@ export default function PrintableEndorsementModal({
                 Expanded Tertiary Education Equivalency and Accreditation Program (ETEEAP)
               </div>
               <div className="text-[11px] font-sans text-slate-500 mt-0.5">
-                Office of the Admissions Secretariat &amp; University Registrar • Puerto Princesa City, Palawan
+                Office of the Admissions Secretariat • Puerto Princesa City, Palawan
               </div>
             </div>
             <div className="w-20 text-right font-sans text-[10px] text-slate-500 shrink-0">
@@ -299,7 +299,7 @@ export default function PrintableEndorsementModal({
               <p className="text-slate-500 text-[11px] mb-8">Verified and Endorsed by:</p>
               <div className="font-bold text-slate-900 uppercase">Maria Clara Santos, PTRP</div>
               <div className="text-slate-600 text-[11px]">Admissions &amp; Verification Secretariat</div>
-              <div className="text-slate-500 text-[10px]">Office of the University Registrar, PalSU</div>
+              <div className="text-slate-500 text-[10px]">Office of Admissions Secretariat, PalSU</div>
             </div>
             <div>
               <p className="text-slate-500 text-[11px] mb-8">Noted and Approved for Assessment:</p>

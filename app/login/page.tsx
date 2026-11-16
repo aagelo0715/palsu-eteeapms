@@ -47,7 +47,7 @@ const DEMO_ACCOUNTS = [
     role: "OFFICE_STAFF",
     name: "Maria Santos",
     email: "staff@palsu.edu.ph",
-    title: "Admissions & Registrar",
+    title: "Admissions Secretariat",
     badge: "Staff Verification",
     badgeColor: "bg-emerald-100 text-emerald-800 border-emerald-300",
     icon: FileCheck,

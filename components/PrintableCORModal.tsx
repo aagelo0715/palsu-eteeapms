@@ -339,7 +339,7 @@ export default function PrintableCORModal({
               <div className="border-b border-slate-400 pb-1 mb-1 font-bold text-slate-900">
                 Maria Clara Santos
               </div>
-              <div className="text-[10px] text-slate-500 uppercase">Admissions Registrar</div>
+              <div className="text-[10px] text-slate-500 uppercase">Admissions Secretariat</div>
             </div>
             <div>
               <div className="border-b border-slate-400 pb-1 mb-1 font-bold text-slate-900">

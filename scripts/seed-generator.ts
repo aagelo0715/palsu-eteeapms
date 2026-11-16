@@ -543,7 +543,7 @@ function generateAllUsers() {
       name: "Ms. Maria Clara Santos",
       email: "staff@palsu.edu.ph",
       role: "OFFICE_STAFF",
-      department: "Admissions & Registrar's Office - ETEEAP Desk",
+      department: "Admissions Secretariat - ETEEAP Desk",
       phone: "+63 917 300 0003",
       enrollmentStatus: null,
       avatar: "https://images.unsplash.com/photo-1580489944761-15a19d654956?w=150&auto=format&fit=crop&q=80",

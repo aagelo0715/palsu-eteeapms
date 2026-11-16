@@ -356,7 +356,7 @@ export default function DocumentPreviewModal({
                       ETEEAP Certified Document Dossier Record
                     </h4>
                     <p className="text-xs text-slate-500">
-                      Office of the Admissions Secretariat &amp; University Registrar
+                      Office of the Admissions Secretariat
                     </p>
                   </div>
 

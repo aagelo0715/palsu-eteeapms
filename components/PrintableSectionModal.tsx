@@ -507,7 +507,7 @@ export default function PrintableSectionModal({
                         Maria Santos
                       </div>
                       <p className="text-[11px] text-slate-500 mt-0.5">
-                        Admissions Secretariat &amp; Registrar
+                        Admissions Secretariat
                       </p>
                     </div>
                   </div>
