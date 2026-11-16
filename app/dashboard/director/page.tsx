@@ -263,9 +263,6 @@ export default function DirectorDashboardPage() {
 
       if (pData.programs) {
         setPrograms(pData.programs);
-        if (pData.programs[0] && !selectedProgramId) {
-          setSelectedProgramId(pData.programs[0].id);
-        }
       }
       if (cData.courses) setCourses(cData.courses);
       if (bData.academicYears) setAcademicYears(bData.academicYears);
@@ -1489,6 +1486,7 @@ export default function DirectorDashboardPage() {
                 onChange={(e) => setSelectedProgramId(e.target.value)}
                 className="px-3.5 py-2 rounded-xl border border-slate-300 font-extrabold text-sm text-blue-950 bg-white focus:ring-2 focus:ring-blue-500 w-full sm:w-auto"
               >
+                <option value="">-Select Program-</option>
                 {programs.map((p) => {
                   const pCourses = courses.filter((c) => c.programId === p.id);
                   const unitsCount =
@@ -1505,29 +1503,31 @@ export default function DirectorDashboardPage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <div className="flex items-center p-1 rounded-xl bg-slate-100 border border-slate-200 text-xs font-bold">
-                <button
-                  onClick={() => setCurriculumViewMode("TABLE")}
-                  className={`px-3 py-1.5 rounded-lg transition-all ${
-                    curriculumViewMode === "TABLE"
-                      ? "bg-white text-slate-900 shadow-xs"
-                      : "text-slate-600 hover:text-slate-900"
-                  }`}
-                >
-                  Matrix Table
-                </button>
-                <button
-                  onClick={() => setCurriculumViewMode("GRAPH")}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-all ${
-                    curriculumViewMode === "GRAPH"
-                      ? "bg-blue-900 text-white shadow-xs"
-                      : "text-slate-600 hover:text-slate-900"
-                  }`}
-                >
-                  <GitBranch className="w-3.5 h-3.5" />
-                  <span>Dependency Graph</span>
-                </button>
-              </div>
+              {selectedProgram && (
+                <div className="flex items-center p-1 rounded-xl bg-slate-100 border border-slate-200 text-xs font-bold">
+                  <button
+                    onClick={() => setCurriculumViewMode("TABLE")}
+                    className={`px-3 py-1.5 rounded-lg transition-all ${
+                      curriculumViewMode === "TABLE"
+                        ? "bg-white text-slate-900 shadow-xs"
+                        : "text-slate-600 hover:text-slate-900"
+                    }`}
+                  >
+                    Matrix Table
+                  </button>
+                  <button
+                    onClick={() => setCurriculumViewMode("GRAPH")}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-all ${
+                      curriculumViewMode === "GRAPH"
+                        ? "bg-blue-900 text-white shadow-xs"
+                        : "text-slate-600 hover:text-slate-900"
+                    }`}
+                  >
+                    <GitBranch className="w-3.5 h-3.5" />
+                    <span>Dependency Graph</span>
+                  </button>
+                </div>
+              )}
 
               <button
                 onClick={() => setShowAddProgramModal(true)}
@@ -1536,208 +1536,227 @@ export default function DirectorDashboardPage() {
                 <FolderPlus className="w-4 h-4" />
                 <span>Add Program</span>
               </button>
-              <button
-                onClick={() => {
-                  setCourseTargetProgramId(selectedProgramId);
-                  setShowAddCourseModal(true);
-                }}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold shadow-sm"
-              >
-                <Plus className="w-4 h-4" />
-                <span>Add Course</span>
-              </button>
+              {selectedProgram && (
+                <button
+                  onClick={() => {
+                    setCourseTargetProgramId(selectedProgramId);
+                    setShowAddCourseModal(true);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold shadow-sm"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Add Course</span>
+                </button>
+              )}
             </div>
           </div>
 
-          {/* Official BOR Resolution 62 Regulatory Compliance Banner */}
-          {selectedProgram && (
-            <div className="rounded-2xl border border-blue-200 bg-gradient-to-r from-blue-50/80 to-indigo-50/40 p-5 space-y-4">
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div className="space-y-1">
+          {/* Official BOR Resolution 62 Regulatory Compliance Banner & Courses Display */}
+          {selectedProgram ? (
+            <>
+              <div className="rounded-2xl border border-blue-200 bg-gradient-to-r from-blue-50/80 to-indigo-50/40 p-5 space-y-4">
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-black text-lg text-blue-950">{selectedProgram.code}</span>
+                      <span className="text-slate-300">•</span>
+                      <span className="font-extrabold text-slate-800 text-sm">{selectedProgram.title}</span>
+                    </div>
+                    <p className="text-xs text-slate-600">
+                      Authority:{" "}
+                      <strong>
+                        {PALSU_OFFICIAL_CURRICULA[selectedProgram.code]?.borRes || "BOR Resolution No. 62, Series of 2019"}
+                      </strong>{" "}
+                      • Ref:{" "}
+                      <code className="font-mono font-bold text-blue-900">
+                        {PALSU_OFFICIAL_CURRICULA[selectedProgram.code]?.docRef || "PSU-CIM-CUR"}
+                      </code>{" "}
+                      • Compliance:{" "}
+                      <span className="font-semibold">
+                        {PALSU_OFFICIAL_CURRICULA[selectedProgram.code]?.chedCMO || "CHED CMO Accredited"}
+                      </span>
+                    </p>
+                  </div>
+
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-black text-lg text-blue-950">{selectedProgram.code}</span>
-                    <span className="text-slate-300">•</span>
-                    <span className="font-extrabold text-slate-800 text-sm">{selectedProgram.title}</span>
-                  </div>
-                  <p className="text-xs text-slate-600">
-                    Authority:{" "}
-                    <strong>
-                      {PALSU_OFFICIAL_CURRICULA[selectedProgram.code]?.borRes || "BOR Resolution No. 62, Series of 2019"}
-                    </strong>{" "}
-                    • Ref:{" "}
-                    <code className="font-mono font-bold text-blue-900">
-                      {PALSU_OFFICIAL_CURRICULA[selectedProgram.code]?.docRef || "PSU-CIM-CUR"}
-                    </code>{" "}
-                    • Compliance:{" "}
-                    <span className="font-semibold">
-                      {PALSU_OFFICIAL_CURRICULA[selectedProgram.code]?.chedCMO || "CHED CMO Accredited"}
+                    <span className="px-3 py-1 rounded-full bg-white border border-blue-200 text-blue-900 text-xs font-black shadow-xs">
+                      {programLecLabTotals.totalUnits || selectedProgram.totalUnits} Units Required
                     </span>
-                  </p>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="px-3 py-1 rounded-full bg-white border border-blue-200 text-blue-900 text-xs font-black shadow-xs">
-                    {programLecLabTotals.totalUnits || selectedProgram.totalUnits} Units Required
-                  </span>
-                  <span className="px-3 py-1 rounded-full bg-white border border-purple-200 text-purple-900 text-xs font-black shadow-xs">
-                    {programLecLabTotals.totalLec} Lec / {programLecLabTotals.totalLab} Lab Units
-                  </span>
-                  <span className="px-3 py-1 rounded-full bg-emerald-100 border border-emerald-300 text-emerald-900 text-xs font-bold flex items-center gap-1 shadow-xs">
-                    <BadgeCheck className="w-4 h-4 text-emerald-600" />
-                    <span>CHED Deputized</span>
-                  </span>
+                    <span className="px-3 py-1 rounded-full bg-white border border-purple-200 text-purple-900 text-xs font-black shadow-xs">
+                      {programLecLabTotals.totalLec} Lec / {programLecLabTotals.totalLab} Lab Units
+                    </span>
+                    <span className="px-3 py-1 rounded-full bg-emerald-100 border border-emerald-300 text-emerald-900 text-xs font-bold flex items-center gap-1 shadow-xs">
+                      <BadgeCheck className="w-4 h-4 text-emerald-600" />
+                      <span>CHED Deputized</span>
+                    </span>
+                  </div>
                 </div>
               </div>
-            </div>
-          )}
 
-          {/* Sub-view: Visual Graph vs Table Matrix */}
-          {curriculumViewMode === "GRAPH" ? (
-            <PrerequisiteGraphView
-              program={selectedProgram || null}
-              courses={programCourses}
-              allCourses={courses}
-              onUpdatePrerequisite={handleUpdateCoursePrerequisite}
-            />
-          ) : (
-            <div className="space-y-4">
-              {/* Table Search & Filters Bar */}
-              <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-xl bg-white border border-slate-200 text-xs">
-                <div className="flex flex-wrap items-center gap-2">
-                  <div className="relative">
-                    <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                    <input
-                      type="text"
-                      placeholder="Search subject code or title..."
-                      value={curriculumSearch}
-                      onChange={(e) => setCurriculumSearch(e.target.value)}
-                      className="pl-9 pr-3 py-1.5 rounded-lg border border-slate-300 font-medium focus:ring-2 focus:ring-blue-500 w-52"
-                    />
+              {/* Sub-view: Visual Graph vs Table Matrix */}
+              {curriculumViewMode === "GRAPH" ? (
+                <PrerequisiteGraphView
+                  program={selectedProgram || null}
+                  courses={programCourses}
+                  allCourses={courses}
+                  onUpdatePrerequisite={handleUpdateCoursePrerequisite}
+                />
+              ) : (
+                <div className="space-y-4">
+                  {/* Table Search & Filters Bar */}
+                  <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-xl bg-white border border-slate-200 text-xs">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <div className="relative">
+                        <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                        <input
+                          type="text"
+                          placeholder="Search subject code or title..."
+                          value={curriculumSearch}
+                          onChange={(e) => setCurriculumSearch(e.target.value)}
+                          className="pl-9 pr-3 py-1.5 rounded-lg border border-slate-300 font-medium focus:ring-2 focus:ring-blue-500 w-52"
+                        />
+                      </div>
+
+                      <select
+                        value={curriculumYearFilter}
+                        onChange={(e) => setCurriculumYearFilter(e.target.value)}
+                        className="px-2.5 py-1.5 rounded-lg border border-slate-300 font-semibold bg-white"
+                      >
+                        <option value="ALL">All Year Levels</option>
+                        <option value="First Year">First Year</option>
+                        <option value="Second Year">Second Year</option>
+                        <option value="Third Year">Third Year</option>
+                        <option value="Fourth Year">Fourth Year</option>
+                        {selectedProgram?.code === "BSPetE" && <option value="Fifth Year">Fifth Year</option>}
+                      </select>
+
+                      <select
+                        value={curriculumSemesterFilter}
+                        onChange={(e) => setCurriculumSemesterFilter(e.target.value)}
+                        className="px-2.5 py-1.5 rounded-lg border border-slate-300 font-semibold bg-white"
+                      >
+                        <option value="ALL">All Semesters</option>
+                        <option value="First Semester">First Semester</option>
+                        <option value="Second Semester">Second Semester</option>
+                      </select>
+
+                      <select
+                        value={curriculumTypeFilter}
+                        onChange={(e) => setCurriculumTypeFilter(e.target.value as any)}
+                        className="px-2.5 py-1.5 rounded-lg border border-slate-300 font-semibold bg-white"
+                      >
+                        <option value="ALL">All Course Types</option>
+                        <option value="WITH_PREREQ">Has Prerequisite</option>
+                        <option value="LAB">Has Laboratory Units</option>
+                        <option value="TERMINAL">Terminal Courses</option>
+                      </select>
+                    </div>
+
+                    <span className="font-extrabold text-slate-700">
+                      Showing {filteredProgramCourses.length} of {programCourses.length} Subjects
+                    </span>
                   </div>
 
-                  <select
-                    value={curriculumYearFilter}
-                    onChange={(e) => setCurriculumYearFilter(e.target.value)}
-                    className="px-2.5 py-1.5 rounded-lg border border-slate-300 font-semibold bg-white"
-                  >
-                    <option value="ALL">All Year Levels</option>
-                    <option value="First Year">First Year</option>
-                    <option value="Second Year">Second Year</option>
-                    <option value="Third Year">Third Year</option>
-                    <option value="Fourth Year">Fourth Year</option>
-                    {selectedProgram?.code === "BSPetE" && <option value="Fifth Year">Fifth Year</option>}
-                  </select>
+                  {/* Course Matrix Table */}
+                  <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-sm">
+                        <thead className="bg-slate-50 text-[11px] font-bold text-slate-500 uppercase tracking-wider border-b border-slate-200">
+                          <tr>
+                            <th className="px-4 py-3">Course Code &amp; Term</th>
+                            <th className="px-4 py-3">Subject Title</th>
+                            <th className="px-4 py-3">Lecture / Lab Breakdown</th>
+                            <th className="px-4 py-3">Enforced Prerequisite</th>
+                            <th className="px-4 py-3">Dependent Unlocked Tracks</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {filteredProgramCourses.map((c) => {
+                            const prereq = courses.find((p) => p.id === c.prerequisiteCourseId);
+                            const dependents = courses.filter((d) => d.prerequisiteCourseId === c.id);
+                            const { lec, lab, total } = parseLecLab(c);
 
-                  <select
-                    value={curriculumSemesterFilter}
-                    onChange={(e) => setCurriculumSemesterFilter(e.target.value)}
-                    className="px-2.5 py-1.5 rounded-lg border border-slate-300 font-semibold bg-white"
-                  >
-                    <option value="ALL">All Semesters</option>
-                    <option value="First Semester">First Semester</option>
-                    <option value="Second Semester">Second Semester</option>
-                  </select>
-
-                  <select
-                    value={curriculumTypeFilter}
-                    onChange={(e) => setCurriculumTypeFilter(e.target.value as any)}
-                    className="px-2.5 py-1.5 rounded-lg border border-slate-300 font-semibold bg-white"
-                  >
-                    <option value="ALL">All Course Types</option>
-                    <option value="WITH_PREREQ">Has Prerequisite</option>
-                    <option value="LAB">Has Laboratory Units</option>
-                    <option value="TERMINAL">Terminal Courses</option>
-                  </select>
-                </div>
-
-                <span className="font-extrabold text-slate-700">
-                  Showing {filteredProgramCourses.length} of {programCourses.length} Subjects
-                </span>
-              </div>
-
-              {/* Course Matrix Table */}
-              <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-sm">
-                    <thead className="bg-slate-50 text-[11px] font-bold text-slate-500 uppercase tracking-wider border-b border-slate-200">
-                      <tr>
-                        <th className="px-4 py-3">Course Code &amp; Term</th>
-                        <th className="px-4 py-3">Subject Title</th>
-                        <th className="px-4 py-3">Lecture / Lab Breakdown</th>
-                        <th className="px-4 py-3">Enforced Prerequisite</th>
-                        <th className="px-4 py-3">Dependent Unlocked Tracks</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {filteredProgramCourses.map((c) => {
-                        const prereq = courses.find((p) => p.id === c.prerequisiteCourseId);
-                        const dependents = courses.filter((d) => d.prerequisiteCourseId === c.id);
-                        const { lec, lab, total } = parseLecLab(c);
-
-                        return (
-                          <tr key={c.id} className="hover:bg-slate-50/70 transition-colors">
+                            return (
+                              <tr key={c.id} className="hover:bg-slate-50/70 transition-colors">
+                                <td className="px-4 py-3">
+                                  <span className="font-black text-blue-900 text-sm">{c.code}</span>
+                                  <span className="text-[11px] text-slate-400 block font-medium">
+                                    {[c.yearLevel, c.semester].filter(Boolean).join(" • ")}
+                                  </span>
+                                </td>
+                                <td className="px-4 py-3 font-semibold text-slate-800">{c.title}</td>
+                                <td className="px-4 py-3">
+                                  <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-800 text-xs font-bold">
+                                    <span>{total} Units</span>
+                                    <span className="text-slate-400">•</span>
+                                    <span className="text-[11px] text-slate-600">
+                                      {lab > 0 ? `${lec} Lec / ${lab} Lab` : `${lec} Lec / 0 Lab`}
+                                    </span>
+                                  </div>
+                                </td>
+                                <td className="px-4 py-3">
+                                  {prereq || c.prerequisiteText ? (
+                                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-black bg-amber-100 text-amber-900 border border-amber-300">
+                                      <span>Prereq: {c.prerequisiteText || prereq?.code}</span>
+                                    </span>
+                                  ) : (
+                                    <span className="text-xs text-slate-400 italic">None (Entry Level)</span>
+                                  )}
+                                </td>
+                                <td className="px-4 py-3">
+                                  {dependents.length > 0 ? (
+                                    <div className="flex flex-wrap gap-1">
+                                      {dependents.map((dep) => (
+                                        <span
+                                          key={dep.id}
+                                          className="px-2 py-0.5 bg-blue-50 text-blue-800 rounded border border-blue-200 text-[11px] font-bold"
+                                        >
+                                          {dep.code}
+                                        </span>
+                                      ))}
+                                    </div>
+                                  ) : (
+                                    <span className="text-xs text-slate-400">Terminal Subject</span>
+                                  )}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                        <tfoot className="bg-slate-50 border-t-2 border-slate-200 font-bold text-xs text-slate-800">
+                          <tr>
+                            <td colSpan={2} className="px-4 py-3 text-right uppercase tracking-wider text-[11px] text-slate-600">
+                              Total Curriculum Credit Units:
+                            </td>
                             <td className="px-4 py-3">
-                              <span className="font-black text-blue-900 text-sm">{c.code}</span>
-                              <span className="text-[11px] text-slate-400 block font-medium">
-                                {[c.yearLevel, c.semester].filter(Boolean).join(" • ")}
+                              <span className="px-2.5 py-1 rounded-md bg-blue-900 text-white font-black text-xs">
+                                {programLecLabTotals.totalUnits} Units ({programLecLabTotals.totalLec}L / {programLecLabTotals.totalLab}Lab)
                               </span>
                             </td>
-                            <td className="px-4 py-3 font-semibold text-slate-800">{c.title}</td>
-                            <td className="px-4 py-3">
-                              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-800 text-xs font-bold">
-                                <span>{total} Units</span>
-                                <span className="text-slate-400">•</span>
-                                <span className="text-[11px] text-slate-600">
-                                  {lab > 0 ? `${lec} Lec / ${lab} Lab` : `${lec} Lec / 0 Lab`}
-                                </span>
-                              </div>
-                            </td>
-                            <td className="px-4 py-3">
-                              {prereq || c.prerequisiteText ? (
-                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-black bg-amber-100 text-amber-900 border border-amber-300">
-                                  <span>Prereq: {c.prerequisiteText || prereq?.code}</span>
-                                </span>
-                              ) : (
-                                <span className="text-xs text-slate-400 italic">None (Entry Level)</span>
-                              )}
-                            </td>
-                            <td className="px-4 py-3">
-                              {dependents.length > 0 ? (
-                                <div className="flex flex-wrap gap-1">
-                                  {dependents.map((dep) => (
-                                    <span
-                                      key={dep.id}
-                                      className="px-2 py-0.5 bg-blue-50 text-blue-800 rounded border border-blue-200 text-[11px] font-bold"
-                                    >
-                                      {dep.code}
-                                    </span>
-                                  ))}
-                                </div>
-                              ) : (
-                                <span className="text-xs text-slate-400">Terminal Subject</span>
-                              )}
+                            <td colSpan={2} className="px-4 py-3 text-slate-500 font-normal italic">
+                              Official PalSU Board of Regents Resolution No. 62, s. 2019
                             </td>
                           </tr>
-                        );
-                      })}
-                    </tbody>
-                    <tfoot className="bg-slate-50 border-t-2 border-slate-200 font-bold text-xs text-slate-800">
-                      <tr>
-                        <td colSpan={2} className="px-4 py-3 text-right uppercase tracking-wider text-[11px] text-slate-600">
-                          Total Curriculum Credit Units:
-                        </td>
-                        <td className="px-4 py-3">
-                          <span className="px-2.5 py-1 rounded-md bg-blue-900 text-white font-black text-xs">
-                            {programLecLabTotals.totalUnits} Units ({programLecLabTotals.totalLec}L / {programLecLabTotals.totalLab}Lab)
-                          </span>
-                        </td>
-                        <td colSpan={2} className="px-4 py-3 text-slate-500 font-normal italic">
-                          Official PalSU Board of Regents Resolution No. 62, s. 2019
-                        </td>
-                      </tr>
-                    </tfoot>
-                  </table>
+                        </tfoot>
+                      </table>
+                    </div>
+                  </div>
                 </div>
+              )}
+            </>
+          ) : (
+            /* Empty State when no program is selected */
+            <div className="p-12 text-center rounded-2xl border-2 border-dashed border-slate-300 bg-white space-y-3">
+              <div className="w-14 h-14 rounded-2xl bg-blue-50 text-blue-900 flex items-center justify-center mx-auto">
+                <BookOpen className="w-7 h-7" />
+              </div>
+              <div className="space-y-1">
+                <h3 className="font-extrabold text-base text-slate-900">
+                  No Degree Program Selected
+                </h3>
+                <p className="text-xs text-slate-500 max-w-md mx-auto">
+                  Please select one of the 5 official PalSU curricula from the dropdown above (e.g. BSBA-BE, BSBA-FM, BSBA-HRM, BSBA-MM, or BSPetE) to display its curriculum subjects, prerequisite chains, and course breakdown.
+                </p>
               </div>
             </div>
           )}
