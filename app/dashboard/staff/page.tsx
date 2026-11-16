@@ -28,6 +28,8 @@ import {
   Search,
   Filter,
   Eye,
+  Upload,
+  Download,
   ShieldCheck,
   RefreshCw,
   LayoutDashboard,
@@ -308,6 +310,55 @@ export default function StaffDashboardPage() {
     } catch (err: any) {
       setFeedback({ type: "error", msg: err.message });
     }
+  };
+
+  // Upload or replace candidate document scan
+  const handleUploadRequirement = async (documentType: string, file: File) => {
+    if (!selectedStudentId) {
+      alert("Please select a candidate first.");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = async () => {
+      const fileUrl = (reader.result as string) || `/uploads/${selectedStudentId}/${documentType.toLowerCase()}.pdf`;
+      try {
+        const res = await fetch("/api/requirements", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            studentId: selectedStudentId,
+            documentType,
+            documentName: file.name,
+            fileUrl,
+          }),
+        });
+        const data = await res.json();
+        if (res.ok && data.requirement) {
+          setRequirements((prev) => {
+            const idx = prev.findIndex(
+              (r) =>
+                r.id === data.requirement.id ||
+                (r.studentId === selectedStudentId && r.documentType === documentType)
+            );
+            if (idx >= 0) {
+              const copy = [...prev];
+              copy[idx] = data.requirement;
+              return copy;
+            }
+            return [...prev, data.requirement];
+          });
+          setFeedback({
+            type: "success",
+            msg: `Successfully uploaded ${file.name} for ${selectedStudent?.name || "candidate"}.`,
+          });
+        } else {
+          setFeedback({ type: "error", msg: data.error || "Failed to upload document" });
+        }
+      } catch (err: any) {
+        setFeedback({ type: "error", msg: err.message });
+      }
+    };
+    reader.readAsDataURL(file);
   };
 
   // COR Payment Encoder Handler
@@ -1515,12 +1566,29 @@ export default function StaffDashboardPage() {
                               setPreviewReq(req);
                               setPreviewReqDef(item);
                             }}
-                            className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 text-xs font-semibold flex items-center gap-1 transition-colors shadow-xs"
-                            title="Preview document modal with authentication seal"
+                            className="px-3 py-1.5 rounded-lg border border-blue-300 bg-blue-50 hover:bg-blue-100 text-blue-900 text-xs font-bold flex items-center gap-1.5 transition-colors shadow-xs"
+                            title="Open document viewer to check and authenticate file"
                           >
                             <Eye className="w-3.5 h-3.5 text-blue-700" />
-                            <span>Preview</span>
+                            <span>View / Check File</span>
                           </button>
+
+                          <label
+                            className="cursor-pointer px-2.5 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-medium flex items-center gap-1 transition-colors"
+                            title="Upload new scan or replace existing document"
+                          >
+                            <Upload className="w-3 h-3 text-slate-500" />
+                            <span className="hidden sm:inline">Replace</span>
+                            <input
+                              type="file"
+                              accept=".pdf,image/png,image/jpeg,image/jpg,image/webp"
+                              className="hidden"
+                              onChange={(e) => {
+                                const file = e.target.files?.[0];
+                                if (file) handleUploadRequirement(item.type, file);
+                              }}
+                            />
+                          </label>
 
                           <button
                             onClick={() => {
@@ -1551,7 +1619,22 @@ export default function StaffDashboardPage() {
                           </button>
                         </>
                       ) : (
-                        <span className="text-xs text-slate-400 italic">Not yet uploaded</span>
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs text-slate-400 italic">No file uploaded</span>
+                          <label className="cursor-pointer px-3 py-1.5 rounded-lg bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold flex items-center gap-1.5 shadow-2xs transition-all">
+                            <Upload className="w-3.5 h-3.5 text-amber-300" />
+                            <span>Upload Scan</span>
+                            <input
+                              type="file"
+                              accept=".pdf,image/png,image/jpeg,image/jpg,image/webp"
+                              className="hidden"
+                              onChange={(e) => {
+                                const file = e.target.files?.[0];
+                                if (file) handleUploadRequirement(item.type, file);
+                              }}
+                            />
+                          </label>
+                        </div>
                       )}
                     </div>
                   </div>
@@ -1992,6 +2075,7 @@ export default function StaffDashboardPage() {
         requirementDef={previewReqDef}
         student={selectedStudent || null}
         onUpdateStatus={handleUpdateReqStatus}
+        onUploadFile={handleUploadRequirement}
       />
 
       {/* Printable Candidate Admission Endorsement Slip Modal */}
