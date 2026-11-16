@@ -237,12 +237,12 @@ export default function TeacherDashboardPage() {
       if (pData.programs) setPrograms(pData.programs);
       if (sData.schedules) {
         setSchedules(sData.schedules);
-        // Default select teacher's first assigned schedule or first available
+        // Default select teacher's first assigned schedule
         const teacherSched = sData.schedules.find(
           (s: Schedule) => s.teacherId === uData.user?.id
         );
         if (teacherSched) setSelectedScheduleId(teacherSched.id);
-        else if (sData.schedules[0]) setSelectedScheduleId(sData.schedules[0].id);
+        else setSelectedScheduleId("");
       }
       if (bData.blocks) setBlocks(bData.blocks);
       if (ssData.enrollments) {
@@ -569,10 +569,22 @@ export default function TeacherDashboardPage() {
     });
   }, [openBiddingSchedules, biddingDayFilter, biddingBlockFilter, biddingSearch]);
 
+  // Active schedule restricted strictly to classes assigned to this faculty member
   const activeSchedule = useMemo(
-    () => schedules.find((s) => s.id === selectedScheduleId) || schedules[0],
-    [schedules, selectedScheduleId]
+    () => myAssignedSchedules.find((s) => s.id === selectedScheduleId) || myAssignedSchedules[0] || null,
+    [myAssignedSchedules, selectedScheduleId]
   );
+
+  // Automatically keep selectedScheduleId pointing to an assigned class
+  useEffect(() => {
+    if (myAssignedSchedules.length > 0) {
+      if (!selectedScheduleId || !myAssignedSchedules.some((s) => s.id === selectedScheduleId)) {
+        setSelectedScheduleId(myAssignedSchedules[0].id);
+      }
+    } else if (selectedScheduleId) {
+      setSelectedScheduleId("");
+    }
+  }, [myAssignedSchedules, selectedScheduleId]);
 
   // All enrolled students across my assigned classes
   const myAssignedScheduleIds = useMemo(
@@ -2409,13 +2421,18 @@ export default function TeacherDashboardPage() {
                 <select
                   value={selectedScheduleId}
                   onChange={(e) => setSelectedScheduleId(e.target.value)}
-                  className="px-3 py-2 rounded-lg border border-slate-300 font-bold text-sm text-slate-900 bg-white min-w-72 focus:ring-2 focus:ring-blue-500"
+                  disabled={myAssignedSchedules.length === 0}
+                  className="px-3 py-2 rounded-lg border border-slate-300 font-bold text-sm text-slate-900 bg-white min-w-72 focus:ring-2 focus:ring-blue-500 disabled:bg-slate-100 disabled:text-slate-400"
                 >
-                  {schedules.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.course?.code} ({s.section || "Section A"}) — {s.dayOfWeek} ({s.startTime}–{s.endTime}) {s.teacherId === currentUser?.id ? "⭐ (Your Class)" : ""}
-                    </option>
-                  ))}
+                  {myAssignedSchedules.length === 0 ? (
+                    <option value="">No Classes Assigned</option>
+                  ) : (
+                    myAssignedSchedules.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.course?.code} ({s.section || "Section A"}) — {s.dayOfWeek} ({s.startTime}–{s.endTime})
+                      </option>
+                    ))
+                  )}
                 </select>
 
                 {activeSchedule && (
@@ -2514,7 +2531,27 @@ export default function TeacherDashboardPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {filteredRoster.length === 0 ? (
+                {myAssignedSchedules.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="px-4 py-12 text-center">
+                      <div className="max-w-md mx-auto space-y-2">
+                        <p className="text-sm font-bold text-slate-700">
+                          You are not assigned to any class schedules yet.
+                        </p>
+                        <p className="text-xs text-slate-500">
+                          Please bid on open class slots under Faculty Schedule Bidding to get assigned.
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab("schedules")}
+                          className="mt-2 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-blue-900 hover:bg-blue-800 text-white font-bold text-xs"
+                        >
+                          Go to Schedule Bidding
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ) : filteredRoster.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="px-4 py-8 text-center text-xs text-slate-400 italic">
                       No candidates found matching the selected filters for this class schedule.
@@ -2639,13 +2676,18 @@ export default function TeacherDashboardPage() {
                 <select
                   value={selectedScheduleId}
                   onChange={(e) => setSelectedScheduleId(e.target.value)}
-                  className="px-3 py-2 rounded-lg border border-slate-300 font-bold text-sm text-slate-900 bg-white min-w-72 focus:ring-2 focus:ring-blue-500"
+                  disabled={myAssignedSchedules.length === 0}
+                  className="px-3 py-2 rounded-lg border border-slate-300 font-bold text-sm text-slate-900 bg-white min-w-72 focus:ring-2 focus:ring-blue-500 disabled:bg-slate-100 disabled:text-slate-400"
                 >
-                  {schedules.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.course?.code} ({s.section || "Section A"}) — {s.dayOfWeek} ({s.startTime}–{s.endTime}) {s.teacherId === currentUser?.id ? "⭐ (Your Class)" : ""}
-                    </option>
-                  ))}
+                  {myAssignedSchedules.length === 0 ? (
+                    <option value="">No Classes Assigned</option>
+                  ) : (
+                    myAssignedSchedules.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.course?.code} ({s.section || "Section A"}) — {s.dayOfWeek} ({s.startTime}–{s.endTime})
+                      </option>
+                    ))
+                  )}
                 </select>
 
                 {activeSchedule && (
@@ -2763,7 +2805,27 @@ export default function TeacherDashboardPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {filteredGradeRoster.length === 0 ? (
+                {myAssignedSchedules.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="px-4 py-12 text-center">
+                      <div className="max-w-md mx-auto space-y-2">
+                        <p className="text-sm font-bold text-slate-700">
+                          You are not assigned to any class schedules yet.
+                        </p>
+                        <p className="text-xs text-slate-500">
+                          Please bid on open class slots under Faculty Schedule Bidding to get assigned.
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab("schedules")}
+                          className="mt-2 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-blue-900 hover:bg-blue-800 text-white font-bold text-xs"
+                        >
+                          Go to Schedule Bidding
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ) : filteredGradeRoster.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="px-4 py-8 text-center text-xs text-slate-400 italic">
                       No student records found matching the current grade filter.

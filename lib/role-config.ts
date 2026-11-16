@@ -47,3 +47,4 @@ export const ROLE_CONFIGS: Record<
     icon: UserCheck,
   },
 };
+
