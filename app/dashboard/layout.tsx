@@ -27,25 +27,6 @@ export default function DashboardLayout({
       .finally(() => setLoading(false));
   }, []);
 
-  const handleUserSwitch = (newUser: User) => {
-    setCurrentUser(newUser);
-    const roleMap: Record<string, string> = {
-      SYSTEM_ADMIN: "/dashboard/admin",
-      ETEEAP_DIRECTOR: "/dashboard/director",
-      OFFICE_STAFF: "/dashboard/staff",
-      TEACHER: "/dashboard/teacher",
-      STUDENT: "/dashboard/student",
-    };
-    const targetPath = roleMap[newUser.role] || "/dashboard/student";
-    if (typeof window !== "undefined") {
-      if (window.location.pathname === targetPath) {
-        window.location.reload();
-      } else {
-        window.location.href = targetPath;
-      }
-    }
-  };
-
   if (loading) {
     return (
       <div className="flex h-screen w-full items-center justify-center bg-slate-50">
@@ -68,7 +49,6 @@ export default function DashboardLayout({
       <div className="relative z-10">
         <Navbar
           currentUser={currentUser}
-          onUserSwitch={handleUserSwitch}
           onToggleSidebar={() => setSidebarOpen(!sidebarOpen)}
         />
 

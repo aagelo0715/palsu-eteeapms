@@ -4,7 +4,7 @@ import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { User, Role } from "@/lib/types";
-import { ROLE_CONFIGS } from "./PersonaSwitcher";
+import { ROLE_CONFIGS } from "@/lib/role-config";
 import {
   LayoutDashboard,
   Users,

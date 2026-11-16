@@ -292,28 +292,6 @@ export default function TeacherDashboardPage() {
     setRefreshingQueue(false);
   };
 
-  // Instant 1-click evaluator persona switch right on the Faculty Assessor Workstation
-  const handleSwitchEvaluatorPersona = async (teacherId: string) => {
-    setRefreshingQueue(true);
-    try {
-      const res = await fetch("/api/auth/session", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId: teacherId }),
-      });
-      const data = await res.json();
-      if (data.user) {
-        setCurrentUser(data.user);
-        setSelectedAssessorScope("MY_ASSIGNED");
-        await fetchData();
-      }
-    } catch (e) {
-      console.error(e);
-    } finally {
-      setRefreshingQueue(false);
-    }
-  };
-
   // 1. Claim Open Schedule Slot (Bidding) with Timeslot Conflict Check
   const handleClaimSchedule = async (scheduleId: string) => {
     if (!currentUser) return;
@@ -1574,25 +1552,6 @@ export default function TeacherDashboardPage() {
                   <span>All Candidates ({allDepartmentAssessmentCandidates.length})</span>
                 </button>
               </div>
-
-              {/* Quick switch active evaluator persona button */}
-              {teachers.some((t) => t.id !== currentUser?.id) && (
-                <div className="flex items-center gap-1.5 text-slate-500 text-[11px]">
-                  <span>Switch Evaluator:</span>
-                  {teachers
-                    .filter((t) => t.id !== currentUser?.id)
-                    .map((otherTeacher) => (
-                      <button
-                        key={otherTeacher.id}
-                        type="button"
-                        onClick={() => handleSwitchEvaluatorPersona(otherTeacher.id)}
-                        className="font-bold text-blue-900 hover:underline px-2 py-0.5 rounded bg-blue-50 border border-blue-200 text-[11px]"
-                      >
-                        Login as {otherTeacher.name.split(" ")[0]} {otherTeacher.name.split(" ").slice(-1)[0]}
-                      </button>
-                    ))}
-                </div>
-              )}
             </div>
           </div>
 
@@ -1619,7 +1578,7 @@ export default function TeacherDashboardPage() {
                     <span>Candidate Allocations Detected in Other Evaluator Queues:</span>
                   </div>
                   <p className="text-[11px] text-amber-800 leading-relaxed">
-                    There are {candidatesAssignedToOthers.length} candidate(s) currently assigned to other faculty evaluators. If the Director assigned a candidate to another assessor (e.g., Dr. Teresa L. Aquino, CPA), you can view their queue or switch active evaluator profile below:
+                    There are {candidatesAssignedToOthers.length} candidate(s) currently assigned to other faculty evaluators. If the Director assigned a candidate to another assessor (e.g., Dr. Teresa L. Aquino, CPA), you can view their queue below:
                   </p>
                   <div className="flex flex-wrap items-center gap-2 pt-1">
                     {teachers
@@ -1635,13 +1594,6 @@ export default function TeacherDashboardPage() {
                               className="px-3 py-1.5 rounded-lg bg-white border border-amber-300 text-amber-950 font-bold hover:bg-amber-100 text-xs shadow-2xs transition-all"
                             >
                               View {t.name}'s Queue ({count})
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleSwitchEvaluatorPersona(t.id)}
-                              className="px-2.5 py-1.5 rounded-lg bg-blue-900 text-white font-bold hover:bg-blue-800 text-xs shadow-2xs transition-all"
-                            >
-                              Switch to {t.name.split(" ")[0]}
                             </button>
                           </div>
                         );

@@ -1783,7 +1783,7 @@ export default function DirectorDashboardPage() {
               className="px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold shadow-xs transition-all inline-flex items-center gap-2"
             >
               <ExternalLink className="w-4 h-4 text-blue-700" />
-              <span>Switch to Assessor Workstation</span>
+              <span>Open Assessor Workstation</span>
             </a>
           </div>
         </div>

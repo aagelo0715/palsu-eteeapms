@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { User, Program, AcademicYear, Role, Course, Schedule, SubjectBlock } from "@/lib/types";
-import { ROLE_CONFIGS } from "@/components/PersonaSwitcher";
+import { ROLE_CONFIGS } from "@/lib/role-config";
 import {
   ShieldCheck,
   Users,
