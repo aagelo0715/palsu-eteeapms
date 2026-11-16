@@ -30,6 +30,7 @@ import {
   Eye,
   ShieldCheck,
   RefreshCw,
+  LayoutDashboard,
 } from "lucide-react";
 import PrintableSectionModal from "@/components/PrintableSectionModal";
 import PrintableApplicationModal from "@/components/PrintableApplicationModal";
@@ -58,6 +59,73 @@ export default function StaffDashboardPage() {
   const [printableSchedule, setPrintableSchedule] = useState<Schedule | null>(null);
   const [printableFormType, setPrintableFormType] = useState<"ROSTER" | "GRADES">("ROSTER");
   const [loading, setLoading] = useState(true);
+
+  // Active Workspace: 'overview' | 'applicants' | 'documents' | 'cor' | 'sections' | 'students'
+  const [activeTab, setActiveTab] = useState<
+    | "overview"
+    | "applicants"
+    | "documents"
+    | "cor"
+    | "sections"
+    | "students"
+  >("overview");
+
+  // Sync activeTab with URL hash and tab-navigation custom events
+  useEffect(() => {
+    const handleHash = () => {
+      if (typeof window !== "undefined") {
+        const hash = window.location.hash.replace("#", "");
+        const validTabs = [
+          "overview",
+          "applicants",
+          "documents",
+          "cor",
+          "sections",
+          "students",
+        ];
+        if (validTabs.includes(hash)) {
+          setActiveTab(hash as any);
+        } else if (!hash) {
+          setActiveTab("overview");
+        }
+      }
+    };
+    handleHash();
+    window.addEventListener("hashchange", handleHash);
+
+    const customNavListener = (e: any) => {
+      const targetHash = e.detail?.hash;
+      const validTabs = [
+        "overview",
+        "applicants",
+        "documents",
+        "cor",
+        "sections",
+        "students",
+      ];
+      if (targetHash && validTabs.includes(targetHash)) {
+        setActiveTab(targetHash);
+      } else {
+        setActiveTab("overview");
+      }
+    };
+    window.addEventListener("tab-navigation", customNavListener);
+
+    return () => {
+      window.removeEventListener("hashchange", handleHash);
+      window.removeEventListener("tab-navigation", customNavListener);
+    };
+  }, []);
+
+  const handleTabSwitch = (
+    tab: "overview" | "applicants" | "documents" | "cor" | "sections" | "students"
+  ) => {
+    setActiveTab(tab);
+    if (typeof window !== "undefined") {
+      window.location.hash = tab === "overview" ? "" : tab;
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
 
   // Applicants state
   const [applicants, setApplicants] = useState<User[]>([]);
@@ -542,9 +610,10 @@ export default function StaffDashboardPage() {
 
       {/* Live Notification Alert for New Applicants */}
       {pendingApplicantsCount > 0 && (
-        <a
-          href="#applicants"
-          className="cursor-pointer p-4 rounded-2xl bg-amber-50 border-2 border-amber-300 shadow-md hover:bg-amber-100/90 transition-all flex items-center justify-between group block"
+        <button
+          type="button"
+          onClick={() => handleTabSwitch("applicants")}
+          className="w-full text-left cursor-pointer p-4 rounded-2xl bg-amber-50 border-2 border-amber-300 shadow-md hover:bg-amber-100/90 transition-all flex items-center justify-between group block"
         >
           <div className="flex items-center gap-3.5">
             <div className="w-10 h-10 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center font-black animate-bounce shadow-sm shrink-0">
@@ -568,45 +637,417 @@ export default function StaffDashboardPage() {
             <span>Review Applicants</span>
             <ArrowRight className="w-4 h-4" />
           </div>
-        </a>
+        </button>
       )}
 
-      {/* Quick Navigation Anchor Bar */}
-      <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
-        <a
-          href="#applicants"
-          className="px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 shadow-xs flex items-center gap-1.5"
+      {/* Sleek Workspace Navigation Tabs */}
+      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 border-b border-slate-200">
+        <button
+          type="button"
+          onClick={() => handleTabSwitch("overview")}
+          className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all shrink-0 ${
+            activeTab === "overview"
+              ? "bg-blue-900 text-white shadow-md shadow-blue-900/20"
+              : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
+          }`}
         >
-          <Users className="w-3.5 h-3.5 text-emerald-600" />
-          <span>Intake Queue ({applicants.length})</span>
-        </a>
-        <a
-          href="#documents"
-          className="px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 shadow-xs flex items-center gap-1.5"
+          <LayoutDashboard className="w-4 h-4 text-amber-400" />
+          <span>Dashboard Overview</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => handleTabSwitch("applicants")}
+          className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all shrink-0 ${
+            activeTab === "applicants"
+              ? "bg-blue-900 text-white shadow-md shadow-blue-900/20"
+              : pendingApplicantsCount > 0
+              ? "text-amber-900 bg-amber-50 border border-amber-300 hover:bg-amber-100 font-extrabold"
+              : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
+          }`}
         >
-          <FileCheck className="w-3.5 h-3.5 text-blue-600" />
-          <span>10-Point CHED Checklist</span>
-        </a>
-        <a
-          href="#cor"
-          className="px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 shadow-xs flex items-center gap-1.5"
+          <UserPlus className="w-4 h-4 text-emerald-500" />
+          <span>New Applicants</span>
+          {pendingApplicantsCount > 0 ? (
+            <span className="px-1.5 py-0.5 rounded-full text-[10px] font-black bg-amber-500 text-slate-950 animate-pulse">
+              {pendingApplicantsCount}
+            </span>
+          ) : (
+            <span className="px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-600">
+              {applicants.length}
+            </span>
+          )}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => handleTabSwitch("documents")}
+          className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all shrink-0 ${
+            activeTab === "documents"
+              ? "bg-blue-900 text-white shadow-md shadow-blue-900/20"
+              : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
+          }`}
         >
-          <CreditCard className="w-3.5 h-3.5 text-purple-600" />
-          <span>COR Payment Encoder</span>
-        </a>
-        <a
-          href="#sections"
-          className="px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 shadow-xs flex items-center gap-1.5"
+          <FileCheck className="w-4 h-4 text-blue-500" />
+          <span>10-Point Checklist</span>
+          <span className="px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-blue-100 text-blue-900 border border-blue-200">
+            CHED
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => handleTabSwitch("cor")}
+          className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all shrink-0 ${
+            activeTab === "cor"
+              ? "bg-blue-900 text-white shadow-md shadow-blue-900/20"
+              : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
+          }`}
         >
-          <Building className="w-3.5 h-3.5 text-amber-600" />
+          <CreditCard className="w-4 h-4 text-purple-500" />
+          <span>COR Payment &amp; Enrollment</span>
+          <span className="px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-purple-100 text-purple-900 border border-purple-200">
+            Encoder
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => handleTabSwitch("sections")}
+          className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all shrink-0 ${
+            activeTab === "sections"
+              ? "bg-blue-900 text-white shadow-md shadow-blue-900/20"
+              : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
+          }`}
+        >
+          <Building className="w-4 h-4 text-amber-500" />
           <span>Class Sections &amp; Rosters</span>
-        </a>
+          <span className="px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-900 border border-amber-200">
+            Rosters
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => handleTabSwitch("students")}
+          className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all shrink-0 ${
+            activeTab === "students"
+              ? "bg-blue-900 text-white shadow-md shadow-blue-900/20"
+              : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
+          }`}
+        >
+          <Users className="w-4 h-4 text-slate-500" />
+          <span>Master Student Directory</span>
+          <span className="px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-600">
+            {students.length}
+          </span>
+        </button>
       </div>
+
+      {/* =========================================================================
+          TAB 1: OFFICE STAFF DASHBOARD OVERVIEW WORKSPACE
+         ========================================================================= */}
+      {activeTab === "overview" && (
+        <div className="space-y-6">
+          {/* Header Stats Bar */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm flex items-center gap-3">
+              <div className="w-11 h-11 rounded-xl bg-blue-100 text-blue-900 flex items-center justify-center font-bold shrink-0">
+                <Users className="w-5 h-5 text-blue-800" />
+              </div>
+              <div>
+                <span className="text-[11px] text-slate-500 font-bold uppercase tracking-wider block">Intake Queue</span>
+                <div className="flex items-baseline gap-2">
+                  <span className="text-2xl font-black text-slate-900">{applicants.length}</span>
+                  <span className="text-xs text-slate-500 font-semibold">Total Applicants</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-amber-50 border border-amber-300 shadow-sm flex items-center gap-3">
+              <div className="w-11 h-11 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center font-bold shrink-0">
+                <Sparkles className="w-5 h-5" />
+              </div>
+              <div>
+                <span className="text-[11px] text-amber-900 font-bold uppercase tracking-wider block">Pending Password</span>
+                <div className="flex items-baseline gap-2">
+                  <span className="text-2xl font-black text-amber-950">{pendingApplicantsCount}</span>
+                  <span className="text-xs text-amber-700 font-semibold">Requires Setup</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-300 shadow-sm flex items-center gap-3">
+              <div className="w-11 h-11 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-bold shrink-0">
+                <CheckCircle2 className="w-5 h-5" />
+              </div>
+              <div>
+                <span className="text-[11px] text-emerald-900 font-bold uppercase tracking-wider block">Officially Enrolled</span>
+                <div className="flex items-baseline gap-2">
+                  <span className="text-2xl font-black text-emerald-950">
+                    {students.filter((s) => s.enrollmentStatus === "ENROLLED").length}
+                  </span>
+                  <span className="text-xs text-emerald-700 font-semibold">With Issued COR</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-purple-50 border border-purple-300 shadow-sm flex items-center gap-3">
+              <div className="w-11 h-11 rounded-xl bg-purple-700 text-white flex items-center justify-center font-bold shrink-0">
+                <Building className="w-5 h-5" />
+              </div>
+              <div>
+                <span className="text-[11px] text-purple-900 font-bold uppercase tracking-wider block">Active Sections</span>
+                <div className="flex items-baseline gap-2">
+                  <span className="text-2xl font-black text-purple-950">{schedules.length}</span>
+                  <span className="text-xs text-purple-700 font-semibold">Class Offerings</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Quick-Access Workspaces Hub */}
+          <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
+              <div>
+                <h2 className="text-lg font-black text-slate-900 flex items-center gap-2">
+                  <LayoutDashboard className="w-5 h-5 text-blue-900" />
+                  <span>Office Staff Workspaces</span>
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Select a specialized workspace below to open it directly.
+                </p>
+              </div>
+              <span className="text-xs font-bold px-3 py-1 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
+                PalSU ETEEAP Operations
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 pt-1">
+              {/* Card 1: New Applicants */}
+              <div
+                onClick={() => handleTabSwitch("applicants")}
+                className="cursor-pointer group p-5 rounded-xl border border-slate-200 bg-slate-50/60 hover:bg-white hover:border-emerald-300 hover:shadow-md transition-all space-y-3 relative overflow-hidden"
+              >
+                <div className="flex items-center justify-between">
+                  <div className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center font-bold group-hover:scale-105 transition-transform">
+                    <UserPlus className="w-5 h-5" />
+                  </div>
+                  {pendingApplicantsCount > 0 ? (
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-500 text-slate-950 animate-pulse">
+                      {pendingApplicantsCount} Pending
+                    </span>
+                  ) : (
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 text-slate-700">
+                      {applicants.length} Total
+                    </span>
+                  )}
+                </div>
+                <div>
+                  <h3 className="font-black text-slate-900 text-sm group-hover:text-emerald-700 transition-colors">
+                    New Applicants Intake Queue
+                  </h3>
+                  <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                    Review candidate submissions, set institutional portal credentials, and schedule initial interviews.
+                  </p>
+                </div>
+                <div className="pt-2 border-t border-slate-200/60 flex items-center justify-between text-xs font-bold text-emerald-800">
+                  <span>Open Intake Queue</span>
+                  <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
+                </div>
+              </div>
+
+              {/* Card 2: 10-Point Checklist */}
+              <div
+                onClick={() => handleTabSwitch("documents")}
+                className="cursor-pointer group p-5 rounded-xl border border-slate-200 bg-slate-50/60 hover:bg-white hover:border-blue-300 hover:shadow-md transition-all space-y-3 relative overflow-hidden"
+              >
+                <div className="flex items-center justify-between">
+                  <div className="w-10 h-10 rounded-xl bg-blue-100 text-blue-800 flex items-center justify-center font-bold group-hover:scale-105 transition-transform">
+                    <FileCheck className="w-5 h-5" />
+                  </div>
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-900 border border-blue-200">
+                    CHED 10-Point
+                  </span>
+                </div>
+                <div>
+                  <h3 className="font-black text-slate-900 text-sm group-hover:text-blue-800 transition-colors">
+                    10-Point Checklist Verification
+                  </h3>
+                  <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                    Inspect, authenticate, and approve required documents including TOR, Employment Certificates, and CV.
+                  </p>
+                </div>
+                <div className="pt-2 border-t border-slate-200/60 flex items-center justify-between text-xs font-bold text-blue-900">
+                  <span>Open Document Checklist</span>
+                  <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
+                </div>
+              </div>
+
+              {/* Card 3: COR Payment */}
+              <div
+                onClick={() => handleTabSwitch("cor")}
+                className="cursor-pointer group p-5 rounded-xl border border-slate-200 bg-slate-50/60 hover:bg-white hover:border-purple-300 hover:shadow-md transition-all space-y-3 relative overflow-hidden"
+              >
+                <div className="flex items-center justify-between">
+                  <div className="w-10 h-10 rounded-xl bg-purple-100 text-purple-800 flex items-center justify-center font-bold group-hover:scale-105 transition-transform">
+                    <CreditCard className="w-5 h-5" />
+                  </div>
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 text-purple-900 border border-purple-200">
+                    Encoder
+                  </span>
+                </div>
+                <div>
+                  <h3 className="font-black text-slate-900 text-sm group-hover:text-purple-800 transition-colors">
+                    COR Payment &amp; Enrollment
+                  </h3>
+                  <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                    Encode official cashier receipt numbers (OR), set paid amounts, and officially enroll verified candidates.
+                  </p>
+                </div>
+                <div className="pt-2 border-t border-slate-200/60 flex items-center justify-between text-xs font-bold text-purple-900">
+                  <span>Open COR Encoder</span>
+                  <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
+                </div>
+              </div>
+
+              {/* Card 4: Class Sections */}
+              <div
+                onClick={() => handleTabSwitch("sections")}
+                className="cursor-pointer group p-5 rounded-xl border border-slate-200 bg-slate-50/60 hover:bg-white hover:border-amber-300 hover:shadow-md transition-all space-y-3 relative overflow-hidden"
+              >
+                <div className="flex items-center justify-between">
+                  <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center font-bold group-hover:scale-105 transition-transform">
+                    <Building className="w-5 h-5" />
+                  </div>
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-200">
+                    {schedules.length} Sections
+                  </span>
+                </div>
+                <div>
+                  <h3 className="font-black text-slate-900 text-sm group-hover:text-amber-800 transition-colors">
+                    Class Sections &amp; Rosters
+                  </h3>
+                  <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                    Inspect class capacities, faculty assignments, admitted candidates, and print official class rosters.
+                  </p>
+                </div>
+                <div className="pt-2 border-t border-slate-200/60 flex items-center justify-between text-xs font-bold text-amber-900">
+                  <span>Open Class Sections</span>
+                  <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
+                </div>
+              </div>
+
+              {/* Card 5: Master Directory */}
+              <div
+                onClick={() => handleTabSwitch("students")}
+                className="cursor-pointer group p-5 rounded-xl border border-slate-200 bg-slate-50/60 hover:bg-white hover:border-slate-400 hover:shadow-md transition-all space-y-3 relative overflow-hidden"
+              >
+                <div className="flex items-center justify-between">
+                  <div className="w-10 h-10 rounded-xl bg-slate-200 text-slate-800 flex items-center justify-center font-bold group-hover:scale-105 transition-transform">
+                    <Users className="w-5 h-5" />
+                  </div>
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200">
+                    {students.length} Records
+                  </span>
+                </div>
+                <div>
+                  <h3 className="font-black text-slate-900 text-sm group-hover:text-slate-900 transition-colors">
+                    Master Student Directory
+                  </h3>
+                  <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                    Browse all ETEEAP students across all 5 programs, inspect permanent student IDs, and access records.
+                  </p>
+                </div>
+                <div className="pt-2 border-t border-slate-200/60 flex items-center justify-between text-xs font-bold text-slate-800">
+                  <span>Open Directory</span>
+                  <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Recent Applicants Quick Table on Overview */}
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div className="p-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
+              <div>
+                <h3 className="font-black text-sm text-slate-900">
+                  Recent Applicant Submissions
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Latest online applications submitted through the PalSU ETEEAP portal.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => handleTabSwitch("applicants")}
+                className="text-xs font-bold text-blue-900 hover:underline flex items-center gap-1"
+              >
+                <span>View Full Intake Queue ({applicants.length})</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 text-[11px] font-bold text-slate-500 uppercase tracking-wider border-b border-slate-200">
+                  <tr>
+                    <th className="px-4 py-3">Applicant Name</th>
+                    <th className="px-4 py-3">Degree Program</th>
+                    <th className="px-4 py-3">Contact Email</th>
+                    <th className="px-4 py-3">Application Status</th>
+                    <th className="px-4 py-3 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {applicants.slice(0, 5).map((app) => (
+                    <tr key={app.id} className="hover:bg-slate-50/70 transition-colors">
+                      <td className="px-4 py-3 font-bold text-slate-900">
+                        {app.name}
+                      </td>
+                      <td className="px-4 py-3">
+                        <span className="font-semibold text-slate-700">
+                          {programs.find((p) => p.id === app.programId)?.code || "ETEEAP"}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 text-slate-600">
+                        {app.applicantEmail || app.email}
+                      </td>
+                      <td className="px-4 py-3">
+                        {app.passwordSet ? (
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800 border border-emerald-200">
+                            Active Account
+                          </span>
+                        ) : (
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-800 border border-amber-300">
+                            Pending Password
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            handleTabSwitch("applicants");
+                          }}
+                          className="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-900 font-bold text-[11px] border border-blue-200"
+                        >
+                          Manage
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* =========================================================================
           SECTION 1: NEW APPLICANTS MANAGEMENT DASHBOARD & INTAKE QUEUE
          ========================================================================= */}
-      <section id="applicants" className="space-y-4 scroll-mt-20">
+      {activeTab === "applicants" && (
+        <section id="applicants" className="space-y-4 scroll-mt-20">
         {/* Header Stats Bar */}
         <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
           <div className="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm flex items-center gap-3">
@@ -855,11 +1296,13 @@ export default function StaffDashboardPage() {
           </div>
         </div>
       </section>
+      )}
 
       {/* =========================================================================
           SECTION 2: 10-POINT CHED REGULATORY APPLICATION CHECKLIST
          ========================================================================= */}
-      <section id="documents" className="space-y-4 scroll-mt-20">
+      {activeTab === "documents" && (
+        <section id="documents" className="space-y-4 scroll-mt-20">
         {/* Candidate Selector Card */}
         <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
@@ -1160,11 +1603,13 @@ export default function StaffDashboardPage() {
           </div>
         </div>
       </section>
+      )}
 
       {/* =========================================================================
           SECTION 3: CERTIFICATE OF REGISTRATION (COR) PAYMENT ENCODER
          ========================================================================= */}
-      <section id="cor" className="space-y-4 scroll-mt-20">
+      {activeTab === "cor" && (
+        <section id="cor" className="space-y-4 scroll-mt-20">
         <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
             <div>
@@ -1345,11 +1790,13 @@ export default function StaffDashboardPage() {
           </form>
         </div>
       </section>
+      )}
 
       {/* =========================================================================
           SECTION 4: CLASS SECTIONS & OFFICIAL ROSTERS
          ========================================================================= */}
-      <section id="sections" className="space-y-4 scroll-mt-20">
+      {activeTab === "sections" && (
+        <section id="sections" className="space-y-4 scroll-mt-20">
         <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
           <div className="p-5 border-b border-slate-200 bg-slate-50/70 flex flex-col md:flex-row md:items-center justify-between gap-2">
             <div>
@@ -1444,11 +1891,13 @@ export default function StaffDashboardPage() {
           </div>
         </div>
       </section>
+      )}
 
       {/* =========================================================================
           SECTION 5: MASTER STUDENT ROSTER DIRECTORY
          ========================================================================= */}
-      <section id="students" className="space-y-4 scroll-mt-20">
+      {activeTab === "students" && (
+        <section id="students" className="space-y-4 scroll-mt-20">
         <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
           <div className="p-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
             <div>
@@ -1509,13 +1958,14 @@ export default function StaffDashboardPage() {
                     </td>
                     <td className="px-4 py-3 text-right">
                       <button
+                        type="button"
                         onClick={() => {
                           setSelectedStudentId(st.id);
-                          window.scrollTo({ top: 300, behavior: "smooth" });
+                          handleTabSwitch("documents");
                         }}
                         className="px-3 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold"
                       >
-                        Select Dossier
+                        Inspect Dossier
                       </button>
                     </td>
                   </tr>
@@ -1525,6 +1975,7 @@ export default function StaffDashboardPage() {
           </div>
         </div>
       </section>
+      )}
 
       {/* =========================================================================
           MODALS
