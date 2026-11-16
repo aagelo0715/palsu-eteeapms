@@ -224,12 +224,12 @@ Visit [http://localhost:3000](http://localhost:3000) in your browser. You can lo
 
 | Role | Name | Email | Password | Access Dashboard |
 | :--- | :--- | :--- | :--- | :--- |
-| **System Administrator** | Engr. Juan Dela Cruz, PECE | `admin@palsu.edu.ph` | Any password / 1-click | `/dashboard/admin` |
-| **ETEEAP Director** | Dr. Eduardo Santos, PhD | `director@palsu.edu.ph` | Any password / 1-click | `/dashboard/director` |
-| **Admissions Secretariat (Staff)** | Ms. Maria Clara Santos | `staff@palsu.edu.ph` | Any password / 1-click | `/dashboard/staff` |
-| **Faculty Assessor (Business)** | Prof. Roberto Cruz, MBA | `teacher@palsu.edu.ph` | Any password / 1-click | `/dashboard/teacher` |
-| **Faculty Assessor (Accountancy)**| Dr. Teresa Aquino, CPA | `teresa.aquino@palsu.edu.ph` | Any password / 1-click | `/dashboard/teacher` |
-| **ETEEAP Candidate (Student)** | Juanito Perez | `student@palsu.edu.ph` | Any password / 1-click | `/dashboard/student` |
+| **System Administrator** | Engr. Juan Dela Cruz, PECE | `admin@psu.palawan.edu.ph` | Any password / 1-click | `/dashboard/admin` |
+| **ETEEAP Director** | Dr. Eduardo Santos, PhD | `director@psu.palawan.edu.ph` | Any password / 1-click | `/dashboard/director` |
+| **Admissions Secretariat (Staff)** | Ms. Maria Clara Santos | `staff@psu.palawan.edu.ph` | Any password / 1-click | `/dashboard/staff` |
+| **Faculty Assessor (Business)** | Prof. Roberto Cruz, MBA | `teacher@psu.palawan.edu.ph` | Any password / 1-click | `/dashboard/teacher` |
+| **Faculty Assessor (Accountancy)**| Dr. Teresa Aquino, CPA | `teresa.aquino@psu.palawan.edu.ph` | Any password / 1-click | `/dashboard/teacher` |
+| **ETEEAP Candidate (Student)** | Juanito Perez | `student@psu.palawan.edu.ph` | Any password / 1-click | `/dashboard/student` |
 
 ---
 

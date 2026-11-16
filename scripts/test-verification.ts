@@ -180,7 +180,7 @@ function runVerification() {
     const mockStudent: User = {
       id: `usr_test_${prog.id}`,
       name: `Test Candidate (${prog.code})`,
-      email: `test.${prog.code.toLowerCase()}@palsu.edu.ph`,
+      email: `test.${prog.code.toLowerCase()}@psu.palawan.edu.ph`,
       role: "STUDENT",
       programId: prog.id,
     };

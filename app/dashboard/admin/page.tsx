@@ -49,7 +49,7 @@ const INITIAL_AUDIT_LOGS: AuditLogEntry[] = [
   {
     id: "log-1",
     timestamp: new Date(Date.now() - 1000 * 60 * 8).toISOString(),
-    actor: "Admin (admin@palsu.edu.ph)",
+    actor: "Admin (admin@psu.palawan.edu.ph)",
     category: "SYSTEM",
     action: "HEALTH_CHECK_PING",
     details: "PalSU In-Memory Database and Subsystems verified healthy (12ms latency).",
@@ -85,7 +85,7 @@ const INITIAL_AUDIT_LOGS: AuditLogEntry[] = [
   {
     id: "log-5",
     timestamp: new Date(Date.now() - 1000 * 60 * 180).toISOString(),
-    actor: "Admin (admin@palsu.edu.ph)",
+    actor: "Admin (admin@psu.palawan.edu.ph)",
     category: "USER",
     action: "USER_ROLE_ASSIGNMENT",
     details: "Assigned Faculty Assessor role to Engr. Marcus Brody, PECE (Petroleum Engineering).",
@@ -213,7 +213,7 @@ export default function AdminDashboardPage() {
       const newLog: AuditLogEntry = {
         id: `log-${Date.now()}`,
         timestamp: new Date().toISOString(),
-        actor: "Admin (admin@palsu.edu.ph)",
+        actor: "Admin (admin@psu.palawan.edu.ph)",
         category: "SYSTEM",
         action: "HEALTH_PING",
         details: `Subsystem ping verified: status=healthy, latency=${elapsed || 12}ms`,
@@ -272,7 +272,7 @@ export default function AdminDashboardPage() {
         const log: AuditLogEntry = {
           id: `log-${Date.now()}`,
           timestamp: new Date().toISOString(),
-          actor: "Admin (admin@palsu.edu.ph)",
+          actor: "Admin (admin@psu.palawan.edu.ph)",
           category: "USER",
           action: "USER_CREATED",
           details: `Created new institutional account for ${data.user.name} (${data.user.email}) as ${data.user.role}.`,
@@ -348,7 +348,7 @@ export default function AdminDashboardPage() {
         const log: AuditLogEntry = {
           id: `log-${Date.now()}`,
           timestamp: new Date().toISOString(),
-          actor: "Admin (admin@palsu.edu.ph)",
+          actor: "Admin (admin@psu.palawan.edu.ph)",
           category: "USER",
           action: "USER_UPDATED",
           details: `Updated details for ${data.user.name} (${data.user.email}). Role: ${data.user.role}.`,
@@ -382,7 +382,7 @@ export default function AdminDashboardPage() {
         const log: AuditLogEntry = {
           id: `log-${Date.now()}`,
           timestamp: new Date().toISOString(),
-          actor: "Admin (admin@palsu.edu.ph)",
+          actor: "Admin (admin@psu.palawan.edu.ph)",
           category: "USER",
           action: "USER_DELETED",
           details: `Deleted user account "${name}" (ID: ${id}).`,
@@ -430,7 +430,7 @@ export default function AdminDashboardPage() {
       const log: AuditLogEntry = {
         id: `log-${Date.now()}`,
         timestamp: new Date().toISOString(),
-        actor: "Admin (admin@palsu.edu.ph)",
+        actor: "Admin (admin@psu.palawan.edu.ph)",
         category: "USER",
         action: "BATCH_ROLE_SWITCH",
         details: `Batch switched ${successCount} users to role ${batchTargetRole}.`,
@@ -465,7 +465,7 @@ export default function AdminDashboardPage() {
         const log: AuditLogEntry = {
           id: `log-${Date.now()}`,
           timestamp: new Date().toISOString(),
-          actor: "Admin (admin@palsu.edu.ph)",
+          actor: "Admin (admin@psu.palawan.edu.ph)",
           category: "SYSTEM",
           action: "DATABASE_RESET_RESEED",
           details: "Master database restored to official PalSU seed configuration.",
@@ -1526,7 +1526,7 @@ export default function AdminDashboardPage() {
                 <input
                   type="email"
                   required
-                  placeholder="user@palsu.edu.ph"
+                  placeholder="user@psu.palawan.edu.ph"
                   value={newUserEmail}
                   onChange={(e) => setNewUserEmail(e.target.value)}
                   className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"

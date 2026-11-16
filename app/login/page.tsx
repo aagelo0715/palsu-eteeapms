@@ -24,7 +24,7 @@ const DEMO_ACCOUNTS = [
   {
     role: "ETEEAP_DIRECTOR",
     name: "Dr. Eleanor Vance",
-    email: "director@palsu.edu.ph",
+    email: "director@psu.palawan.edu.ph",
     title: "University ETEEAP Director",
     badge: "Director Portal",
     badgeColor: "bg-amber-100 text-amber-800 border-amber-300",
@@ -35,7 +35,7 @@ const DEMO_ACCOUNTS = [
   {
     role: "SYSTEM_ADMIN",
     name: "Engr. Marcus Brody",
-    email: "admin@palsu.edu.ph",
+    email: "admin@psu.palawan.edu.ph",
     title: "System Administrator",
     badge: "Admin Control",
     badgeColor: "bg-rose-100 text-rose-800 border-rose-300",
@@ -46,7 +46,7 @@ const DEMO_ACCOUNTS = [
   {
     role: "OFFICE_STAFF",
     name: "Maria Santos",
-    email: "staff@palsu.edu.ph",
+    email: "staff@psu.palawan.edu.ph",
     title: "Admissions Secretariat",
     badge: "Staff Verification",
     badgeColor: "bg-emerald-100 text-emerald-800 border-emerald-300",
@@ -57,7 +57,7 @@ const DEMO_ACCOUNTS = [
   {
     role: "TEACHER",
     name: "Prof. Roberto Cruz, MBA",
-    email: "teacher@palsu.edu.ph",
+    email: "teacher@psu.palawan.edu.ph",
     title: "College of Business Faculty Assessor",
     badge: "Faculty Assessor (Business)",
     badgeColor: "bg-purple-100 text-purple-800 border-purple-300",
@@ -68,7 +68,7 @@ const DEMO_ACCOUNTS = [
   {
     role: "TEACHER",
     name: "Dr. Teresa Aquino, CPA",
-    email: "teresa.aquino@palsu.edu.ph",
+    email: "teresa.aquino@psu.palawan.edu.ph",
     title: "Accountancy & Finance Faculty Assessor",
     badge: "Faculty Assessor (Accountancy)",
     badgeColor: "bg-indigo-100 text-indigo-800 border-indigo-300",
@@ -83,7 +83,7 @@ export default function LoginPage() {
   const [activeTab, setActiveTab] = useState<"credentials" | "quick">("credentials");
 
   // Form states
-  const [email, setEmail] = useState("director@palsu.edu.ph");
+  const [email, setEmail] = useState("director@psu.palawan.edu.ph");
   const [password, setPassword] = useState("••••••••");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -233,11 +233,8 @@ export default function LoginPage() {
                     />
                   </div>
                   <div>
-                    <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/10 border border-white/20 text-amber-300 text-[11px] font-semibold">
-                      <Sparkles className="w-3 h-3 text-amber-400" />
-                      <span>CHED Accredited</span>
-                    </div>
-                    <p className="text-[11px] text-blue-200 mt-0.5 font-medium">Palawan State University</p>
+                    <p className="text-xs text-blue-200 font-semibold uppercase tracking-wider">Palawan State University</p>
+                    <p className="text-[11px] text-blue-300 font-medium">ETEEAP Academic Portal</p>
                   </div>
                 </div>
 
@@ -323,7 +320,7 @@ export default function LoginPage() {
                       <input
                         type="email"
                         required
-                        placeholder="username@palsu.edu.ph"
+                        placeholder="username@psu.palawan.edu.ph"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium"
@@ -399,7 +396,7 @@ export default function LoginPage() {
 
                   <div className="pt-3 border-t border-slate-100 space-y-2 text-center">
                     <p className="text-[11px] text-slate-500 leading-normal">
-                      <strong>New Applicants:</strong> Log in using your assigned institutional email (format: <code className="bg-slate-100 px-1 py-0.5 rounded text-blue-900 font-mono">YYYY_PPPP###@palsu.edu.ph</code>) and password issued by the ETEEAP Director or Office Staff.
+                      <strong>New Applicants:</strong> Log in using your assigned institutional email (format: <code className="bg-slate-100 px-1 py-0.5 rounded text-blue-900 font-mono">YYYY_PPPP###@psu.palawan.edu.ph</code>) and password issued by the ETEEAP Director or Office Staff.
                     </p>
                     <div className="flex items-center justify-center gap-1 text-xs font-semibold text-slate-700">
                       <span>Haven&apos;t submitted your application yet?</span>

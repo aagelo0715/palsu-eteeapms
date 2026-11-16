@@ -191,7 +191,7 @@ This automatically installs Docker Engine and starts the container with health c
 
 ## 8. Setting up Free HTTPS / SSL (Let's Encrypt)
 
-If you have a domain or subdomain (e.g. `eteeap.palsu.edu.ph` or `yourdomain.com`):
+If you have a domain or subdomain (e.g. `eteeap.psu.palawan.edu.ph` or `yourdomain.com`):
 
 1. In your DNS provider (e.g. Cloudflare, GoDaddy, Namecheap), add an **A Record**:
    - **Host**: `@` (or `eteeap`)

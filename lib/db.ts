@@ -57,7 +57,7 @@ interface AppStore {
   currentSessionUserId: string;
 }
 
-const SEED_VERSION = "psu-cur-2018-2019-v1";
+const SEED_VERSION = "psu-cur-2018-2019-v2";
 
 const globalForStore = globalThis as unknown as {
   appStore: (AppStore & { seedVersion?: string }) | undefined;
@@ -197,7 +197,7 @@ export const db = {
       lastName: userData.lastName || null,
       nameExtension: userData.nameExtension || null,
       suffixTitle: userData.suffixTitle || null,
-      email: userData.email || `user_${Date.now()}@palsu.edu.ph`,
+      email: userData.email || `user_${Date.now()}@psu.palawan.edu.ph`,
       role: userData.role || "STUDENT",
       department: userData.department || null,
       phone: userData.phone || null,
@@ -256,7 +256,7 @@ export const db = {
     if (targetStatus === "ENROLLED" && studentId) {
       const cleanId = studentId.replace(/[^0-9]/g, "");
       if (cleanId.length >= 4) {
-        newEmail = `${cleanId}@palsu.edu.ph`;
+        newEmail = `${cleanId}@psu.palawan.edu.ph`;
       }
     }
 
@@ -303,7 +303,7 @@ export const db = {
 
     const nextCount = existingApplicantMatches.length + 1;
     const sequencePad = String(nextCount).padStart(3, "0");
-    const generatedEmail = `${currentYear}_${progCode}${sequencePad}@palsu.edu.ph`.toLowerCase();
+    const generatedEmail = `${currentYear}_${progCode}${sequencePad}@psu.palawan.edu.ph`.toLowerCase();
 
     const fullName =
       formatUserFullName({

@@ -50,7 +50,7 @@ export async function POST(req: Request) {
       );
     }
 
-    // Create applicant in database with generated institutional email: YYYY_PPPP###@palsu.edu.ph
+    // Create applicant in database with generated institutional email: YYYY_PPPP###@psu.palawan.edu.ph
     const result = await db.createApplicant(formData);
 
     // If initial uploaded documents are provided with the application, save them to requirements

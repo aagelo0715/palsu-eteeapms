@@ -1865,7 +1865,7 @@ export default function StaffDashboardPage() {
                 ) : (
                   <span>
                     Promotes candidate to <strong>ENROLLED</strong> and transitions portal email to{" "}
-                    <code>{corStudentIdNumber ? `${corStudentIdNumber.replace(/[^0-9]/g, "")}@palsu.edu.ph` : "studentid@palsu.edu.ph"}</code>.
+                    <code>{corStudentIdNumber ? `${corStudentIdNumber.replace(/[^0-9]/g, "")}@psu.palawan.edu.ph` : "studentid@psu.palawan.edu.ph"}</code>.
                   </span>
                 )}
               </p>
@@ -2235,7 +2235,7 @@ export default function StaffDashboardPage() {
                 <input
                   type="email"
                   required
-                  placeholder="e.g. carlos.mendoza@palsu.edu.ph"
+                  placeholder="e.g. carlos.mendoza@psu.palawan.edu.ph"
                   value={newApplicantEmail}
                   onChange={(e) => setNewApplicantEmail(e.target.value)}
                   className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-emerald-500"
