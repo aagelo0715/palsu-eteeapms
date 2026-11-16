@@ -61,6 +61,17 @@ The system features **five dedicated, role-tailored institutional portals** powe
 8. **Active Academic Block Term (Aug 31 – Oct 3) with Ongoing Classes**:
    - 1st Academic Block (`blk_1`) configured from **Aug. 31 to Oct. 3, 2025** with classes currently ongoing in session.
    - Complete Sunday-to-Saturday schedule coverage (14 ongoing modular classes) with active Google Classroom URLs and realistic high-density enrollment (**21 to 30 students per class**).
+9. **Gated 10-Point CHED Checklist Verification**:
+   - The 10-point checklist tables in both the Staff and Director portals default to `"-Select Candidate-"`. The 10 regulatory checklist items are strictly revealed only when an active candidate is chosen, preventing dossier mix-ups.
+10. **Interactive Document Preview & Inspection Modal (`DocumentPreviewModal`)**:
+    - Full-screen digital document reader supporting PDFs and high-resolution images (`.pdf`, `.png`, `.jpeg`, `.webp`) with zoom controls, 90-degree rotation, authenticated download, and in-place institutional approval/rejection remarks.
+11. **Isolated Office Staff Workspaces**:
+    - Office staff views are cleanly scoped to the selected panel (Dashboard, Applicants, 10-Point Checklist, COR Payment, Class Sections, or Student Directory), isolating complex workflows into dedicated views.
+12. **Faculty Assigned-Class Scoping & Assessor Gating**:
+    - Instructors only access rosters and grade matrices for their officially assigned modular sections.
+    - Prior learning evaluation is restricted strictly to designated assessors and only surfaces candidates actively awaiting assessment.
+13. **Public Online Application Portal & Director Credential Issuance**:
+    - Direct candidate onboarding via `/apply` with instant dossier capture and 1-click credential slip issuance by the Director upon interview clearance.
 
 ---
 
@@ -68,12 +79,13 @@ The system features **five dedicated, role-tailored institutional portals** powe
 
 ```mermaid
 graph LR
-    User([Institutional User]) --> Switcher[1-Click Persona Switcher]
-    Switcher --> Admin[System Admin /dashboard/admin]
-    Switcher --> Director[ETEEAP Director /dashboard/director]
-    Switcher --> Staff[Office Staff /dashboard/staff]
-    Switcher --> Teacher[Faculty / Assessor /dashboard/teacher]
-    Switcher --> Student[Student Candidate /dashboard/student]
+    User([Institutional User]) --> Auth[Official Role Login /login]
+    Auth --> Admin["System Admin (/dashboard/admin)"]
+    Auth --> Director["ETEEAP Director (/dashboard/director)"]
+    Auth --> Staff["Admissions Secretariat / Staff (/dashboard/staff)"]
+    Auth --> Teacher["Faculty / Assessor (/dashboard/teacher)"]
+    Auth --> Student["Candidate Student (/dashboard/student)"]
+    Applicant([Public Applicant]) --> Apply["Online Application Form (/apply)"]
 ```
 
 ### 1. 🛡️ System Administrator (`/dashboard/admin`)
@@ -83,44 +95,62 @@ graph LR
 - **Database Administration**: 1-click database re-seed and reset triggers.
 
 ### 2. 🎓 ETEEAP Director (`/dashboard/director`)
+- **Applicant Intake & Credential Issuance**:
+  - Review submitted applicant dossiers with complete 10-point CHED regulatory requirements.
+  - Generate and issue official student login credentials and printable credential slips.
+- **Candidate Interviews & Assessor Designation Desk**:
+  - Schedule and document qualifying executive admissions interviews (Date, Time, Venue, and Director Notes).
+  - Designate and assign college faculty assessors to candidate dossiers.
+- **10-Point CHED Document Checklist**:
+  - Dedicated dossier panel (`/dashboard/director#documents`) with candidate selection gating (`-Select Candidate-`).
+  - Strict conditional rendering: CHED 10 items only display when a candidate is chosen.
+  - Interactive **View / Check File** modal (`DocumentPreviewModal`) for inspecting, zooming, rotating, approving, or rejecting digital document scans.
 - **Curriculum & Prerequisite Builder**:
   - Add courses to programs with enforced prerequisite chains (e.g., `HRM 101` $\to$ `HRM 211` $\to$ `HRM 311`).
   - **Cross-Program Course Reuse**: Select from courses already added in other programs.
+  - Interactive Visual Prerequisite Graph view (`PrerequisiteGraphView`).
   - Live recalculation of program required units.
 - **Academic Block Manager**: Set start/end dates, subject caps, and grading deadlines for intensive modular phases.
 - **Modular Schedule Manager**: Dispatch evening/weekend schedules (M–F 7–9 PM, Sat 1–3 PM, 3–5 PM, 7–9 PM).
-- **Prior Learning Equivalency & Crediting**: Evaluate candidate portfolios and assign `CREDITED` (with grades) or `TO_TAKE`.
 - **Two-Key Admission Key 1**: Review student registrations and grant Director Approval.
-- **Graduation Clearance Audit Engine**: 1-click automated audit computing earned units vs. required units.
+- **Graduation Clearance Audit Engine**: Automated audit calculating earned units vs. required units with printable graduation clearance certificates.
 
-### 3. 📋 Office Staff (`/dashboard/staff`)
-- **10-Point CHED Document Checklist**: Verify mandatory candidate documents with 1-click Approve/Reject and remarks:
-  1. Comprehensive Curriculum Vitae (CV)
-  2. Certificate of Employment (COE with min 5 yrs work experience)
-  3. Official Transcript of Records (TOR / Form 137)
-  4. PSA Authenticated Birth Certificate
-  5. NBI or Police Clearance
-  6. Certificates of Relevant Seminars, Trainings & Workshops
-  7. Valid Government-Issued ID
-  8. Letter of Intent to ETEEAP Director
-  9. Employer Recommendation / Endorsement
-  10. Comprehensive Portfolio of Evidence
-- **Certificate of Registration (COR) Payment Encoder**: Encode Official Receipt (OR) Number, amount paid, and payment date to promote candidates to officially **ENROLLED**.
-- **Admissions Master List**: Monitor progression from Applicant to Graduated.
+### 3. 📋 Office Staff — Admissions Secretariat (`/dashboard/staff`)
+- **Isolated Workspace Mode**:
+  - Clean modular navigation: selecting a workspace (Dashboard, Applicants, 10-Point Checklist, COR Payment, Class Sections, Student Directory) displays **only the active panel**, eliminating visual clutter.
+- **CHED-Mandated 10 ETEEAP Application Checklist Items**:
+  - Defaults to `"-Select Candidate-"`.
+  - **Candidate Selection Gating**: The 10-item checklist table is hidden until a candidate is selected, displaying a clear placeholder prompt.
+  - **Document Preview & Inspection Modal (`DocumentPreviewModal`)**: Open, zoom, rotate, and verify submitted PDF/image scans, record institutional verification remarks, or upload/replace scans.
+  - Progress tracker showing verified percentage ($X / 10\text{ Approved}$).
+  - Print Candidate Admission Endorsement Slip (`PrintableEndorsementModal`).
+- **Certificate of Registration (COR) Payment Encoder**:
+  - Encode Official Receipt (OR) Number, amount paid, and payment date to promote candidates to officially **ENROLLED**.
+  - Automatically generates official PalSU Student ID numbers using track-specific curriculum prefixes.
+  - Printable official Certificate of Registration (`PrintableCORModal`).
+- **Class Sections & Rosters**: View enrollment distributions across modular sections with PalSU Form 101-R printing.
+- **Student Directory**: Complete directory of all candidates tracking progression across all admissions stages.
 
 ### 4. 👨‍🏫 Faculty Instructor / Assessor (`/dashboard/teacher`)
+- **Strict Assigned-Class Scoping**:
+  - In **Class Rosters** and the **Grade Entry Matrix**, instructors only see and select classes they are actively assigned to (`teacherId === currentTeacher.id`), preventing unauthorized cross-instructor grading.
+- **Prior Learning Review & Subject Assessment**:
+  - Restricted strictly to designated faculty assessors.
+  - Filtered candidate selection: displays only candidates requiring evaluation (`ASSESSMENT` / `FOR_EVALUATION`). Candidates with completed evaluations are automatically removed from the pending list.
+  - Program courses only populate after a candidate is actively selected.
+  - Assign `CREDITED` (with equivalent grade 1.00–3.00, credit source, and justification) or `TO_TAKE`.
 - **Faculty Schedule Bidding**: Browse unassigned modular classes and claim teaching assignments.
 - **Google Classroom Management**: Assign and update Google Classroom meeting/stream URLs directly on class cards.
 - **Class Rosters & 1-Click "Admit"**: View candidate profiles and grant the **Faculty Key** (Key 2 of Two-Key Admission).
 - **Interactive Grade Matrix**: Submit modular grades (1.00 to 5.00, INC, DRP) with instant GPA and passing percentage analytics ($\text{Passed} \iff \text{Grade} \le 3.00$).
 - **Grading Deadline Guard**: Countdown monitor enforcing block grading deadlines.
 - **Printable Weekly Timetable**: 1-page landscape schedule matrix (Sunday to Saturday).
-- **Official Registrar Printouts**:
+- **Official Institutional Printouts**:
   - **PalSU Form 101-R**: Official Class Section Roster.
   - **PalSU Form 102-G**: Official Report of Grades.
 
 ### 5. 🎒 Student Candidate (`/dashboard/student`)
-- **10-Point Document Upload Hub**: Upload mandatory CHED requirements with real-time verification tracking.
+- **10-Point Document Upload Hub**: Upload mandatory CHED requirements with real-time verification tracking and in-browser previewing.
 - **Curriculum Roadmap & Accreditation Status**:
   - Visual breakdown of Credited vs. To-Take modular subjects.
   - **View Accredited Courses Modal**: Comprehensive table of credited courses with grades, units, credit sources (Previous TOR vs. Work Portfolio), and justification remarks.
@@ -177,8 +207,8 @@ $$\text{Total Program Units} = \sum_{c \in \text{Curriculum}} c.\text{units}$$
 ### Installation & Setup
 ```bash
 # 1. Clone the repository
-git clone https://github.com/your-org/PSU-ETEEAPMS.git
-cd PSU-ETEEAPMS
+git clone https://github.com/aagelo0715/palsu-eteeapms.git
+cd palsu-eteeapms
 
 # 2. Install dependencies
 npm install
@@ -190,7 +220,16 @@ npx prisma generate
 npm run dev
 ```
 
-Visit [http://localhost:3000](http://localhost:3000) in your browser. Use the header persona switcher to toggle seamlessly between all five institutional roles without needing separate logins!
+Visit [http://localhost:3000](http://localhost:3000) in your browser. You can log in via **[http://localhost:3000/login](http://localhost:3000/login)** using the pre-loaded institutional test accounts:
+
+| Role | Name | Email | Password | Access Dashboard |
+| :--- | :--- | :--- | :--- | :--- |
+| **System Administrator** | Engr. Juan Dela Cruz, PECE | `admin@palsu.edu.ph` | Any password / 1-click | `/dashboard/admin` |
+| **ETEEAP Director** | Dr. Eduardo Santos, PhD | `director@palsu.edu.ph` | Any password / 1-click | `/dashboard/director` |
+| **Admissions Secretariat (Staff)** | Ms. Maria Clara Santos | `staff@palsu.edu.ph` | Any password / 1-click | `/dashboard/staff` |
+| **Faculty Assessor (Business)** | Prof. Roberto Cruz, MBA | `teacher@palsu.edu.ph` | Any password / 1-click | `/dashboard/teacher` |
+| **Faculty Assessor (Accountancy)**| Dr. Teresa Aquino, CPA | `teresa.aquino@palsu.edu.ph` | Any password / 1-click | `/dashboard/teacher` |
+| **ETEEAP Candidate (Student)** | Juanito Perez | `student@palsu.edu.ph` | Any password / 1-click | `/dashboard/student` |
 
 ---
 

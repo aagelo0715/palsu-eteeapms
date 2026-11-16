@@ -54,22 +54,27 @@ graph TD
     B --> E[REST API Handlers]
 
     C --> C1[Landing Page /]
-    C --> C2[Login / Role Switcher /login]
+    C --> C2[Login & Authentication /login]
     C --> C3[Online Application /apply]
 
-    D --> D1[Admin /dashboard/admin]
-    D --> D2[Director /dashboard/director]
-    D --> D3[Staff /dashboard/staff]
-    D --> D4[Teacher /dashboard/teacher]
-    D --> D5[Student /dashboard/student]
+    D --> D1[System Administrator /dashboard/admin]
+    D --> D2[ETEEAP Director /dashboard/director]
+    D --> D3[Admissions Secretariat /dashboard/staff]
+    D --> D4[Faculty Assessor /dashboard/teacher]
+    D --> D5[Candidate Student /dashboard/student]
 
-    E --> E1[/api/auth]
+    E --> E1[/api/auth/session]
     E --> E2[/api/programs]
     E --> E3[/api/courses]
     E --> E4[/api/schedules]
     E --> E5[/api/enrollments]
     E --> E6[/api/assessments]
     E --> E7[/api/requirements]
+    E --> E8[/api/applicants]
+    E --> E9[/api/cor]
+    E --> E10[/api/grades]
+    E --> E11[/api/audit]
+    E --> E12[/api/admissions]
 
     E --> F[Dual-Mode Data Layer lib/db.ts]
     F --> G[(PostgreSQL Database)]
@@ -149,6 +154,25 @@ The system enforces rigorous academic policies through dedicated utility modules
   $$\text{Full Name} = [\text{prefixTitle}] \; \text{firstName} \; [\text{middleName}] \; \text{lastName} \; [\text{nameExtension}] [, \text{suffixTitle}]$$
 - In candidate tables and printable documents (PalSU Form 101-R, Form 102-G, ETEEAP Application Form), titles and name parts are rendered with dedicated badges and individual column breakdowns.
 
+### 5.8 10-Point CHED Document Verification & Gated Inspection Engine
+- Candidate document dossiers contain 10 mandatory CHED regulatory requirements:
+  1. Comprehensive Curriculum Vitae (CV)
+  2. Certificate of Employment (COE with min 5 yrs professional experience)
+  3. Official Transcript of Records (TOR / Form 137)
+  4. PSA Authenticated Birth Certificate
+  5. NBI or Police Clearance
+  6. Certificates of Relevant Seminars, Trainings & Workshops
+  7. Valid Government-Issued Identification
+  8. Letter of Intent addressed to ETEEAP Director
+  9. Employer Recommendation / Endorsement
+  10. Comprehensive Work Portfolio of Evidence
+- **Selection Gating**: In both the Admissions Secretariat (Staff) and ETEEAP Director dashboards, candidate selection defaults to `"-Select Candidate-"`. The 10-item checklist table is strictly hidden until a candidate is actively selected, preventing cross-dossier errors during accreditation audits.
+- **In-Memory & Persistent Binary Storage**: Uploaded documents are converted on the client via `FileReader.readAsDataURL` into Base64 Data URIs (`data:application/pdf;base64,...` or `data:image/...`), stored within `ApplicationRequirement.fileUrl`, and rendered dynamically via browser Blobs (`URL.createObjectURL(blob)`) for instantaneous in-browser previewing, zooming, rotation, and file replacement.
+
+### 5.9 Role-Based Scope Guards
+- **Faculty Assigned-Class Scoping**: Instructors can only view rosters and enter grades for classes where `schedule.teacherId === currentTeacher.id`, preventing accidental or unauthorized grade manipulation across instructors.
+- **Prior Learning Evaluation Gating**: Assessors can only evaluate candidates in `ASSESSMENT` / `FOR_EVALUATION` status. Completed evaluations automatically dismiss the candidate from the pending list. Program courses are only retrieved after a candidate is actively selected.
+
 ---
 
 ## 6. System Features by User Role
@@ -165,10 +189,20 @@ The system enforces rigorous academic policies through dedicated utility modules
   - 1-click database re-seed and reset buttons for quick staging and demonstration environments.
 
 ### 6.2 🎓 ETEEAP Director Portal (`/dashboard/director`)
+- **10-Point CHED Document Checklist**:
+  - Dedicated tab (`/dashboard/director#documents`) and sidebar link.
+  - Candidate selection defaults to `"-Select Candidate-"`; checklist items are conditionally rendered only when an active candidate is selected.
+  - Interactive **View / Check File** inspection modal (`DocumentPreviewModal`) with full zoom, rotation, approval, and remarks tools.
+  - Generate and print Candidate Admission Endorsement Slips (`PrintableEndorsementModal`).
+- **Applicant Intake, Qualifying Interviews & Assessor Designation Desk**:
+  - Review submitted applicant dossiers from `/apply`.
+  - Issue official student credentials and printable login credential slips.
+  - Schedule qualifying interviews (Date, Time, Venue, and Notes).
+  - Assign designated college faculty assessors to candidate dossiers.
 - **Curriculum Matrix & Prerequisite Chain Builder**:
   - Add and configure courses for each program.
   - **Cross-Program Course Selection**: Option to reuse an existing course from any other degree program or create a new course.
-  - Visual display of prerequisite links and dependent downstream courses.
+  - Interactive Visual Prerequisite Graph view (`PrerequisiteGraphView`).
   - Live recalculation of program required units.
 - **Academic Block Manager**:
   - Configure modular terms (Start Date, End Date, Grading Cutoff, and Maximum Subject Caps).
@@ -176,52 +210,45 @@ The system enforces rigorous academic policies through dedicated utility modules
   - Open new modular timeslots (Weekdays 7:00–9:00 PM; Saturdays 1:00–3:00 PM, 3:00–5:00 PM, 7:00–9:00 PM).
   - Assign schedules directly or leave unassigned for faculty bidding.
   - Specify Google Classroom online modular platform.
-- **Prior Learning Equivalency & Evaluation Hub**:
-  - Review candidate portfolio and employment credentials.
-  - Assign `CREDITED` (with equivalent grade and TOR/Portfolio basis remarks) or `TO_TAKE`.
 - **Two-Key Registration Clearance**:
   - 1-click grant of the **Director Key** on student schedule enrollments.
 - **Graduation Audit Engine**:
-  - 1-click graduation clearance evaluation for any candidate.
-- **Applicant Self-Service Admission & Credential Issuance**:
-  - In compliance with institutional admissions guidelines, new candidate applicants submit their own applications and supporting documents directly through the public **Apply** button on the home page (`/apply`).
-  - The Director reviews submitted dossiers, conducts qualifying interviews, assigns faculty assessors, and issues approved student login credentials with one-click credential slips.
+  - 1-click graduation clearance evaluation for any candidate with printable graduation clearance certificate (`PrintableGraduationClearanceModal`).
 
-### 6.3 📋 Office Staff Portal (`/dashboard/staff`)
+### 6.3 📋 Office Staff Portal — Admissions Secretariat (`/dashboard/staff`)
+- **Isolated Workspace Mode**:
+  - Clean modular interface where selecting a workspace (Dashboard, Applicants, 10-Point Checklist, COR Payment, Class Sections, or Student Directory) isolates and renders **only that active workspace**, hiding non-selected panels.
 - **10-Point CHED Document Checklist Verification**:
-  - Review, Approve, or Reject uploaded candidate requirements with staff remarks:
-    1. Comprehensive Curriculum Vitae (CV)
-    2. Certificate of Employment (COE showing minimum 5 years work experience)
-    3. Official Transcript of Records (TOR / Form 137)
-    4. PSA Authenticated Birth Certificate
-    5. NBI or Police Clearance
-    6. Certificates of Relevant Seminars, Trainings & Workshops
-    7. Valid Government-Issued Identification
-    8. Formal Letter of Intent addressed to University ETEEAP Director
-    9. Employer Recommendation / Endorsement Letter
-    10. Comprehensive Work Portfolio of Evidence
+  - Candidate dropdown defaults to `"-Select Candidate-"`.
+  - The 10-item checklist table is hidden until a candidate is selected, displaying an informative placeholder prompt.
+  - **Document Preview & Inspection Modal (`DocumentPreviewModal`)**: Open and authenticate submitted PDF/image files, record institutional remarks, or upload/replace scans.
+  - Progress tracker showing verified percentage ($X / 10\text{ Approved}$).
+  - Print Candidate Admission Endorsement Slip (`PrintableEndorsementModal`).
 - **Certificate of Registration (COR) Payment Encoder**:
   - Encode Official Receipt (OR) Number, payment amount, and transaction date.
   - Transitions candidate status to officially **ENROLLED**.
-- **Student Admissions Master List**:
-  - Live tracking of candidate progression from Applicant $\to$ Document Verification $\to$ Interview $\to$ Evaluated $\to$ Enrolled $\to$ Graduated.
+  - Automatically generates official PalSU Student ID numbers using track-specific curriculum prefixes.
+  - Printable official Certificate of Registration (`PrintableCORModal`).
+- **Class Sections & Rosters**: View enrollment distributions across modular sections with PalSU Form 101-R printing.
+- **Student Directory**: Complete directory of all candidates tracking progression across all admissions stages.
 
 ### 6.4 👨‍🏫 Faculty Instructor / Assessor Portal (`/dashboard/teacher`)
-- **Faculty Schedule Bidding**:
-  - Browse unassigned modular classes and claim teaching assignments with 1 click.
-- **Google Classroom Management**:
-  - Add, edit, or update the Google Classroom URL on any assigned schedule card.
-  - Instant live reflection to all registered students.
-- **Class Rosters & 1-Click "Admit"**:
-  - View candidate lists and grant the **Faculty Key** (Key 2 of Two-Key Admission).
-- **Modular Grade Entry Matrix**:
-  - Inline grade inputs (1.00 to 5.00, INC, DRP) with instant GPA and passing rate calculations.
-  - Automatic deadline guard preventing entry after the block grading deadline expires.
-- **Printable Weekly Timetable**:
-  - Launch 1-page landscape weekly class schedule matrix (Sunday to Saturday).
-- **Official Registrar Forms**:
+- **Strict Assigned-Class Scoping**:
+  - In **Class Rosters** and the **Grade Entry Matrix**, instructors only see and select classes they are actively assigned to (`teacherId === currentTeacher.id`).
+- **Prior Learning Review & Subject Assessment**:
+  - Restricted strictly to designated faculty assessors.
+  - Filtered candidate selection: displays only candidates requiring evaluation (`ASSESSMENT` / `FOR_EVALUATION`). Candidates with completed evaluations are automatically removed from the pending list.
+  - Program courses only populate after a candidate is actively selected.
+  - Assign `CREDITED` (with equivalent grade 1.00–3.00, credit source, and justification) or `TO_TAKE`.
+- **Faculty Schedule Bidding**: Browse unassigned modular classes and claim teaching assignments with 1 click.
+- **Google Classroom Management**: Assign and update Google Classroom meeting/stream URLs directly on class cards.
+- **Class Rosters & 1-Click "Admit"**: View candidate profiles and grant the **Faculty Key** (Key 2 of Two-Key Admission).
+- **Interactive Grade Matrix**: Submit modular grades (1.00 to 5.00, INC, DRP) with instant GPA and passing percentage analytics ($\text{Passed} \iff \text{Grade} \le 3.00$).
+- **Grading Deadline Guard**: Countdown monitor enforcing block grading deadlines.
+- **Printable Weekly Timetable**: 1-page landscape schedule matrix (Sunday to Saturday).
+- **Official Institutional Printouts**:
   - **PalSU Form 101-R**: Official Class Section Roster.
-  - **PalSU Form 102-G**: Official Report of Grades with certification blocks.
+  - **PalSU Form 102-G**: Official Report of Grades.
 
 ### 6.5 🎒 Student Candidate Portal (`/dashboard/student`)
 - **10-Point CHED Document Upload Hub**:
@@ -241,7 +268,7 @@ The system enforces rigorous academic policies through dedicated utility modules
 
 ## 7. Institutional Document & Print Specifications
 
-The application includes three dedicated printable modal systems built for official university filing:
+The application includes dedicated printable modal systems and an in-browser document authentication previewer built for official university filing:
 
 ### 7.1 Printable Weekly Schedule Matrix (`PrintableWeeklyScheduleModal.tsx`)
 - **Layout**:
@@ -257,12 +284,32 @@ The application includes three dedicated printable modal systems built for offic
 - **Institutional Certification**:
   - Palawan State University official seal and ETEEAP logo.
   - Signature line for Candidate Student / Faculty Member.
-  - Official certification signature block for Dr. Eleanor Vance, University ETEEAP Director.
+  - Official certification signature block for Dr. Eduardo Santos, University ETEEAP Director.
 
-### 7.2 Official Class Roster (PalSU Form 101-R)
+### 7.2 Interactive Document Preview & Inspection Modal (`DocumentPreviewModal.tsx`)
+- **Format Support**: In-browser rendering for PDF files and high-resolution images (`.pdf`, `.png`, `.jpeg`, `.jpg`, `.webp`).
+- **Interactive Tools**: Zoom In/Out controls (50% to 250%), 90-degree clockwise page rotation, full-screen expansion in a new browser tab, and direct authenticated file download.
+- **Authentication & Remarks**: Direct inline Approve/Reject actions with staff/director verification assessment remarks.
+- **Dynamic Blob Engine**: Converts stored Base64 Data URIs to browser-native `Blob` objects via `URL.createObjectURL(blob)` for responsive rendering without third-party viewer plugins.
+
+### 7.3 Printable Candidate Admission Endorsement Slip (`PrintableEndorsementModal.tsx`)
+- Official formal memorandum endorsing candidate qualifications upon verification of the CHED 10-point checklist.
+- Contains PalSU header seal, reference numbering, candidate details, curriculum track, and signature lines for the Admissions Secretariat and ETEEAP Director.
+
+### 7.4 Printable Certificate of Registration (`PrintableCORModal.tsx`)
+- Official university-formatted COR document generated upon confirmation of cashier payment encoding.
+- Summarizes candidate profile, official PalSU student ID number, curriculum breakdown, registered modular sections, cashier OR number, amount paid, and signature blocks.
+
+### 7.5 Printable Admissions Queue Summary (`PrintableQueueSummaryModal.tsx`)
+- Executive admissions report summarizing candidate distributions across all lifecycle stages (Applicants, Document Verification, Assessment, Enrolled, and Graduated).
+
+### 7.6 Printable Graduation Clearance Certificate (`PrintableGraduationClearanceModal.tsx`)
+- Official institutional graduation clearance audit report comparing earned credits vs. curriculum requirements under BOR Resolution No. 62.
+
+### 7.7 Official Class Roster (PalSU Form 101-R)
 - Student list with PalSU student ID numbers, admission statuses, and registrar verification.
 
-### 7.3 Official Report of Grades (PalSU Form 102-G)
+### 7.8 Official Report of Grades (PalSU Form 102-G)
 - Complete grading summary, GPA computation, passing percentage, and formal certification signatures.
 
 ---
@@ -271,24 +318,32 @@ The application includes three dedicated printable modal systems built for offic
 
 | Method | Endpoint | Description | Request / Query Params |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/api/auth/session` | Get active user session | Optional persona cookie |
-| `POST` | `/api/auth/switch` | Switch persona simulation | `{ userId: string }` |
+| `GET` | `/api/auth/session` | Get active user session | None |
+| `POST` | `/api/apply` | Public online candidate application submission | `{ firstName, lastName, email, programId, requirements: [...] }` |
+| `GET` | `/api/applicants` | List submitted applicant dossiers & pending counts | None |
+| `POST` | `/api/applicants` | Set applicant login password & generate credential slip | `{ applicantId, password }` |
 | `GET` | `/api/programs` | List all degree programs | None |
 | `POST` | `/api/programs` | Create/update degree program | `{ code, name, description, totalUnits }` |
 | `GET` | `/api/courses` | List courses | `?programId=...` |
 | `POST` | `/api/courses` | Create new course | `{ code, title, units, programId, prerequisiteCourseId }` |
 | `POST` | `/api/courses/select-existing` | Reuse existing course in program | `{ programId, existingCourseId }` |
 | `GET` | `/api/schedules` | List modular class schedules | `?blockId=...` |
-| `POST` | `/api/schedules` | Create schedule or action | `{ action: "claim_bidding" \| "update_classroom_url", ... }` |
+| `POST` | `/api/schedules` | Create schedule or bidding claim | `{ action: "claim_bidding" \| "update_classroom_url", ... }` |
 | `PATCH`| `/api/schedules` | Update schedule details | `{ scheduleId, googleClassroomUrl, ... }` |
 | `GET` | `/api/enrollments` | List student enrollments | `?studentId=...` |
 | `POST` | `/api/enrollments` | Enroll candidate in schedule | `{ studentId, scheduleId }` |
 | `PATCH`| `/api/enrollments` | Update admission key / grades | `{ studentScheduleId, action, ... }` |
+| `POST` | `/api/admissions` | Toggle Two-Key admission (Director Key / Faculty Key) | `{ studentScheduleId, keyType, value }` |
+| `POST` | `/api/grades` | Submit and lock modular grades | `{ studentScheduleId, grade, remarks }` |
+| `GET` | `/api/cor` | Get or update COR payment data | `?studentId=...` |
+| `POST` | `/api/cor` | Encode OR receipt payment & promote to ENROLLED | `{ studentId, receiptNo, amount, paymentDate, studentIdNumber }` |
+| `GET` | `/api/audit` | Execute real-time graduation clearance audit | `?studentId=...` |
 | `GET` | `/api/blocks` | List subject blocks | None |
-| `GET` | `/api/assessments` | Get equivalency assessments | `?studentId=...` |
-| `POST` | `/api/assessments` | Set equivalency decision | `{ studentId, courseId, status, basisExperience, grade, creditSource }` |
-| `GET` | `/api/requirements` | Get CHED 10-point requirements | `?studentId=...` |
-| `PATCH`| `/api/requirements` | Approve/Reject requirement | `{ id, status, remarks }` |
+| `GET` | `/api/assessments` | Get prior learning equivalency assessments | `?studentId=...` |
+| `POST` | `/api/assessments` | Record prior learning equivalency decision | `{ studentId, courseId, status, basisExperience, grade, creditSource }` |
+| `GET` | `/api/requirements` | Get CHED 10-point requirements dossier | `?studentId=...` |
+| `POST` | `/api/requirements` | Candidate/Staff uploads document scan | `{ studentId, documentType, documentName, fileUrl }` |
+| `PATCH`| `/api/requirements` | Approve/Reject requirement with remarks | `{ id, status, remarks }` |
 
 ---
 
