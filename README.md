@@ -210,26 +210,43 @@ $$\text{Total Program Units} = \sum_{c \in \text{Curriculum}} c.\text{units}$$
 git clone https://github.com/aagelo0715/palsu-eteeapms.git
 cd palsu-eteeapms
 
-# 2. Install dependencies
+# 2. Setup environment configuration
+cp .env.example .env
+
+# 3. Install dependencies
 npm install
 
-# 3. Generate Prisma client
-npx prisma generate
+# 4. Generate Prisma client
+npm run db:generate
 
-# 4. Start the local development server
+# 5. Start the local development server
 npm run dev
 ```
 
-Visit [http://localhost:3000](http://localhost:3000) in your browser. You can log in via **[http://localhost:3000/login](http://localhost:3000/login)** using the pre-loaded institutional test accounts:
+Visit [http://localhost:3000](http://localhost:3000) in your browser. You can log in via **[http://localhost:3000/login](http://localhost:3000/login)** using the institutional seed accounts (Default development password: `Palsu@dev2025`):
 
-| Role | Name | Email | Password | Access Dashboard |
+| Role | Name | Email | Dev Password | Access Dashboard |
 | :--- | :--- | :--- | :--- | :--- |
-| **System Administrator** | Engr. Juan Dela Cruz, PECE | `admin@psu.palawan.edu.ph` | Any password / 1-click | `/dashboard/admin` |
-| **ETEEAP Director** | Dr. Eduardo Santos, PhD | `director@psu.palawan.edu.ph` | Any password / 1-click | `/dashboard/director` |
-| **Admissions Secretariat (Staff)** | Ms. Maria Clara Santos | `staff@psu.palawan.edu.ph` | Any password / 1-click | `/dashboard/staff` |
-| **Faculty Assessor (Business)** | Prof. Roberto Cruz, MBA | `teacher@psu.palawan.edu.ph` | Any password / 1-click | `/dashboard/teacher` |
-| **Faculty Assessor (Accountancy)**| Dr. Teresa Aquino, CPA | `teresa.aquino@psu.palawan.edu.ph` | Any password / 1-click | `/dashboard/teacher` |
-| **ETEEAP Candidate (Student)** | Juanito Perez | `student@psu.palawan.edu.ph` | Any password / 1-click | `/dashboard/student` |
+| **System Administrator** | Engr. Marcus T. Brody, PECE | `admin@psu.palawan.edu.ph` | `Palsu@dev2025` | `/dashboard/admin` |
+| **ETEEAP Director** | Dr. Eleanor M. Vance, PhD | `director@psu.palawan.edu.ph` | `Palsu@dev2025` | `/dashboard/director` |
+| **Admissions Secretariat (Staff)** | Ms. Maria Clara Santos | `staff@psu.palawan.edu.ph` | `Palsu@dev2025` | `/dashboard/staff` |
+| **Faculty Assessor (Business)** | Prof. Roberto Cruz, MBA | `teacher@psu.palawan.edu.ph` | `Palsu@dev2025` | `/dashboard/teacher` |
+| **Faculty Assessor (Accountancy)**| Dr. Teresa Aquino, CPA | `teresa.aquino@psu.palawan.edu.ph` | `Palsu@dev2025` | `/dashboard/teacher` |
+
+---
+
+## 🧪 Comprehensive Testing & Verification Suites
+
+The system includes automated verification and regression suites across TypeScript types, business rules, document uploads, and candidate lifecycles:
+
+| Command | Suite | Purpose |
+| :--- | :--- | :--- |
+| `npm run typecheck` | TypeScript Type Checker | Verifies zero compiler and type errors (`tsc --noEmit`) |
+| `npm run test:verify` | Domain Logic & Curriculum Invariants | Asserts all 5 curricula unit sums (146, 155, 212), prerequisite references, and 10 CHED requirements |
+| `npm run test:uploads` | Document & Upload Security | Validates binary magic-byte inspection (PDF, PNG, JPEG), traversal prevention, and size bounds |
+| `npm run test:smoke` | Live Route & Auth Smoke Tests | Asserts 25/25 routes, pages, and RBAC authorization codes |
+| `npm run test:workflow`| End-to-End Institutional Workflow | Simulates the complete 9-stage candidate lifecycle (Intake $\rightarrow$ Docs $\rightarrow$ Interview $\rightarrow$ Crediting $\rightarrow$ COR $\rightarrow$ Two-Key Class Admission $\rightarrow$ Grading $\rightarrow$ Graduation Clearance) |
+| `npm test` | Core Test Suite | Runs `typecheck`, `test:verify`, and `test:uploads` in sequence |
 
 ---
 

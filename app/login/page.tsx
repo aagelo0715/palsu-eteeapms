@@ -14,7 +14,6 @@ import {
   Eye,
   EyeOff,
   ArrowRight,
-  Sparkles,
   CheckCircle2,
   AlertCircle,
   Loader2,
@@ -78,13 +77,16 @@ const DEMO_ACCOUNTS = [
   },
 ];
 
+const IS_DEV = process.env.NODE_ENV !== "production";
+const DEV_PASSWORD = "Palsu@dev2025"; // dev seed only; branch is dead-code-eliminated in production builds
+
 export default function LoginPage() {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<"credentials" | "quick">("credentials");
 
   // Form states
-  const [email, setEmail] = useState("director@psu.palawan.edu.ph");
-  const [password, setPassword] = useState("••••••••");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -116,13 +118,19 @@ export default function LoginPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, password }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({} as any));
 
       if (res.ok && data.user) {
         const dest = getRoleRedirect(data.user.role);
-        router.push(dest);
+        router.replace(dest);
+        router.refresh();
       } else {
-        setErrorMsg(data.error || "Authentication failed. Please check your credentials.");
+        setErrorMsg(
+          data.error ||
+            (res.status === 401
+              ? "Invalid email or password."
+              : `Sign-in failed (HTTP ${res.status}).`)
+        );
       }
     } catch (err: any) {
       setErrorMsg(err.message || "An unexpected connection error occurred.");
@@ -131,26 +139,13 @@ export default function LoginPage() {
     }
   };
 
-  const handleQuickLogin = async (account: typeof DEMO_ACCOUNTS[0]) => {
-    setLoading(true);
+  const handleQuickLogin = (account: typeof DEMO_ACCOUNTS[0]) => {
+    // Prefill only; user presses Sign in. Dev password is never bundled in production.
+    setEmail(account.email);
+    setPassword(IS_DEV ? DEV_PASSWORD : "");
+    setShowPassword(false);
     setErrorMsg(null);
-    try {
-      const res = await fetch("/api/auth/session", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: account.email }),
-      });
-      const data = await res.json();
-      if (res.ok && data.user) {
-        router.push(account.redirect);
-      } else {
-        setErrorMsg(data.error || "Failed to switch persona.");
-      }
-    } catch (err: any) {
-      setErrorMsg(err.message);
-    } finally {
-      setLoading(false);
-    }
+    setActiveTab("credentials");
   };
 
   return (
@@ -164,32 +159,23 @@ export default function LoginPage() {
 
       <div className="relative z-10 min-h-screen flex flex-col justify-between">
         {/* Top Header */}
-        <header className="border-b border-slate-200 bg-white/95 backdrop-blur px-4 sm:px-6 py-3.5 flex items-center justify-between">
-        <Link href="/" className="flex items-center gap-2.5">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white p-0.5 border border-slate-200 shadow-sm">
-              <img
-                src="/palsu-logo.png"
-                alt="Palawan State University Logo"
-                className="h-full w-full object-contain"
-              />
-            </div>
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white p-0.5 border border-slate-200 shadow-sm">
-              <img
-                src="/eteeap-logo.png?v=3"
-                alt="ETEEAP Logo"
-                className="h-full w-full object-contain"
-              />
-            </div>
-            <div>
-              <div className="flex items-center gap-1.5">
-                <span className="font-extrabold text-slate-900 text-base leading-none">
-                  PalSU-ETEEAPMS
-                </span>
-                <span className="bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-black px-1.5 py-0.5 rounded">
-                  Portal
-                </span>
+        <header className="border-b border-slate-200/80 bg-white/95 backdrop-blur-sm px-4 sm:px-6 py-3 flex items-center justify-between">
+          <Link href="/" className="flex items-center gap-2.5">
+            <img
+              src="/palsu-logo.png"
+              alt="Palawan State University Seal"
+              className="h-8 w-8 object-contain"
+            />
+            <img
+              src="/eteeap-logo.png?v=3"
+              alt="ETEEAP Emblem"
+              className="h-8 w-8 object-contain"
+            />
+            <div className="pl-1 border-l border-slate-200">
+              <div className="text-sm font-semibold tracking-tight text-slate-900 leading-none">
+                PalSU-ETEEAPMS
               </div>
-              <p className="text-[11px] text-slate-500 font-medium">
+              <p className="text-[11px] text-slate-500 mt-0.5 leading-none">
                 Palawan State University
               </p>
             </div>
@@ -197,113 +183,107 @@ export default function LoginPage() {
 
           <Link
             href="/"
-            className="text-xs font-semibold text-slate-600 hover:text-blue-900 hover:underline"
+            className="text-xs font-medium text-slate-600 hover:text-slate-900 transition-colors"
           >
-            ← Return to Home
+            ← Return to home
           </Link>
         </header>
 
         {/* Main Container */}
         <main className="flex-1 flex items-center justify-center p-4 sm:p-6 md:p-8">
-          <div className="w-full max-w-4xl grid grid-cols-1 md:grid-cols-12 rounded-3xl border border-slate-200 bg-white shadow-xl overflow-hidden">
-            
+          <div className="w-full max-w-4xl grid grid-cols-1 md:grid-cols-12 rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+
             {/* Left Hero Column (Institutional Branding) */}
             <div className="md:col-span-5 psu-gradient p-6 sm:p-8 text-white flex flex-col justify-between relative overflow-hidden">
               {/* Campus Background with low opacity overlay */}
               <div
-                className="absolute inset-0 bg-cover bg-center opacity-15 mix-blend-luminosity pointer-events-none"
+                className="absolute inset-0 bg-cover bg-center opacity-10 mix-blend-luminosity pointer-events-none"
                 style={{ backgroundImage: "url('/palsu-bg.jpg')" }}
                 aria-hidden="true"
               />
 
-              <div className="relative z-10 space-y-4">
-                <div className="flex items-center gap-3">
-                  <div className="p-1 rounded-xl bg-white/10 backdrop-blur border border-white/20 shadow-md inline-block shrink-0">
-                    <img
-                      src="/palsu-logo.png"
-                      alt="PalSU Official Seal"
-                      className="w-12 h-12 object-contain"
-                    />
-                  </div>
-                  <div className="p-1 rounded-xl bg-white/10 backdrop-blur border border-white/20 shadow-md inline-block shrink-0">
-                    <img
-                      src="/eteeap-logo.png?v=3"
-                      alt="ETEEAP Logo"
-                      className="w-12 h-12 object-contain"
-                    />
-                  </div>
-                  <div>
-                    <p className="text-xs text-blue-200 font-semibold uppercase tracking-wider">Palawan State University</p>
-                    <p className="text-[11px] text-blue-300 font-medium">ETEEAP Academic Portal</p>
+              <div className="relative z-10 space-y-5">
+                <div className="flex items-center gap-2.5">
+                  <img
+                    src="/palsu-logo.png"
+                    alt="PalSU Official Seal"
+                    className="w-10 h-10 object-contain"
+                  />
+                  <img
+                    src="/eteeap-logo.png?v=3"
+                    alt="ETEEAP Logo"
+                    className="w-10 h-10 object-contain"
+                  />
+                  <div className="pl-1 border-l border-white/15">
+                    <p className="text-xs text-slate-200 font-medium">Palawan State University</p>
+                    <p className="text-[11px] text-slate-300/80">ETEEAP Academic Portal</p>
                   </div>
                 </div>
 
-                <h2 className="text-2xl sm:text-3xl font-black tracking-tight leading-tight">
-                  Single Sign-On <br />
-                  <span className="text-amber-400">Institutional Access</span>
+                <h2 className="text-2xl sm:text-[26px] font-semibold tracking-tight leading-tight">
+                  Institutional sign-in
                 </h2>
 
-                <p className="text-xs sm:text-sm text-blue-100/80 leading-relaxed font-normal">
-                  Sign in to your PalSU ETEEAP portal to manage equivalency accreditations, modular class schedules, document verifications, and graduation clearance.
+                <p className="text-xs sm:text-sm text-slate-200/85 leading-relaxed font-normal">
+                  Access equivalency accreditations, modular class schedules, CHED document verification, and graduation clearance.
                 </p>
 
-              <div className="pt-2 space-y-2.5 text-xs text-blue-100/90">
-                <div className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <span>Dual Director &amp; Faculty Endorsement</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <span>Automated Schedule Conflict Checks</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <span>Prerequisite &amp; Prior Learning Verification</span>
+                <div className="pt-2 space-y-2.5 text-xs text-slate-200/90">
+                  <div className="flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" strokeWidth={1.5} />
+                    <span>Dual Director &amp; Faculty endorsement</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" strokeWidth={1.5} />
+                    <span>Rule-based PLA competency mapping</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" strokeWidth={1.5} />
+                    <span>Immutable RBAC audit trail &amp; clearance</span>
+                  </div>
                 </div>
               </div>
-            </div>
 
-            <div className="relative z-10 pt-8 border-t border-white/10 text-[11px] text-blue-200/60 flex items-center justify-between">
-              <span>AY 2025-2026 • Block 1 (Aug 31 – Oct 3)</span>
-              <span className="text-emerald-400 font-semibold">● System Online</span>
+              <div className="relative z-10 pt-8 border-t border-white/10 text-[11px] font-mono text-slate-300/80 flex items-center justify-between">
+                <span>AY 2026–2027 · Block 1</span>
+                <span className="text-emerald-300">System online</span>
+              </div>
             </div>
-
-            {/* Background decorative glow */}
-            <div className="absolute -bottom-10 -right-10 w-48 h-48 bg-blue-500/20 rounded-full blur-3xl pointer-events-none" />
-          </div>
 
           {/* Right Form Column */}
           <div className="md:col-span-7 p-6 sm:p-8 flex flex-col justify-between">
             <div>
               {/* Tab Selector */}
-              <div className="flex border-b border-slate-200 pb-3 gap-4 mb-6">
+              <div className="flex border-b border-slate-200 pb-3 gap-5 mb-6">
                 <button
                   onClick={() => setActiveTab("credentials")}
-                  className={`text-xs font-bold transition-all relative pb-1 ${
+                  className={`text-xs font-semibold transition-colors relative pb-1 ${
                     activeTab === "credentials"
-                      ? "text-blue-900 border-b-2 border-blue-900"
-                      : "text-slate-400 hover:text-slate-600"
+                      ? "text-[#0F2942] border-b-2 border-[#0F2942]"
+                      : "text-slate-500 hover:text-slate-800"
                   }`}
                 >
-                  Institutional Sign-In
+                  Institutional sign-in
                 </button>
+                {IS_DEV && (
                 <button
                   onClick={() => setActiveTab("quick")}
-                  className={`text-xs font-bold transition-all relative pb-1 flex items-center gap-1.5 ${
+                  className={`text-xs font-semibold transition-colors relative pb-1 flex items-center gap-1.5 ${
                     activeTab === "quick"
-                      ? "text-blue-900 border-b-2 border-blue-900"
-                      : "text-slate-400 hover:text-slate-600"
+                      ? "text-[#0F2942] border-b-2 border-[#0F2942]"
+                      : "text-slate-500 hover:text-slate-800"
                   }`}
                 >
-                  <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-                  <span>Quick Role Sign-In</span>
+                  <UserCheck className="w-3.5 h-3.5 text-amber-700" strokeWidth={1.5} />
+                  <span>Quick role sign-in</span>
                 </button>
+                )}
               </div>
 
               {/* Error Message */}
               {errorMsg && (
-                <div className="mb-4 p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold flex items-center gap-2">
-                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                <div className="mb-4 p-3.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" strokeWidth={1.5} />
                   <span>{errorMsg}</span>
                 </div>
               )}
@@ -312,44 +292,45 @@ export default function LoginPage() {
               {activeTab === "credentials" && (
                 <form onSubmit={handleCredentialLogin} className="space-y-4">
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
-                      Institutional Email Address
+                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                      Institutional email address
                     </label>
                     <div className="relative">
-                      <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" strokeWidth={1.5} />
                       <input
                         type="email"
                         required
                         placeholder="username@psu.palawan.edu.ph"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
-                        className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium"
+                        className="w-full pl-9 pr-3 py-2.5 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#0F2942]/20 focus:border-[#0F2942]"
                       />
                     </div>
                   </div>
 
                   <div>
                     <div className="flex items-center justify-between mb-1">
-                      <label className="text-xs font-bold text-slate-700">
+                      <label className="text-xs font-medium text-slate-700">
                         Password
                       </label>
                       <button
                         type="button"
-                        onClick={() => alert("Please contact the PalSU ICTO Helpdesk or use the Quick Role Sign-In tab.")}
-                        className="text-[11px] text-blue-700 hover:underline"
+                        onClick={() => alert("Please contact the PalSU ICTO Helpdesk to reset your password.")}
+                        className="text-[11px] text-[#0F2942] hover:underline"
                       >
                         Forgot password?
                       </button>
                     </div>
                     <div className="relative">
-                      <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" strokeWidth={1.5} />
                       <input
                         type={showPassword ? "text" : "password"}
                         required
-                        placeholder="••••••••"
+                        placeholder="Enter your password"
+                        autoComplete="current-password"
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
-                        className="w-full pl-9 pr-10 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium"
+                        className="w-full pl-9 pr-10 py-2.5 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#0F2942]/20 focus:border-[#0F2942]"
                       />
                       <button
                         type="button"
@@ -357,9 +338,9 @@ export default function LoginPage() {
                         className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
                       >
                         {showPassword ? (
-                          <EyeOff className="w-4 h-4" />
+                          <EyeOff className="w-4 h-4" strokeWidth={1.5} />
                         ) : (
-                          <Eye className="w-4 h-4" />
+                          <Eye className="w-4 h-4" strokeWidth={1.5} />
                         )}
                       </button>
                     </div>
@@ -370,7 +351,7 @@ export default function LoginPage() {
                       <input
                         type="checkbox"
                         defaultChecked
-                        className="rounded border-slate-300 text-blue-900 focus:ring-blue-500"
+                        className="rounded border-slate-300 text-[#0F2942] focus:ring-[#0F2942]"
                       />
                       <span>Remember this device</span>
                     </label>
@@ -379,7 +360,7 @@ export default function LoginPage() {
                   <button
                     type="submit"
                     disabled={loading}
-                    className="w-full py-3 rounded-xl bg-blue-900 hover:bg-blue-800 text-white font-bold text-sm shadow-md transition-all hover:scale-[1.01] flex items-center justify-center gap-2 mt-2"
+                    className="w-full py-2.5 rounded-lg bg-[#0F2942] hover:bg-[#163A5C] text-white font-semibold text-sm transition-colors flex items-center justify-center gap-2 mt-2"
                   >
                     {loading ? (
                       <>
@@ -388,20 +369,20 @@ export default function LoginPage() {
                       </>
                     ) : (
                       <>
-                        <span>Sign In to Portal</span>
-                        <ArrowRight className="w-4 h-4" />
+                        <span>Sign in to portal</span>
+                        <ArrowRight className="w-4 h-4" strokeWidth={1.75} />
                       </>
                     )}
                   </button>
 
                   <div className="pt-3 border-t border-slate-100 space-y-2 text-center">
                     <p className="text-[11px] text-slate-500 leading-normal">
-                      <strong>New Applicants:</strong> Log in using your assigned institutional email (format: <code className="bg-slate-100 px-1 py-0.5 rounded text-blue-900 font-mono">YYYY_PPPP###@psu.palawan.edu.ph</code>) and password issued by the ETEEAP Director or Office Staff.
+                      <strong className="font-medium text-slate-700">New applicants:</strong> Log in using your assigned institutional email (<code className="bg-slate-100 px-1 py-0.5 rounded text-[#0F2942] font-mono">YYYY_PPPP###@psu.palawan.edu.ph</code>) issued by the ETEEAP Office.
                     </p>
-                    <div className="flex items-center justify-center gap-1 text-xs font-semibold text-slate-700">
+                    <div className="flex items-center justify-center gap-1 text-xs text-slate-600">
                       <span>Haven&apos;t submitted your application yet?</span>
-                      <Link href="/apply" className="text-blue-900 font-bold hover:underline">
-                        Apply Now →
+                      <Link href="/apply" className="text-[#0F2942] font-semibold hover:underline">
+                        Apply now →
                       </Link>
                     </div>
                   </div>
@@ -409,10 +390,10 @@ export default function LoginPage() {
               )}
 
               {/* TAB 2: Quick Role Institutional Accounts */}
-              {activeTab === "quick" && (
+              {IS_DEV && activeTab === "quick" && (
                 <div className="space-y-2.5">
                   <p className="text-xs text-slate-500 mb-3">
-                    Click any institutional account below to sign in directly to your assigned role portal:
+                    Select an institutional role to prefill the sign-in form{IS_DEV ? " (dev password included)" : ""}, then press Sign in:
                   </p>
 
                   <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
@@ -422,7 +403,7 @@ export default function LoginPage() {
                         <div
                           key={acc.email}
                           onClick={() => handleQuickLogin(acc)}
-                          className="flex items-center justify-between p-3 rounded-xl border border-slate-200 hover:border-blue-400 bg-slate-50/70 hover:bg-blue-50/40 cursor-pointer transition-all group"
+                          className="flex items-center justify-between p-3 rounded-lg border border-slate-200 hover:border-slate-300 bg-slate-50/70 hover:bg-slate-100/70 cursor-pointer transition-colors group"
                         >
                           <div className="flex items-center gap-3">
                             <img
@@ -431,10 +412,10 @@ export default function LoginPage() {
                               className="w-9 h-9 rounded-full object-cover border border-slate-200"
                             />
                             <div>
-                              <div className="font-bold text-xs text-slate-900 group-hover:text-blue-900 transition-colors">
+                              <div className="font-semibold text-xs text-slate-900 group-hover:text-[#0F2942] transition-colors">
                                 {acc.name}
                               </div>
-                              <div className="text-[11px] text-slate-500">
+                              <div className="text-[11px] font-mono text-slate-500">
                                 {acc.email}
                               </div>
                             </div>
@@ -442,12 +423,12 @@ export default function LoginPage() {
 
                           <div className="flex items-center gap-2">
                             <span
-                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold border ${acc.badgeColor}`}
+                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-medium border ${acc.badgeColor}`}
                             >
-                              <Icon className="w-3 h-3" />
+                              <Icon className="w-3 h-3" strokeWidth={1.5} />
                               {acc.role.replace("_", " ")}
                             </span>
-                            <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:translate-x-1 group-hover:text-blue-900 transition-all" />
+                            <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#0F2942] transition-colors" strokeWidth={1.5} />
                           </div>
                         </div>
                       );
@@ -459,15 +440,15 @@ export default function LoginPage() {
 
             {/* Bottom Security Footer */}
             <div className="pt-6 border-t border-slate-100 text-[11px] text-slate-400 text-center">
-              Secured by PalSU Information &amp; Communications Technology Office • ETEEAP Desk
+              Secured by PalSU Information &amp; Communications Technology Office · ETEEAP Desk
             </div>
           </div>
         </div>
       </main>
 
       {/* Footer */}
-      <footer className="py-4 text-center text-xs text-slate-400 border-t border-slate-100">
-        © 2025 Palawan State University • Expanded Tertiary Education Equivalency and Accreditation Program
+      <footer className="py-4 text-center text-xs text-slate-500 border-t border-slate-200/80 bg-white">
+        © 2026 Palawan State University · Expanded Tertiary Education Equivalency and Accreditation Program
       </footer>
       </div>
     </div>

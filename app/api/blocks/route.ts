@@ -1,3 +1,5 @@
+import { readJson } from "@/lib/auth/http";
+import { requireRole } from "@/lib/auth/rbac";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 
@@ -16,8 +18,12 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
+  const auth = requireRole(req, ["SYSTEM_ADMIN", "ETEEAP_DIRECTOR"]);
+  if (auth instanceof Response) return auth;
   try {
-    const body = await req.json();
+    const parsed = await readJson(req);
+    if (parsed instanceof Response) return parsed;
+    const body = parsed.body;
     const {
       academicYearId,
       blockNumber,

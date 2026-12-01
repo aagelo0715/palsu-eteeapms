@@ -26,7 +26,7 @@ Get-ChildItem -Path $SourceDir -Recurse | ForEach-Object {
             break
         }
     }
-    if ($_.Name -like "*.zip" -or $_.Name -like "*.tar.gz") {
+    if ($_.Name -like "*.zip" -or $_.Name -like "*.tar.gz" -or $_.Name -eq ".env" -or $_.Name -eq ".env.local") {
         $skip = $true
     }
 

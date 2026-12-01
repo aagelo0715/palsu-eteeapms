@@ -68,9 +68,20 @@
 
 body {
   color: hsl(var(--foreground));
-  background: hsl(var(--background));
+  background: #f8f9fb;
+  font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   min-height: 100vh;
+}
+
+.font-mono,
+code,
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.font-mono {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 /* Custom scrollbar */
@@ -89,17 +100,17 @@ body {
   background: #334155;
 }
 
-/* Institutional badge styling */
+/* Institutional academic surfaces (quiet single-tone depth, no multi-hue slop) */
 .psu-gradient {
-  background: linear-gradient(135deg, #0c3b6d 0%, #061d36 100%);
+  background: linear-gradient(180deg, #133352 0%, #0f2942 100%);
 }
 
 .psu-gold-gradient {
-  background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+  background: #b45309;
 }
 
 .psu-emerald-gradient {
-  background: linear-gradient(135deg, #10b981 0%, #047857 100%);
+  background: #0f766e;
 }
 
 /* ============================================================

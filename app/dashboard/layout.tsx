@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import Navbar from "@/components/Navbar";
 import Sidebar from "@/components/Sidebar";
 import { User } from "@/lib/types";
@@ -11,23 +12,30 @@ export default function DashboardLayout({
 }: {
   children: React.ReactNode;
 }) {
+  const router = useRouter();
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   useEffect(() => {
     fetch("/api/auth/session")
-      .then((res) => res.json())
-      .then((data) => {
+      .then(async (res) => {
+        if (res.status === 401) {
+          router.replace("/login");
+          return;
+        }
+        const data = await res.json();
         if (data.user) {
           setCurrentUser(data.user);
+        } else {
+          router.replace("/login");
         }
       })
       .catch(console.error)
       .finally(() => setLoading(false));
-  }, []);
+  }, [router]);
 
-  if (loading) {
+  if (loading || !currentUser) {
     return (
       <div className="flex h-screen w-full items-center justify-center bg-slate-50">
         <div className="flex flex-col items-center gap-3 text-slate-500">
@@ -59,7 +67,7 @@ export default function DashboardLayout({
             onClose={() => setSidebarOpen(false)}
           />
 
-          <main className="flex-1 lg:pl-64 min-w-0 transition-all">
+          <main className="flex-1 lg:pl-[72px] min-w-0 transition-[padding] duration-200">
             <div className="p-4 md:p-6 lg:p-8 max-w-7xl mx-auto">
               {children}
             </div>

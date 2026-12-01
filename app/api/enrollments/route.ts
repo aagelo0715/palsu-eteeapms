@@ -1,3 +1,5 @@
+import { readJson } from "@/lib/auth/http";
+import { requireRole, ALL_ROLES } from "@/lib/auth/rbac";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import {
@@ -8,9 +10,13 @@ import {
 export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
+  const auth = requireRole(req, ALL_ROLES);
+  if (auth instanceof Response) return auth;
   try {
     const { searchParams } = new URL(req.url);
-    const studentId = searchParams.get("studentId") || undefined;
+    const reqStudent = searchParams.get("studentId") || undefined;
+    if (auth.role === "STUDENT" && reqStudent && reqStudent !== auth.user.id) return NextResponse.json({ error: "Forbidden: you may only access your own records." }, { status: 403 });
+    const studentId = auth.role === "STUDENT" ? auth.user.id : reqStudent;
     const enrollments = await db.getStudentSchedules(studentId);
     return NextResponse.json({ enrollments });
   } catch (error: any) {
@@ -19,9 +25,17 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
+  const auth = requireRole(req, ["SYSTEM_ADMIN", "ETEEAP_DIRECTOR", "OFFICE_STAFF", "STUDENT"]);
+  if (auth instanceof Response) return auth;
   try {
-    const body = await req.json();
+    const parsed = await readJson(req);
+    if (parsed instanceof Response) return parsed;
+    const body = parsed.body;
     const { studentId, scheduleId } = body;
+    if (typeof studentId !== "string" || typeof scheduleId !== "string") {
+      return NextResponse.json({ error: "studentId and scheduleId are required" }, { status: 400 });
+    }
+    if (auth.role === "STUDENT" && studentId !== auth.user.id) return NextResponse.json({ error: "Forbidden: you may only access your own records." }, { status: 403 });
 
     if (!studentId || !scheduleId) {
       return NextResponse.json(
@@ -183,10 +197,13 @@ export async function POST(req: Request) {
 }
 
 export async function DELETE(req: Request) {
+  const auth = requireRole(req, ["SYSTEM_ADMIN", "ETEEAP_DIRECTOR", "OFFICE_STAFF", "STUDENT"]);
+  if (auth instanceof Response) return auth;
   try {
     const { searchParams } = new URL(req.url);
     const studentId = searchParams.get("studentId");
     const scheduleId = searchParams.get("scheduleId");
+    if (auth.role === "STUDENT" && studentId !== auth.user.id) return NextResponse.json({ error: "Forbidden: you may only access your own records." }, { status: 403 });
 
     if (!studentId || !scheduleId) {
       return NextResponse.json(

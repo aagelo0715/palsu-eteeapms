@@ -1,51 +1,94 @@
+import { readJson, clientIp } from "@/lib/auth/http";
+import { loginBlockedFor, recordLoginFailure, clearLoginFailures } from "@/lib/auth/ratelimit";
 import { NextResponse } from "next/server";
-import { db } from "@/lib/db";
+import { db, store } from "@/lib/db";
+import { getPasswordHash, syncCredentials } from "@/lib/auth/credentials";
+import { verifyPassword } from "@/lib/auth/password";
+import {
+  SESSION_COOKIE,
+  createSessionToken,
+  getSession,
+  sessionCookieOptions,
+} from "@/lib/auth/session";
+import { stripPassword } from "@/lib/auth/credentials";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+const NO_STORE = { "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate" };
+
+export async function GET(req: Request) {
   try {
-    const user = await db.getCurrentUser();
-    const allUsers = await db.getUsers();
-    return NextResponse.json(
-      { user, allUsers },
-      {
-        headers: {
-          "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate",
-        },
-      }
-    );
+    syncCredentials();
+    const session = getSession(req);
+    const user = session ? store.users.find((u) => u.id === session.uid) : undefined;
+    if (!user) {
+      return NextResponse.json({ user: null, allUsers: [] }, { status: 401, headers: NO_STORE });
+    }
+    // Only privileged roles may enumerate all accounts (used by persona/admin UIs).
+    const privileged = user.role === "SYSTEM_ADMIN" || user.role === "ETEEAP_DIRECTOR";
+    const allUsers = privileged ? (await db.getUsers()).map(stripPassword) : [];
+    return NextResponse.json({ user: stripPassword(user), allUsers }, { headers: NO_STORE });
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }
 
+function startSession(user: any, extra: Record<string, unknown> = {}) {
+  const res = NextResponse.json({ success: true, user: stripPassword(user), ...extra });
+  res.cookies.set(SESSION_COOKIE, createSessionToken(user.id, user.role), sessionCookieOptions());
+  return res;
+}
+
 export async function POST(req: Request) {
   try {
-    const body = await req.json();
+    syncCredentials();
+    const parsed = await readJson(req);
+    if (parsed instanceof Response) return parsed;
+    const body = parsed.body;
     const { userId, email, password } = body;
 
-    // Direct switch by userId
+    // Switching persona by userId: SYSTEM_ADMIN with a valid session only.
     if (userId) {
-      const user = await db.setCurrentUser(userId);
-      return NextResponse.json({ success: true, user });
+      const session = getSession(req);
+      const actor = session ? store.users.find((u) => u.id === session.uid) : undefined;
+      if (!actor) {
+        return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+      }
+      if (actor.role !== "SYSTEM_ADMIN") {
+        return NextResponse.json({ error: "Forbidden: insufficient role." }, { status: 403 });
+      }
+      const target = store.users.find((u) => u.id === userId);
+      if (!target) return NextResponse.json({ error: "User not found" }, { status: 404 });
+      return startSession(target);
     }
 
-    // Login by email
+    if (email !== undefined && (typeof email !== "string" || email.length > 320)) {
+      return NextResponse.json({ error: "Invalid email or password." }, { status: 401 });
+    }
+    if (password !== undefined && (typeof password !== "string" || password.length > 200)) {
+      return NextResponse.json({ error: "Invalid email or password." }, { status: 401 });
+    }
     if (email) {
-      const users = await db.getUsers();
-      const targetUser = users.find(
-        (u) => u.email.toLowerCase().trim() === email.toLowerCase().trim()
-      );
-
-      if (!targetUser) {
+      const ip = clientIp(req);
+      const wait = loginBlockedFor(ip, email);
+      if (wait > 0) {
         return NextResponse.json(
-          { error: "No account found matching this institutional email." },
-          { status: 401 }
+          { error: "Too many failed login attempts. Please try again later." },
+          { status: 429, headers: { "Retry-After": String(wait) } }
         );
       }
+      const inputEmail = String(email).toLowerCase().trim();
+      const targetUser = store.users.find((u) => {
+        const primary = u.email ? u.email.toLowerCase().trim() : "";
+        const applicant = u.applicantEmail ? u.applicantEmail.toLowerCase().trim() : "";
+        return primary === inputEmail || applicant === inputEmail;
+      });
+      const failLogin = () => {
+        recordLoginFailure(ip, email);
+        return NextResponse.json({ error: "Invalid email or password." }, { status: 401 });
+      };
+      if (!targetUser) return failLogin();
 
-      // Check applicant approval and password status
       if (targetUser.role === "STUDENT" && targetUser.enrollmentStatus === "APPLICANT" && !targetUser.passwordSet) {
         return NextResponse.json(
           {
@@ -56,29 +99,31 @@ export async function POST(req: Request) {
         );
       }
 
-      // Check password if user has a set password
-      if (targetUser.password && password && password !== "••••••••") {
-        if (targetUser.password !== password) {
-          return NextResponse.json(
-            { error: "Incorrect password. Please check your credentials." },
-            { status: 401 }
-          );
-        }
+      const demoOk = process.env.ALLOW_DEMO_LOGIN === "true" && process.env.NODE_ENV !== "production";
+      const hasPassword = typeof password === "string" && password.length > 0 && password !== "••••••••";
+
+      if (!hasPassword) {
+        if (!demoOk) return failLogin();
+      } else {
+        const hash = getPasswordHash(targetUser.id);
+        if (!hash || !verifyPassword(password, hash)) return failLogin();
       }
 
-      await db.setCurrentUser(targetUser.id);
-      return NextResponse.json({
-        success: true,
-        user: targetUser,
-        message: `Welcome back, ${targetUser.name}!`,
-      });
+      clearLoginFailures(ip, email);
+      return startSession(targetUser, { message: `Welcome back, ${targetUser.name}!` });
     }
 
     return NextResponse.json(
-      { error: "Please provide either email or userId to authenticate." },
+      { error: "Please provide email and password to authenticate." },
       { status: 400 }
     );
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
+}
+
+export async function DELETE() {
+  const res = NextResponse.json({ success: true });
+  res.cookies.set(SESSION_COOKIE, "", sessionCookieOptions(0));
+  return res;
 }

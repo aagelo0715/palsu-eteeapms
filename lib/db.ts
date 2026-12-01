@@ -40,6 +40,19 @@ export const prisma =
 if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = prisma;
 
 /**
+ * Returns true if a live PostgreSQL database connection string is provided.
+ */
+export function isPrismaConfigured(): boolean {
+  const url = process.env.DATABASE_URL;
+  return Boolean(
+    url &&
+    !url.includes("[PROJECT-REF]") &&
+    !url.includes("[YOUR-PASSWORD]") &&
+    (url.startsWith("postgres://") || url.startsWith("postgresql://"))
+  );
+}
+
+/**
  * Resilient In-Memory State Store
  * Pre-populated with realistic university ETEEAP records.
  * Ensures zero build-time database dependency errors on Vercel.
@@ -151,6 +164,49 @@ export const db = {
   },
 
   getUsers: async (role?: Role): Promise<User[]> => {
+    if (isPrismaConfigured()) {
+      try {
+        const where = role ? { role: role as any } : {};
+        const list = await prisma.user.findMany({
+          where,
+          include: { assignedAssessor: true },
+          orderBy: { createdAt: "desc" },
+        });
+        if (list && list.length > 0) {
+          return list.map((u) => ({
+            id: u.id,
+            name: u.name,
+            prefixTitle: u.prefixTitle,
+            firstName: u.firstName,
+            middleName: u.middleName,
+            lastName: u.lastName,
+            nameExtension: u.nameExtension,
+            suffixTitle: u.suffixTitle,
+            email: u.email,
+            role: u.role as Role,
+            avatar: u.avatar,
+            phone: u.phone,
+            department: u.department,
+            enrollmentStatus: u.enrollmentStatus as any,
+            corReceiptNo: u.corReceiptNo,
+            corPaidAmount: u.corPaidAmount,
+            corPaidDate: u.corPaidDate ? u.corPaidDate.toISOString() : null,
+            programId: u.programId,
+            studentIdNumber: u.studentIdNumber,
+            isApproved: u.isApproved,
+            passwordSet: u.passwordSet,
+            applicantEmail: u.applicantEmail,
+            applicationData: u.applicationData as any,
+            assignedAssessorId: u.assignedAssessorId,
+            assignedAssessor: u.assignedAssessor ? (u.assignedAssessor as any) : null,
+            createdAt: u.createdAt.toISOString(),
+            updatedAt: u.updatedAt.toISOString(),
+          }));
+        }
+      } catch (e) {
+        console.warn("[db.getUsers] Prisma query failed, using in-memory store:", e);
+      }
+    }
     let users = store.users;
     if (role) {
       users = users.filter((u) => u.role === role);
@@ -165,6 +221,47 @@ export const db = {
   },
 
   getUserById: async (id: string): Promise<User | undefined> => {
+    if (isPrismaConfigured()) {
+      try {
+        const u = await prisma.user.findUnique({
+          where: { id },
+          include: { assignedAssessor: true },
+        });
+        if (u) {
+          return {
+            id: u.id,
+            name: u.name,
+            prefixTitle: u.prefixTitle,
+            firstName: u.firstName,
+            middleName: u.middleName,
+            lastName: u.lastName,
+            nameExtension: u.nameExtension,
+            suffixTitle: u.suffixTitle,
+            email: u.email,
+            role: u.role as Role,
+            avatar: u.avatar,
+            phone: u.phone,
+            department: u.department,
+            enrollmentStatus: u.enrollmentStatus as any,
+            corReceiptNo: u.corReceiptNo,
+            corPaidAmount: u.corPaidAmount,
+            corPaidDate: u.corPaidDate ? u.corPaidDate.toISOString() : null,
+            programId: u.programId,
+            studentIdNumber: u.studentIdNumber,
+            isApproved: u.isApproved,
+            passwordSet: u.passwordSet,
+            applicantEmail: u.applicantEmail,
+            applicationData: u.applicationData as any,
+            assignedAssessorId: u.assignedAssessorId,
+            assignedAssessor: u.assignedAssessor ? (u.assignedAssessor as any) : null,
+            createdAt: u.createdAt.toISOString(),
+            updatedAt: u.updatedAt.toISOString(),
+          };
+        }
+      } catch (e) {
+        console.warn("[db.getUserById] Prisma query failed, using in-memory store:", e);
+      }
+    }
     const u = store.users.find((user) => user.id === id);
     if (!u) return undefined;
     if (u.assignedAssessorId) {
@@ -418,6 +515,28 @@ export const db = {
 
   // Programs & Courses
   getPrograms: async (): Promise<Program[]> => {
+    if (isPrismaConfigured()) {
+      try {
+        const list = await prisma.program.findMany({
+          include: { courses: true },
+          orderBy: { code: "asc" },
+        });
+        if (list && list.length > 0) {
+          return list.map((p) => {
+            const calculatedUnits = p.courses.reduce((sum, c) => sum + (c.units || 0), 0);
+            return {
+              id: p.id,
+              code: p.code,
+              title: p.title,
+              description: p.description,
+              totalUnits: calculatedUnits > 0 ? calculatedUnits : p.totalUnits,
+            };
+          });
+        }
+      } catch (e) {
+        console.warn("[db.getPrograms] Prisma query failed, using in-memory store:", e);
+      }
+    }
     return store.programs.map((p) => {
       const progCourses = store.courses.filter((c) => c.programId === p.id);
       const calculatedUnits = progCourses.reduce((sum, c) => sum + (c.units || 0), 0);
@@ -429,6 +548,27 @@ export const db = {
   },
 
   createProgram: async (progData: Omit<Program, "id">): Promise<Program> => {
+    if (isPrismaConfigured()) {
+      try {
+        const created = await prisma.program.create({
+          data: {
+            code: progData.code,
+            title: progData.title,
+            description: progData.description || null,
+            totalUnits: progData.totalUnits,
+          },
+        });
+        return {
+          id: created.id,
+          code: created.code,
+          title: created.title,
+          description: created.description,
+          totalUnits: created.totalUnits,
+        };
+      } catch (e) {
+        console.warn("[db.createProgram] Prisma create failed, saving to in-memory store:", e);
+      }
+    }
     const newProg: Program = {
       id: "prog_" + Math.random().toString(36).substring(2, 9),
       ...progData,
@@ -438,6 +578,37 @@ export const db = {
   },
 
   getCourses: async (programId?: string): Promise<Course[]> => {
+    if (isPrismaConfigured()) {
+      try {
+        const where = programId ? { programId } : {};
+        const list = await prisma.course.findMany({
+          where,
+          include: { prerequisiteCourse: true },
+          orderBy: { code: "asc" },
+        });
+        if (list && list.length > 0) {
+          return list.map((c) => ({
+            id: c.id,
+            programId: c.programId,
+            code: c.code,
+            title: c.title,
+            units: c.units,
+            prerequisiteCourseId: c.prerequisiteCourseId,
+            prerequisiteCourse: c.prerequisiteCourse
+              ? {
+                  id: c.prerequisiteCourse.id,
+                  programId: c.prerequisiteCourse.programId,
+                  code: c.prerequisiteCourse.code,
+                  title: c.prerequisiteCourse.title,
+                  units: c.prerequisiteCourse.units,
+                }
+              : null,
+          }));
+        }
+      } catch (e) {
+        console.warn("[db.getCourses] Prisma query failed, using in-memory store:", e);
+      }
+    }
     let courses = store.courses;
     if (programId) {
       courses = courses.filter((c) => c.programId === programId);
@@ -487,10 +658,48 @@ export const db = {
 
   // Academic Years & Subject Blocks
   getAcademicYears: async (): Promise<AcademicYear[]> => {
+    if (isPrismaConfigured()) {
+      try {
+        const list = await prisma.academicYear.findMany({
+          orderBy: { createdAt: "desc" },
+        });
+        if (list && list.length > 0) {
+          return list.map((ay) => ({
+            id: ay.id,
+            label: ay.label,
+            isActive: ay.isActive,
+          }));
+        }
+      } catch (e) {
+        console.warn("[db.getAcademicYears] Prisma fallback to memory:", e);
+      }
+    }
     return store.academicYears;
   },
 
   getSubjectBlocks: async (academicYearId?: string): Promise<SubjectBlock[]> => {
+    if (isPrismaConfigured()) {
+      try {
+        const where = academicYearId ? { academicYearId } : {};
+        const list = await prisma.subjectBlock.findMany({
+          where,
+          orderBy: { blockNumber: "asc" },
+        });
+        if (list && list.length > 0) {
+          return list.map((b) => ({
+            id: b.id,
+            academicYearId: b.academicYearId,
+            blockNumber: b.blockNumber,
+            startDate: b.startDate.toISOString(),
+            endDate: b.endDate.toISOString(),
+            maxSubjects: b.maxSubjects,
+            gradingDeadline: b.gradingDeadline.toISOString(),
+          }));
+        }
+      } catch (e) {
+        console.warn("[db.getSubjectBlocks] Prisma fallback to memory:", e);
+      }
+    }
     if (academicYearId) {
       return store.subjectBlocks.filter((b) => b.academicYearId === academicYearId);
     }
@@ -510,6 +719,60 @@ export const db = {
 
   // Schedules
   getSchedules: async (blockId?: string): Promise<Schedule[]> => {
+    if (isPrismaConfigured()) {
+      try {
+        const where = blockId ? { blockId } : {};
+        const list = await prisma.schedule.findMany({
+          where,
+          include: {
+            course: true,
+            teacher: true,
+            block: true,
+            studentSchedules: true,
+          },
+          orderBy: [{ blockId: "asc" }, { dayOfWeek: "asc" }, { startTime: "asc" }],
+        });
+        if (list && list.length > 0) {
+          return list.map((s) => ({
+            id: s.id,
+            courseId: s.courseId,
+            blockId: s.blockId,
+            dayOfWeek: s.dayOfWeek,
+            startTime: s.startTime,
+            endTime: s.endTime,
+            teacherId: s.teacherId,
+            maxCapacity: s.maxCapacity,
+            room: s.room || "Google Classroom",
+            section: s.section,
+            googleClassroomUrl: s.googleClassroomUrl,
+            course: s.course
+              ? {
+                  id: s.course.id,
+                  programId: s.course.programId,
+                  code: s.course.code,
+                  title: s.course.title,
+                  units: s.course.units,
+                }
+              : undefined,
+            teacher: s.teacher ? (s.teacher as any) : null,
+            block: s.block
+              ? {
+                  id: s.block.id,
+                  academicYearId: s.block.academicYearId,
+                  blockNumber: s.block.blockNumber,
+                  startDate: s.block.startDate.toISOString(),
+                  endDate: s.block.endDate.toISOString(),
+                  maxSubjects: s.block.maxSubjects,
+                  gradingDeadline: s.block.gradingDeadline.toISOString(),
+                }
+              : undefined,
+            enrolledCount: s.studentSchedules?.length || 0,
+          }));
+        }
+      } catch (e) {
+        console.warn("[db.getSchedules] Prisma fallback to memory:", e);
+      }
+    }
     let list = store.schedules;
     if (blockId) {
       list = list.filter((s) => s.blockId === blockId);
@@ -569,6 +832,30 @@ export const db = {
 
   // Requirements (10 CHED Items)
   getRequirements: async (studentId?: string): Promise<ApplicationRequirement[]> => {
+    if (isPrismaConfigured()) {
+      try {
+        const where = studentId ? { studentId } : {};
+        const list = await prisma.applicationRequirement.findMany({
+          where,
+          orderBy: { uploadedAt: "desc" },
+        });
+        if (list && list.length > 0) {
+          return list.map((r) => ({
+            id: r.id,
+            studentId: r.studentId,
+            documentType: r.documentType,
+            documentName: r.documentName || "document.pdf",
+            fileUrl: r.fileUrl,
+            status: r.status as RequirementStatus,
+            remarks: r.remarks,
+            uploadedAt: r.uploadedAt.toISOString(),
+            verifiedAt: r.verifiedAt ? r.verifiedAt.toISOString() : null,
+          }));
+        }
+      } catch (e) {
+        console.warn("[db.getRequirements] Prisma fallback to memory:", e);
+      }
+    }
     if (studentId) {
       const existing = store.requirements.filter((r) => r.studentId === studentId);
       if (existing.length > 0) return existing;
@@ -677,6 +964,48 @@ export const db = {
 
   // Assessments (Equivalency & Crediting)
   getAssessments: async (studentId?: string): Promise<SubjectAssessment[]> => {
+    if (isPrismaConfigured()) {
+      try {
+        const where = studentId ? { studentId } : {};
+        const list = await prisma.subjectAssessment.findMany({
+          where,
+          include: { course: true, assessor: true },
+          orderBy: { assessedAt: "desc" },
+        });
+        if (list && list.length > 0) {
+          return list.map((a) => {
+            let creditSource = "WORK_PORTFOLIO";
+            const text = ((a.basisExperience || "") + " " + (a.course?.code || "")).toLowerCase();
+            if (text.includes("tor") || text.includes("transcript") || text.includes("transfer")) {
+              creditSource = "PREVIOUS_TOR";
+            }
+            return {
+              id: a.id,
+              studentId: a.studentId,
+              courseId: a.courseId,
+              assessorId: a.assessorId,
+              status: a.status as AssessmentStatus,
+              creditSource,
+              basisExperience: a.basisExperience,
+              grade: a.grade,
+              assessedAt: a.assessedAt ? a.assessedAt.toISOString() : null,
+              course: a.course
+                ? {
+                    id: a.course.id,
+                    programId: a.course.programId,
+                    code: a.course.code,
+                    title: a.course.title,
+                    units: a.course.units,
+                  }
+                : undefined,
+              assessor: a.assessor ? (a.assessor as any) : null,
+            };
+          });
+        }
+      } catch (e) {
+        console.warn("[db.getAssessments] Prisma fallback to memory:", e);
+      }
+    }
     let list = store.assessments;
     if (studentId) {
       list = list.filter((a) => a.studentId === studentId);
@@ -733,6 +1062,72 @@ export const db = {
   getStudentSchedules: async (
     studentId?: string
   ): Promise<(StudentSchedule & { schedule?: Schedule })[]> => {
+    if (isPrismaConfigured()) {
+      try {
+        const where = studentId ? { studentId } : {};
+        const list = await prisma.studentSchedule.findMany({
+          where,
+          include: {
+            schedule: {
+              include: { course: true, teacher: true, block: true },
+            },
+            student: true,
+          },
+          orderBy: { createdAt: "desc" },
+        });
+        if (list && list.length > 0) {
+          return list.map((ss) => ({
+            id: ss.id,
+            studentId: ss.studentId,
+            scheduleId: ss.scheduleId,
+            directorApproved: ss.directorApproved,
+            teacherAdmitted: ss.teacherAdmitted,
+            grade: ss.grade,
+            passed: ss.passed,
+            createdAt: ss.createdAt.toISOString(),
+            student: ss.student ? (ss.student as any) : undefined,
+            schedule: ss.schedule
+              ? {
+                  id: ss.schedule.id,
+                  courseId: ss.schedule.courseId,
+                  blockId: ss.schedule.blockId,
+                  dayOfWeek: ss.schedule.dayOfWeek,
+                  startTime: ss.schedule.startTime,
+                  endTime: ss.schedule.endTime,
+                  teacherId: ss.schedule.teacherId,
+                  maxCapacity: ss.schedule.maxCapacity,
+                  room: ss.schedule.room || "Google Classroom",
+                  section: ss.schedule.section,
+                  googleClassroomUrl: ss.schedule.googleClassroomUrl,
+                  course: ss.schedule.course
+                    ? {
+                        id: ss.schedule.course.id,
+                        programId: ss.schedule.course.programId,
+                        code: ss.schedule.course.code,
+                        title: ss.schedule.course.title,
+                        units: ss.schedule.course.units,
+                      }
+                    : undefined,
+                  teacher: ss.schedule.teacher ? (ss.schedule.teacher as any) : null,
+                  block: ss.schedule.block
+                    ? {
+                        id: ss.schedule.block.id,
+                        academicYearId: ss.schedule.block.academicYearId,
+                        blockNumber: ss.schedule.block.blockNumber,
+                        startDate: ss.schedule.block.startDate.toISOString(),
+                        endDate: ss.schedule.block.endDate.toISOString(),
+                        maxSubjects: ss.schedule.block.maxSubjects,
+                        gradingDeadline: ss.schedule.block.gradingDeadline.toISOString(),
+                      }
+                    : undefined,
+                }
+              : undefined,
+          }));
+        }
+      } catch (e) {
+        console.warn("[db.getStudentSchedules] Prisma fallback to memory:", e);
+      }
+    }
     let list = store.studentSchedules;
     if (studentId) {
       list = list.filter((ss) => ss.studentId === studentId);

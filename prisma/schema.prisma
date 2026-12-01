@@ -34,6 +34,8 @@ enum AssessmentStatus {
 enum EnrollmentStatus {
   APPLICANT
   DOCUMENT_VERIFICATION
+  FOR_INTERVIEW
+  FOR_ASSESSMENT
   ASSESSMENT
   COR_PAYMENT_PENDING
   ENROLLED
@@ -64,6 +66,13 @@ model User {
   applicationData  Json?
   applicantEmail   String?
   studentIdNumber  String?
+  interviewDate    DateTime?
+  interviewTime    String?
+  interviewVenue   String?
+  interviewNotes   String?
+  assignedAssessorId String?
+  assignedAssessor   User?                  @relation("AssessorAssignments", fields: [assignedAssessorId], references: [id])
+  assignedStudents   User[]                 @relation("AssessorAssignments")
   programId        String?
   program          Program?                 @relation(fields: [programId], references: [id])
   createdAt        DateTime                 @default(now())

@@ -124,6 +124,16 @@ if [ ! -f .env ]; then
   cp .env.example .env
 fi
 
+# Ensure SESSION_SECRET is set to a secure random key if placeholder or missing
+if grep -q "CHANGE_ME" .env || ! grep -q "SESSION_SECRET=" .env; then
+  AUTO_SEC=$(openssl rand -hex 32 2>/dev/null || date +%s%N | sha256sum | head -c 64)
+  sed -i "s|CHANGE_ME_generate_with_openssl_rand_base64_32|$AUTO_SEC|g" .env
+  if ! grep -q "SESSION_SECRET=" .env; then
+    echo "SESSION_SECRET=\"$AUTO_SEC\"" >> .env
+  fi
+  echo -e "${GREEN}--> Auto-generated secure SESSION_SECRET in .env${NC}"
+fi
+
 # Chown directory to actual user
 chown -R "$APP_USER":"$APP_USER" "$APP_DIR"
 

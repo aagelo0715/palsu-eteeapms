@@ -190,20 +190,85 @@ export default function TeacherDashboardPage() {
   const [evalGrade, setEvalGrade] = useState<string>("1.25");
   const [evalBasis, setEvalBasis] = useState<string>("");
   const [savingEvaluation, setSavingEvaluation] = useState(false);
+  const [autoMappingPla, setAutoMappingPla] = useState(false);
+  const [plaSummary, setPlaSummary] = useState<{
+    suggestedCreditedCount: number;
+    projectedCreditedUnits: number;
+    verifiedArtifactsCount: number;
+    yearsOfExperience: number;
+    appliedCount: number;
+  } | null>(null);
+
+  const handleAutoMapPla = async (applySuggested: boolean) => {
+    if (!selectedCandidate) return;
+    setAutoMappingPla(true);
+    try {
+      const res = await fetch("/api/assessments/suggest", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          studentId: selectedCandidate.id,
+          applySuggested,
+          minConfidence: 65,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.mapping) {
+        setPlaSummary({
+          suggestedCreditedCount: data.mapping.suggestedCreditedCount,
+          projectedCreditedUnits: data.mapping.projectedCreditedUnits,
+          verifiedArtifactsCount: data.mapping.verifiedArtifactsCount,
+          yearsOfExperience: data.mapping.yearsOfExperience,
+          appliedCount: data.appliedCount || 0,
+        });
+        if (applySuggested && data.appliedCount > 0) {
+          const aRes = await fetch("/api/assessments", { cache: "no-store" });
+          const aData = await aRes.json();
+          if (aData.assessments) setAssessments(aData.assessments);
+          setFeedback({
+            type: "success",
+            msg: `PLA Engine auto-credited ${data.appliedCount} course(s) (${data.mapping.projectedCreditedUnits} units) based on ${selectedCandidate.name}'s verified experience & artifacts!`,
+          });
+        } else {
+          setFeedback({
+            type: "success",
+            msg: `PLA Engine matched ${data.mapping.suggestedCreditedCount} eligible course(s) (${data.mapping.projectedCreditedUnits} units). Click "Apply PLA Matches" to record them.`,
+          });
+        }
+      } else {
+        setFeedback({ type: "error", msg: data.error || "Failed to run PLA competency mapping." });
+      }
+    } catch (err: any) {
+      setFeedback({ type: "error", msg: err.message });
+    } finally {
+      setAutoMappingPla(false);
+    }
+  };
 
   // Synchronize hash with activeTab
   useEffect(() => {
-    const handleHash = () => {
-      const hash = window.location.hash.replace("#", "");
+    const syncHash = (rawHash?: string) => {
+      const hash = (rawHash ?? window.location.hash).replace("#", "");
       if (hash === "bidding") {
         setActiveTab("schedules");
       } else if (["overview", "rosters", "grades", "schedules", "assessments"].includes(hash)) {
         setActiveTab(hash as any);
+      } else if (!hash) {
+        setActiveTab("overview");
       }
     };
-    handleHash();
+    syncHash();
+    const handleHash = () => syncHash();
+    const handleTabNav = (e: Event) => {
+      const detail = (e as CustomEvent<{ hash?: string }>).detail;
+      syncHash(detail?.hash ?? "");
+    };
     window.addEventListener("hashchange", handleHash);
-    return () => window.removeEventListener("hashchange", handleHash);
+    window.addEventListener("tab-navigation", handleTabNav);
+    return () => {
+      window.removeEventListener("hashchange", handleHash);
+      window.removeEventListener("tab-navigation", handleTabNav);
+    };
   }, []);
 
   const fetchData = async () => {
@@ -219,6 +284,11 @@ export default function TeacherDashboardPage() {
         fetch("/api/programs", { cache: "no-store" }),
         fetch("/api/users?role=TEACHER", { cache: "no-store" }),
       ]);
+
+      if (uRes.status === 401) {
+        window.location.href = "/login";
+        return;
+      }
 
       const [uData, sData, bData, ssData, stData, cData, aData, pData, tData] = await Promise.all([
         uRes.json(),
@@ -1076,51 +1146,6 @@ export default function TeacherDashboardPage() {
           </button>
         </div>
       )}
-
-      {/* Navigation Tabs */}
-      <div className="flex border-b border-slate-200 gap-2 overflow-x-auto pb-1">
-        {[
-          { id: "overview", label: "Workload Overview", icon: Layers },
-          {
-            id: "assessments",
-            label: `Accreditation & Assessments (${assignedCandidates.length})`,
-            icon: Award,
-            highlight: assignedCandidates.length > 0,
-          },
-          { id: "rosters", label: "Class Rosters", icon: Users },
-          { id: "grades", label: "Grade Entry Matrix", icon: Award },
-          { id: "schedules", label: "Schedules & Open Bidding", icon: Clock },
-        ].map((tab) => {
-          const Icon = tab.icon;
-          const isActive = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              onClick={() => {
-                setActiveTab(tab.id as any);
-                if (typeof window !== "undefined") {
-                  window.location.hash = tab.id;
-                }
-              }}
-              className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs font-bold transition-all border whitespace-nowrap ${
-                isActive
-                  ? "bg-blue-900 text-white border-blue-900 shadow-sm"
-                  : tab.highlight
-                  ? "bg-amber-50 text-amber-900 border-amber-300 hover:bg-amber-100"
-                  : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:text-slate-900"
-              }`}
-            >
-              <Icon className={`w-4 h-4 ${isActive ? "text-amber-400" : tab.highlight ? "text-amber-600" : "text-slate-400"}`} />
-              <span>{tab.label}</span>
-              {tab.id === "grades" && unsavedGradesCount > 0 && (
-                <span className="ml-1 px-1.5 py-0.2 rounded-full bg-amber-400 text-slate-950 text-[10px] font-black">
-                  {unsavedGradesCount} unsaved
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
 
       {/* TAB 1: WORKLOAD OVERVIEW & MY TEACHING SCHEDULES */}
       {activeTab === "overview" && (
@@ -2220,6 +2245,27 @@ export default function TeacherDashboardPage() {
                         <Clock className="w-3 h-3 text-amber-500" />
                         <span>To Take ({candidateToTakeCount})</span>
                       </button>
+
+                      <button
+                        type="button"
+                        disabled={autoMappingPla || !selectedCandidate}
+                        onClick={() => handleAutoMapPla(false)}
+                        className="px-3 py-1.5 rounded-lg font-medium transition-colors border border-slate-300 bg-white text-[#0F2942] hover:bg-slate-50 disabled:opacity-50 flex items-center gap-1.5"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5 text-[#0F2942]" strokeWidth={1.5} />
+                        <span>{autoMappingPla ? "Mapping PLA..." : "Auto-map PLA"}</span>
+                      </button>
+
+                      {plaSummary && plaSummary.suggestedCreditedCount > 0 && plaSummary.appliedCount === 0 && (
+                        <button
+                          type="button"
+                          disabled={autoMappingPla}
+                          onClick={() => handleAutoMapPla(true)}
+                          className="px-3 py-1.5 rounded-lg font-medium transition-colors bg-[#0F2942] hover:bg-[#163859] text-white disabled:opacity-50 font-mono tabular-nums"
+                        >
+                          Apply {plaSummary.suggestedCreditedCount} matches ({plaSummary.projectedCreditedUnits}u)
+                        </button>
+                      )}
 
                       {(subjectSearch || subjectStatusFilter !== "ALL") && (
                         <button

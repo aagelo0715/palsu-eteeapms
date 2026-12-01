@@ -1,3 +1,5 @@
+import { readJson } from "@/lib/auth/http";
+import { requireRole } from "@/lib/auth/rbac";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { detectScheduleConflict, timeToMinutes } from "@/lib/business-logic";
@@ -34,12 +36,23 @@ export async function GET(req: Request) {
   }
 }
 
-export async function POST(req: Request) {
-  try {
-    const actorRole = (req.headers.get("x-user-role") as Role) || "ETEEAP_DIRECTOR";
-    const sessionUserId = req.headers.get("x-user-id");
+async function teacherOwns(auth: { role: string; user: { id: string } }, scheduleId: unknown): Promise<boolean> {
+  if (auth.role !== "TEACHER") return true;
+  if (typeof scheduleId !== "string") return false;
+  const s = (await db.getSchedules()).find((x) => x.id === scheduleId);
+  return !!s && s.teacherId === auth.user.id;
+}
 
-    const body = await req.json();
+export async function POST(req: Request) {
+  const auth = requireRole(req, ["SYSTEM_ADMIN", "ETEEAP_DIRECTOR", "TEACHER"]);
+  if (auth instanceof Response) return auth;
+  try {
+    const actorRole = auth.role;
+    const sessionUserId = auth.user.id;
+
+    const parsed = await readJson(req);
+    if (parsed instanceof Response) return parsed;
+    const body = parsed.body;
     const { action } = body;
 
     // ==========================================
@@ -47,7 +60,10 @@ export async function POST(req: Request) {
     // ==========================================
     if (action === "claim_bidding") {
       const { scheduleId, teacherId } = body;
-      const targetTeacherId = teacherId || sessionUserId;
+      const targetTeacherId = auth.role === "TEACHER" ? auth.user.id : teacherId || sessionUserId;
+      if (auth.role === "TEACHER" && teacherId && teacherId !== auth.user.id) {
+        return NextResponse.json({ error: "Forbidden: faculty may only bid for themselves." }, { status: 403 });
+      }
 
       if (!scheduleId || !targetTeacherId) {
         return NextResponse.json(
@@ -99,6 +115,7 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: "Forbidden: Unauthorized to release schedule." }, { status: 403 });
       }
 
+      if (!(await teacherOwns(auth, scheduleId))) return NextResponse.json({ error: "Forbidden: you may only modify your own schedules." }, { status: 403 });
       const updated = await db.claimScheduleTeacher(scheduleId, null);
       return NextResponse.json({
         success: true,
@@ -123,6 +140,7 @@ export async function POST(req: Request) {
         );
       }
 
+      if (!(await teacherOwns(auth, scheduleId))) return NextResponse.json({ error: "Forbidden: you may only modify your own schedules." }, { status: 403 });
       const updated = await db.updateSchedule(scheduleId, {
         googleClassroomUrl: googleClassroomUrl ? googleClassroomUrl.trim() : null,
       });
@@ -246,8 +264,12 @@ export async function POST(req: Request) {
 }
 
 export async function PATCH(req: Request) {
+  const auth = requireRole(req, ["SYSTEM_ADMIN", "ETEEAP_DIRECTOR", "TEACHER"]);
+  if (auth instanceof Response) return auth;
   try {
-    const body = await req.json();
+    const parsed = await readJson(req);
+    if (parsed instanceof Response) return parsed;
+    const body = parsed.body;
     const { scheduleId, googleClassroomUrl, ...otherUpdates } = body;
     if (!scheduleId) {
       return NextResponse.json({ error: "scheduleId is required" }, { status: 400 });
@@ -260,7 +282,9 @@ export async function PATCH(req: Request) {
       );
     }
 
+    if (!(await teacherOwns(auth, scheduleId))) return NextResponse.json({ error: "Forbidden: you may only modify your own schedules." }, { status: 403 });
     const updatePayload: any = { ...otherUpdates };
+    if (auth.role === "TEACHER") { delete updatePayload.teacherId; delete updatePayload.blockId; delete updatePayload.courseId; }
     if (googleClassroomUrl !== undefined) {
       updatePayload.googleClassroomUrl = googleClassroomUrl ? googleClassroomUrl.trim() : null;
     }

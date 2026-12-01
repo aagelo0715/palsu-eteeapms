@@ -39,7 +39,7 @@ interface AuditLogEntry {
   id: string;
   timestamp: string;
   actor: string;
-  category: "USER" | "AUTH" | "REGISTRATION" | "SYSTEM" | "CURRICULUM";
+  category: "USER" | "AUTH" | "REGISTRATION" | "VERIFICATION" | "ASSESSMENT" | "ADMISSION" | "SYSTEM" | "CURRICULUM";
   action: string;
   details: string;
   status: "SUCCESS" | "INFO" | "WARNING";
@@ -111,8 +111,33 @@ export default function AdminDashboardPage() {
   const [blocks, setBlocks] = useState<SubjectBlock[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // Tab navigation
+  // Tab navigation (controlled by Sidebar hash & tab-navigation events)
   const [activeTab, setActiveTab] = useState<"users" | "telemetry" | "programs" | "audit">("users");
+
+  useEffect(() => {
+    const syncTabFromHash = (rawHash?: string) => {
+      const hash = (rawHash ?? window.location.hash).replace("#", "");
+      if (hash === "telemetry" || hash === "programs" || hash === "audit" || hash === "users") {
+        setActiveTab(hash);
+      } else if (hash === "config") {
+        setActiveTab("audit");
+      } else if (!hash) {
+        setActiveTab("users");
+      }
+    };
+    syncTabFromHash();
+    const onHash = () => syncTabFromHash();
+    const onTabNav = (e: Event) => {
+      const detail = (e as CustomEvent<{ hash?: string }>).detail;
+      syncTabFromHash(detail?.hash ?? "");
+    };
+    window.addEventListener("hashchange", onHash);
+    window.addEventListener("tab-navigation", onTabNav);
+    return () => {
+      window.removeEventListener("hashchange", onHash);
+      window.removeEventListener("tab-navigation", onTabNav);
+    };
+  }, []);
 
   // User search and filter
   const [searchQuery, setSearchQuery] = useState("");
@@ -171,19 +196,21 @@ export default function AdminDashboardPage() {
 
   const fetchData = async () => {
     try {
-      const [uRes, pRes, bRes, sRes, cRes] = await Promise.all([
+      const [uRes, pRes, bRes, sRes, cRes, aRes] = await Promise.all([
         fetch("/api/users"),
         fetch("/api/programs"),
         fetch("/api/blocks"),
         fetch("/api/schedules"),
         fetch("/api/courses"),
+        fetch("/api/audit-logs"),
       ]);
-      const [uData, pData, bData, sData, cData] = await Promise.all([
+      const [uData, pData, bData, sData, cData, aData] = await Promise.all([
         uRes.json(),
         pRes.json(),
         bRes.json(),
         sRes.json(),
         cRes.json(),
+        aRes.ok ? aRes.json() : Promise.resolve({}),
       ]);
 
       if (uData.users) setUsers(uData.users);
@@ -192,6 +219,7 @@ export default function AdminDashboardPage() {
       if (bData.blocks) setBlocks(bData.blocks);
       if (sData.schedules) setSchedules(sData.schedules);
       if (cData.courses) setCourses(cData.courses);
+      if (Array.isArray(aData.logs) && aData.logs.length > 0) setAuditLogs(aData.logs);
     } catch (err) {
       console.error(err);
     } finally {
@@ -683,69 +711,6 @@ export default function AdminDashboardPage() {
           </div>
           <div className="text-xs text-slate-500 mt-1">PalSU ETEEAP Core Services Online</div>
         </div>
-      </div>
-
-      {/* Navigation Tabs */}
-      <div className="border-b border-slate-200 flex flex-wrap gap-2 text-sm font-semibold">
-        <button
-          onClick={() => setActiveTab("users")}
-          className={`pb-3 px-3 transition-colors border-b-2 flex items-center gap-2 ${
-            activeTab === "users"
-              ? "border-blue-900 text-blue-900 font-bold"
-              : "border-transparent text-slate-500 hover:text-slate-800"
-          }`}
-        >
-          <Users className="w-4 h-4" />
-          <span>User Account Directory</span>
-          <span className="px-2 py-0.5 rounded-full text-xs bg-slate-100 text-slate-700 font-bold">
-            {users.length}
-          </span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab("telemetry")}
-          className={`pb-3 px-3 transition-colors border-b-2 flex items-center gap-2 ${
-            activeTab === "telemetry"
-              ? "border-blue-900 text-blue-900 font-bold"
-              : "border-transparent text-slate-500 hover:text-slate-800"
-          }`}
-        >
-          <Activity className="w-4 h-4" />
-          <span>System Health &amp; Telemetry</span>
-          <span className="px-2 py-0.5 rounded-full text-xs bg-emerald-100 text-emerald-800 font-bold">
-            Healthy
-          </span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab("programs")}
-          className={`pb-3 px-3 transition-colors border-b-2 flex items-center gap-2 ${
-            activeTab === "programs"
-              ? "border-blue-900 text-blue-900 font-bold"
-              : "border-transparent text-slate-500 hover:text-slate-800"
-          }`}
-        >
-          <GraduationCap className="w-4 h-4" />
-          <span>Curriculum Inventory</span>
-          <span className="px-2 py-0.5 rounded-full text-xs bg-amber-100 text-amber-900 font-bold">
-            5 Tracks
-          </span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab("audit")}
-          className={`pb-3 px-3 transition-colors border-b-2 flex items-center gap-2 ${
-            activeTab === "audit"
-              ? "border-blue-900 text-blue-900 font-bold"
-              : "border-transparent text-slate-500 hover:text-slate-800"
-          }`}
-        >
-          <FileText className="w-4 h-4" />
-          <span>Audit Logs &amp; Maintenance</span>
-          <span className="px-2 py-0.5 rounded-full text-xs bg-slate-100 text-slate-700 font-bold">
-            {auditLogs.length}
-          </span>
-        </button>
       </div>
 
       {/* =========================================================================
@@ -1348,10 +1313,21 @@ export default function AdminDashboardPage() {
                 >
                   <option value="ALL">All Categories</option>
                   <option value="USER">User Events</option>
+                  <option value="VERIFICATION">Verification</option>
+                  <option value="ASSESSMENT">PLA Assessment</option>
+                  <option value="ADMISSION">Admissions</option>
                   <option value="REGISTRATION">Registration</option>
                   <option value="SYSTEM">System Health</option>
                   <option value="CURRICULUM">Curriculum</option>
                 </select>
+                <a
+                  href="/api/audit-logs?format=csv"
+                  download="psu-eteeap-audit-trail.csv"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold transition-colors"
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  <span>Export CSV</span>
+                </a>
               </div>
             </div>
 

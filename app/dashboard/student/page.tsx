@@ -112,22 +112,35 @@ export default function StudentDashboardPage() {
 
   // Synchronize hash with activeTab
   useEffect(() => {
-    const handleHash = () => {
-      const hash = window.location.hash.replace("#", "");
+    const syncHash = (rawHash?: string) => {
+      const hash = (rawHash ?? window.location.hash).replace("#", "");
       if (hash === "requirements") setActiveTab("requirements");
       else if (hash === "roadmap") setActiveTab("roadmap");
       else if (hash === "selector" || hash === "schedules") setActiveTab("schedules");
       else if (hash === "my-classes" || hash === "classes") setActiveTab("my-classes");
-      else if (hash === "overview") setActiveTab("overview");
+      else if (!hash || hash === "overview") setActiveTab("overview");
     };
-    handleHash();
+    syncHash();
+    const handleHash = () => syncHash();
+    const handleTabNav = (e: Event) => {
+      const detail = (e as CustomEvent<{ hash?: string }>).detail;
+      syncHash(detail?.hash ?? "");
+    };
     window.addEventListener("hashchange", handleHash);
-    return () => window.removeEventListener("hashchange", handleHash);
+    window.addEventListener("tab-navigation", handleTabNav);
+    return () => {
+      window.removeEventListener("hashchange", handleHash);
+      window.removeEventListener("tab-navigation", handleTabNav);
+    };
   }, []);
 
   const fetchData = async () => {
     try {
       const uRes = await fetch("/api/auth/session");
+      if (uRes.status === 401) {
+        window.location.href = "/login";
+        return;
+      }
       const uData = await uRes.json();
       const student = uData.user;
       if (student) setCurrentUser(student);
@@ -709,63 +722,6 @@ export default function StudentDashboardPage() {
           </button>
         </div>
       )}
-
-      {/* SEGMENTED NAVIGATION PILLS */}
-      <div className="flex border-b border-slate-200 gap-2 overflow-x-auto pb-1">
-        {[
-          { id: "overview", label: "Onboarding & Progress", icon: LayoutDashboard },
-          {
-            id: "roadmap",
-            label: `Curriculum Checklist (${earnedUnits}/${totalProgramUnits}u)`,
-            icon: Layers,
-            badge: `${completionRate}%`,
-          },
-          {
-            id: "schedules",
-            label: `Modular Registration (${availableSchedules.length})`,
-            icon: Calendar,
-          },
-          {
-            id: "my-classes",
-            label: `Enrolled Classes (${studentSchedules.length})`,
-            icon: CheckCircle2,
-          },
-          {
-            id: "requirements",
-            label: `10-Point CHED Hub (${approvedDocs}/10)`,
-            icon: FileText,
-          },
-        ].map((tab) => {
-          const Icon = tab.icon;
-          const isActive = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              onClick={() => {
-                setActiveTab(tab.id as any);
-                if (typeof window !== "undefined") {
-                  window.location.hash = tab.id;
-                }
-              }}
-              className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs font-bold transition-all border whitespace-nowrap ${
-                isActive
-                  ? "bg-blue-900 text-white border-blue-900 shadow-sm"
-                  : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:text-slate-900"
-              }`}
-            >
-              <Icon className={`w-4 h-4 ${isActive ? "text-amber-400" : "text-slate-400"}`} />
-              <span>{tab.label}</span>
-              {tab.badge && (
-                <span className={`ml-1 px-1.5 py-0.2 rounded-full text-[10px] font-black ${
-                  isActive ? "bg-amber-400 text-slate-950" : "bg-blue-100 text-blue-900"
-                }`}>
-                  {tab.badge}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
 
       {/* ============================================================== */}
       {/* 4-STAGE APPLICATION & ONBOARDING PROGRESS TRACKER STEPPER       */}

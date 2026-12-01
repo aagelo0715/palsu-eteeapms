@@ -20,6 +20,8 @@ tar --exclude='node_modules' \
     --exclude='.git' \
     --exclude='scratch' \
     --exclude='.system_generated' \
+    --exclude='.env' \
+    --exclude='.env.local' \
     --exclude='*.zip' \
     --exclude='*.tar.gz' \
     -czvf "$OUTPUT_TAR" .
@@ -27,7 +29,7 @@ tar --exclude='node_modules' \
 echo "Created tarball: $OUTPUT_TAR ($(du -h "$OUTPUT_TAR" | cut -f1))"
 
 if command -v zip &> /dev/null; then
-  zip -r "$OUTPUT_ZIP" . -x "node_modules/*" ".next/*" ".git/*" "scratch/*" "*.tar.gz" "*.zip"
+  zip -r "$OUTPUT_ZIP" . -x "node_modules/*" ".next/*" ".git/*" "scratch/*" ".env" ".env.local" "*.tar.gz" "*.zip"
   echo "Created zip: $OUTPUT_ZIP ($(du -h "$OUTPUT_ZIP" | cut -f1))"
 fi
 

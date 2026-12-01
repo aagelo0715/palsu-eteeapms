@@ -1,5 +1,8 @@
+import { readJson } from "@/lib/auth/http";
+import { requireRole, ALL_ROLES } from "@/lib/auth/rbac";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { recordAuditLog } from "@/lib/audit-log";
 import { Role, Course } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -53,9 +56,13 @@ function validateAssessmentItem(item: AssessmentItemPayload): { valid: boolean; 
 }
 
 export async function GET(req: Request) {
+  const auth = requireRole(req, ALL_ROLES);
+  if (auth instanceof Response) return auth;
   try {
     const { searchParams } = new URL(req.url);
-    const studentId = searchParams.get("studentId") || undefined;
+    const reqStudent = searchParams.get("studentId") || undefined;
+    if (auth.role === "STUDENT" && reqStudent && reqStudent !== auth.user.id) return NextResponse.json({ error: "Forbidden: you may only access your own records." }, { status: 403 });
+    const studentId = auth.role === "STUDENT" ? auth.user.id : reqStudent;
     
     const assessments = await db.getAssessments(studentId);
 
@@ -111,10 +118,12 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
+  const auth = requireRole(req, ["SYSTEM_ADMIN", "ETEEAP_DIRECTOR", "TEACHER"]);
+  if (auth instanceof Response) return auth;
   try {
-    // Role-based security check via sanitized institutional headers
-    const actorRole = (req.headers.get("x-user-role") as Role) || "ETEEAP_DIRECTOR";
-    const sessionUserId = req.headers.get("x-user-id") || null;
+    // Role-based security check via verified session
+    const actorRole = auth.role;
+    const sessionUserId = auth.user.id;
 
     if (actorRole !== "ETEEAP_DIRECTOR" && actorRole !== "TEACHER" && actorRole !== "SYSTEM_ADMIN") {
       return NextResponse.json(
@@ -123,7 +132,9 @@ export async function POST(req: Request) {
       );
     }
 
-    const body = await req.json();
+    const parsed = await readJson(req);
+    if (parsed instanceof Response) return parsed;
+    const body = parsed.body;
     const items: AssessmentItemPayload[] = Array.isArray(body.assessments)
       ? body.assessments
       : [body];
@@ -165,9 +176,21 @@ export async function POST(req: Request) {
       );
     }
 
+    recordAuditLog({
+      actorId: auth.user.id,
+      actor: `${auth.user.name} (${auth.role})`,
+      actorRole: auth.role,
+      category: "ASSESSMENT",
+      action: "COMPETENCY_ASSESSMENT_SAVED",
+      targetId: savedRecords[0]?.studentId || null,
+      details: `Recorded competency equivalency evaluation for ${savedRecords.length} course(s).`,
+      status: "SUCCESS",
+    });
+
     return NextResponse.json({
       success: true,
       processedCount: savedRecords.length,
+      assessment: savedRecords[0] || null,
       assessments: savedRecords,
       warnings: validationErrors.length > 0 ? validationErrors : undefined,
       message: `Equivalency evaluation successfully recorded for ${savedRecords.length} course(s).`,

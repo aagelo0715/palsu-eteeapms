@@ -7,6 +7,12 @@
     "build": "prisma generate && next build",
     "start": "next start",
     "lint": "next lint",
+    "typecheck": "tsc --noEmit",
+    "test:verify": "tsx scripts/test-verification.ts",
+    "test:smoke": "tsx tests/smoke.ts",
+    "test:workflow": "tsx tests/workflow-e2e.ts",
+    "test:uploads": "tsx tests/uploads.test.ts",
+    "test": "npm run typecheck && npm run test:verify && npm run test:uploads",
     "db:generate": "prisma generate",
     "db:push": "prisma db push",
     "db:seed": "tsx prisma/seed.ts"

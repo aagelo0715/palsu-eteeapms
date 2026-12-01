@@ -349,12 +349,22 @@ The application includes dedicated printable modal systems and an in-browser doc
 
 ## 9. Security, Quality Assurance & Verification
 
-- **Role-Based Access Control (RBAC)**: All dashboard routes are guarded by institutional role definitions (`ADMIN`, `DIRECTOR`, `STAFF`, `TEACHER`, `STUDENT`).
-- **Prerequisite Validation**: Prevents unauthorized enrollment in advanced courses.
-- **Timeslot Conflict Guard**: Enforces non-overlapping schedule constraints.
-- **Type Safety**: Full codebase validation with `npx tsc --noEmit` ensures zero TypeScript compilation errors.
-- **Serverless Resilience**: In-memory store handles all reads and writes seamlessly when a PostgreSQL server is unavailable, preventing downtime during demonstrations or edge deployments.
-- **Automated Seeding Verification**: Pre-configured test runner validates dataset counts and business rules upon initialization.
+- **Secure Session Cookie Architecture**: Replaced passwordless user switching with an `HttpOnly`, `SameSite=Lax`, signed HMAC-SHA256 session cookie (`palsu_session`).
+- **Scrypt Password Hashing & Vault Isolation**: All user passwords are encrypted using Node.js built-in `scrypt` hashing. Hashes are managed in an isolated credential vault (`lib/auth/credentials.ts`) to prevent password leaks during API serialization.
+- **Role-Based Access Control (RBAC)**: All dashboard routes and API write handlers enforce institutional role authorization via Next.js Edge Middleware and the `requireRole()` guard (`SYSTEM_ADMIN`, `ETEEAP_DIRECTOR`, `OFFICE_STAFF`, `TEACHER`, `STUDENT`).
+- **Resource Ownership Scoping**:
+  - **Candidates (`STUDENT`)**: Enforced at the API layer; students can only view, submit, and drop requirements or enrollments matching their verified session identity (`x-user-id`).
+  - **Faculty (`TEACHER`)**: Instructors can only view rosters, claim open bidding slots, and enter grades for schedules where `schedule.teacherId === auth.user.id`.
+- **Brute-Force Rate Limiting**: In-memory rate limiter on authentication endpoints throttles excessive failed login attempts per IP and email address (5 failed attempts trigger HTTP 429 with `Retry-After`).
+- **Document & Binary Magic-Byte Inspection**: Upload validation checks actual binary magic bytes (`%PDF-`, `\x89PNG`, `\xFF\xD8\xFF`, `RIFF`) rather than trusting file extensions or client headers, rejecting path traversal (`/uploads/../`) and payloads exceeding 5MB.
+- **Safe JSON Request Parser**: All mutation handlers use a bounded body reader (`lib/auth/http.ts`) that returns HTTP 400 or 413 on malformed syntax or oversized payloads, preventing unhandled 500 server crashes.
+- **Curriculum Invariant Guards**: Enforces program unit totals (146 units for BE/FM/HRM, 155 units for MM, 212 units for PetE), prerequisite chain verification, and timeslot conflict detection.
+- **Automated Verification Suites**:
+  - `npm run typecheck`: Strict TypeScript compiler validation (`tsc --noEmit`).
+  - `npm run test:verify`: Validates all 5 curricula unit sums, prerequisite references, and 10 CHED requirements.
+  - `npm run test:uploads`: Tests binary magic-byte inspection, traversal protection, and size bounds.
+  - `npm run test:smoke`: Validates live HTTP response status codes across 25 routes.
+  - `npm run test:workflow`: Simulates the complete 9-stage institutional candidate lifecycle end-to-end.
 
 ---
 

@@ -38,6 +38,13 @@ echo "[2/4] Ensuring environment configuration..."
 if [ ! -f .env ]; then
   cp .env.example .env
 fi
+if grep -q "CHANGE_ME" .env || ! grep -q "SESSION_SECRET=" .env; then
+  AUTO_SEC=$(openssl rand -hex 32 2>/dev/null || date +%s%N | sha256sum | head -c 64)
+  sed -i "s|CHANGE_ME_generate_with_openssl_rand_base64_32|$AUTO_SEC|g" .env
+  if ! grep -q "SESSION_SECRET=" .env; then
+    echo "SESSION_SECRET=\"$AUTO_SEC\"" >> .env
+  fi
+fi
 
 echo "[3/4] Building and starting Docker container..."
 docker compose up -d --build

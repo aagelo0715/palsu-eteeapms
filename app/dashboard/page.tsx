@@ -9,8 +9,12 @@ export default function DashboardRootPage() {
 
   useEffect(() => {
     fetch("/api/auth/session")
-      .then((res) => res.json())
-      .then((data) => {
+      .then(async (res) => {
+        if (res.status === 401) {
+          router.replace("/login");
+          return;
+        }
+        const data = await res.json();
         if (data.user) {
           const role = data.user.role;
           if (role === "SYSTEM_ADMIN") router.push("/dashboard/admin");
@@ -19,10 +23,10 @@ export default function DashboardRootPage() {
           else if (role === "TEACHER") router.push("/dashboard/teacher");
           else router.push("/dashboard/student");
         } else {
-          router.push("/dashboard/director");
+          router.replace("/login");
         }
       })
-      .catch(() => router.push("/dashboard/director"));
+      .catch(() => router.replace("/login"));
   }, [router]);
 
   return (

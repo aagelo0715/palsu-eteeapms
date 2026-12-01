@@ -24,7 +24,12 @@ export default function PrintableGraduationClearanceModal({
 
   useEffect(() => {
     setMounted(true);
-  }, []);
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [onClose]);
 
   if (!isOpen || !mounted || !auditResult || !student) return null;
 
@@ -117,6 +122,7 @@ export default function PrintableGraduationClearanceModal({
             </button>
             <button
               onClick={onClose}
+              aria-label="Close modal"
               className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white transition-colors"
             >
               <X className="w-4 h-4" />

@@ -24,7 +24,12 @@ export default function PrintableCORModal({
 
   useEffect(() => {
     setMounted(true);
-  }, []);
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [onClose]);
 
   if (!isOpen || !mounted || !student) return null;
 
@@ -119,6 +124,7 @@ export default function PrintableCORModal({
             </button>
             <button
               onClick={onClose}
+              aria-label="Close modal"
               className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
             >
               <X className="w-5 h-5" />

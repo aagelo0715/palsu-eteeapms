@@ -24,6 +24,9 @@ import {
   FileText,
   UserPlus,
   Building,
+  Activity,
+  Pin,
+  PinOff,
 } from "lucide-react";
 
 interface SidebarProps {
@@ -40,6 +43,10 @@ export default function Sidebar({
   const pathname = usePathname();
   const [currentHash, setCurrentHash] = useState("");
   const [pendingCount, setPendingCount] = useState<number>(0);
+  const [isHovered, setIsHovered] = useState(false);
+  const [isPinned, setIsPinned] = useState(false);
+
+  const isExpanded = isOpen || isHovered || isPinned;
 
   useEffect(() => {
     const handleHash = () => {
@@ -92,14 +99,14 @@ export default function Sidebar({
   > = {
     SYSTEM_ADMIN: [
       {
-        label: "Admin Overview",
+        label: "User Directory",
         href: "/dashboard/admin",
-        icon: LayoutDashboard,
+        icon: Users,
       },
       {
-        label: "User Management",
-        href: "/dashboard/admin#users",
-        icon: Users,
+        label: "Health & Telemetry",
+        href: "/dashboard/admin#telemetry",
+        icon: Activity,
       },
       {
         label: "Degree Programs",
@@ -107,8 +114,8 @@ export default function Sidebar({
         icon: GraduationCap,
       },
       {
-        label: "System Settings",
-        href: "/dashboard/admin#config",
+        label: "Audit Logs & Maintenance",
+        href: "/dashboard/admin#audit",
         icon: Shield,
       },
     ],
@@ -282,35 +289,44 @@ export default function Sidebar({
       )}
 
       <aside
-        className={`fixed top-16 bottom-0 left-0 z-40 w-64 border-r border-slate-200 bg-white flex flex-col justify-between transition-transform duration-200 ease-in-out lg:translate-x-0 ${
-          isOpen ? "translate-x-0" : "-translate-x-full"
-        }`}
+        onMouseEnter={() => setIsHovered(true)}
+        onMouseLeave={() => setIsHovered(false)}
+        className={`fixed top-16 bottom-0 left-0 z-40 border-r border-slate-200 bg-white flex flex-col justify-between transition-[width,transform,box-shadow] duration-200 ease-in-out lg:translate-x-0 overflow-hidden ${
+          isOpen ? "translate-x-0 w-64" : "-translate-x-full"
+        } ${isExpanded ? "lg:w-64 lg:shadow-lg" : "lg:w-[72px]"}`}
       >
-        <div className="overflow-y-auto px-3 py-4 flex-1">
+        <div className="overflow-y-auto overflow-x-hidden px-2.5 py-4 flex-1">
           {/* Active Persona Profile Card */}
-          <div className="mb-4 rounded-xl border border-slate-200 bg-slate-50/80 p-3.5 shadow-sm">
-            <div className="flex items-center gap-3">
+          <div
+            className={`mb-4 rounded-xl border border-slate-200 bg-slate-50/80 transition-all ${
+              isExpanded ? "p-3" : "p-2 flex justify-center"
+            }`}
+          >
+            <div className={`flex items-center ${isExpanded ? "gap-3" : "justify-center"}`}>
               <img
                 src={
                   currentUser.avatar ||
                   "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100"
                 }
                 alt={currentUser.name}
-                className="w-10 h-10 rounded-full object-cover border border-slate-300 shadow-sm"
+                title={`${currentUser.name} (${config.label})`}
+                className="w-9 h-9 rounded-full object-cover border border-slate-300 shrink-0"
               />
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-bold text-slate-900 leading-tight">
-                  {currentUser.name}
-                </p>
-                <span
-                  className={`inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded text-[10px] font-semibold border ${config.bg}`}
-                >
-                  <config.icon className="w-3 h-3" />
-                  {config.label}
-                </span>
-              </div>
+              {isExpanded && (
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-bold text-slate-900 leading-tight">
+                    {currentUser.name}
+                  </p>
+                  <span
+                    className={`inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded text-[10px] font-semibold border ${config.bg}`}
+                  >
+                    <config.icon className="w-3 h-3" />
+                    {config.label}
+                  </span>
+                </div>
+              )}
             </div>
-            {currentUser.department && (
+            {isExpanded && currentUser.department && (
               <p className="mt-2 text-[11px] text-slate-500 line-clamp-1">
                 {currentUser.department}
               </p>
@@ -319,9 +335,25 @@ export default function Sidebar({
 
           {/* Navigation Section */}
           <div className="space-y-1">
-            <div className="px-2 py-1 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-              {config.short} Workspace
-            </div>
+            {isExpanded ? (
+              <div className="px-2.5 pt-1 pb-1.5 flex items-center justify-between text-xs font-medium text-slate-500">
+                <span className="truncate">{config.short} workspace</span>
+                <button
+                  type="button"
+                  onClick={() => setIsPinned((prev) => !prev)}
+                  title={isPinned ? "Unpin sidebar (auto-minimize)" : "Pin sidebar open"}
+                  className="hidden lg:inline-flex p-1 rounded text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+                >
+                  {isPinned ? (
+                    <PinOff className="w-3.5 h-3.5" strokeWidth={1.5} />
+                  ) : (
+                    <Pin className="w-3.5 h-3.5" strokeWidth={1.5} />
+                  )}
+                </button>
+              </div>
+            ) : (
+              <div className="h-px bg-slate-200/80 mx-2 my-2" />
+            )}
             {currentNav.map((item) => {
               const [itemPath, itemHash] = item.href.split("#");
               const isPathMatch = pathname === itemPath;
@@ -371,41 +403,41 @@ export default function Sidebar({
                 <Link
                   key={item.href}
                   href={item.href}
+                  title={!isExpanded ? item.label : undefined}
                   onClick={handleItemClick}
-                  className={`group flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition-all ${
+                  className={`group relative flex items-center rounded-lg py-2.5 text-sm font-medium transition-colors ${
+                    isExpanded ? "justify-between px-3" : "justify-center px-2"
+                  } ${
                     isActive
-                      ? isHighlighted
-                        ? "bg-amber-600 text-white shadow-sm font-bold"
-                        : "bg-blue-900 text-white shadow-sm font-semibold"
-                      : isHighlighted
-                      ? "bg-amber-50/90 border border-amber-300 text-amber-950 font-bold hover:bg-amber-100"
-                      : "text-slate-700 hover:bg-slate-100 hover:text-slate-900"
+                      ? "bg-slate-100 text-[#0F2942] font-semibold"
+                      : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
                   }`}
                 >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <Icon
-                      className={`h-4 w-4 shrink-0 transition-colors ${
-                        isActive
-                          ? isHighlighted
-                            ? "text-amber-100"
-                            : "text-amber-400"
-                          : isHighlighted
-                          ? "text-amber-600"
-                          : "text-slate-400 group-hover:text-slate-600"
-                      }`}
-                    />
-                    <span className="truncate">{item.label}</span>
+                  {isActive && (
+                    <span className="absolute left-0 top-1.5 bottom-1.5 w-0.5 rounded-full bg-[#0F2942]" />
+                  )}
+                  <div className={`flex items-center min-w-0 ${isExpanded ? "gap-2.5" : "justify-center"}`}>
+                    <div className="relative shrink-0">
+                      <Icon
+                        strokeWidth={1.5}
+                        className={`h-[18px] w-[18px] transition-colors ${
+                          isActive
+                            ? "text-[#0F2942]"
+                            : "text-slate-500 group-hover:text-slate-800"
+                        }`}
+                      />
+                      {!isExpanded && isHighlighted && (
+                        <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-amber-500 ring-2 ring-white" />
+                      )}
+                    </div>
+                    {isExpanded && <span className="truncate">{item.label}</span>}
                   </div>
-                  {item.badge && (
+                  {isExpanded && item.badge && (
                     <span
-                      className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full border transition-all ${
-                        isActive
-                          ? isHighlighted
-                            ? "bg-white text-amber-900 border-white font-black shadow-xs"
-                            : "bg-blue-800 text-amber-300 border-blue-700 font-extrabold"
-                          : isHighlighted
-                          ? "bg-amber-500 text-slate-950 border-amber-400 font-black shadow-xs animate-pulse"
-                          : "bg-slate-100 text-slate-600 border-slate-200"
+                      className={`text-[11px] font-mono tabular-nums shrink-0 ${
+                        isHighlighted
+                          ? "px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 font-medium"
+                          : "text-slate-400"
                       }`}
                     >
                       {item.badge}
@@ -418,27 +450,35 @@ export default function Sidebar({
         </div>
 
         {/* Footer info */}
-        <div className="p-3 border-t border-slate-200 bg-slate-50/50">
-          <div className="flex items-center justify-between mb-2">
-            <div className="flex items-center gap-2">
-              <img src="/palsu-logo.png" alt="PalSU" className="w-6 h-6 object-contain" />
-              <img src="/eteeap-logo.png?v=3" alt="ETEEAP" className="w-6 h-6 object-contain" />
-            </div>
-            <Link
-              href="/about"
-              className="text-[11px] font-bold text-blue-900 hover:text-blue-700 hover:underline flex items-center gap-1"
-              title="PalSU Vision, Mission & Core Values"
-            >
-              <span>About PalSU</span>
+        <div className={`border-t border-slate-200 bg-slate-50/50 ${isExpanded ? "p-3" : "py-3 px-2 flex justify-center"}`}>
+          {isExpanded ? (
+            <>
+              <div className="flex items-center justify-between mb-2">
+                <div className="flex items-center gap-2">
+                  <img src="/palsu-logo.png" alt="PalSU" className="w-6 h-6 object-contain" />
+                  <img src="/eteeap-logo.png?v=3" alt="ETEEAP" className="w-6 h-6 object-contain" />
+                </div>
+                <Link
+                  href="/about"
+                  className="text-[11px] font-bold text-blue-900 hover:text-blue-700 hover:underline flex items-center gap-1"
+                  title="PalSU Vision, Mission & Core Values"
+                >
+                  <span>About PalSU</span>
+                </Link>
+              </div>
+              <div className="text-[11px] text-slate-500 flex items-center justify-between">
+                <span>Palawan State University</span>
+                <span className="font-semibold text-emerald-600 flex items-center gap-1">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                  ETEEAP Center
+                </span>
+              </div>
+            </>
+          ) : (
+            <Link href="/about" title="About Palawan State University">
+              <img src="/palsu-logo.png" alt="PalSU" className="w-7 h-7 object-contain" />
             </Link>
-          </div>
-          <div className="text-[11px] text-slate-500 flex items-center justify-between">
-            <span>Palawan State University</span>
-            <span className="font-semibold text-emerald-600 flex items-center gap-1">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-              ETEEAP Center
-            </span>
-          </div>
+          )}
         </div>
       </aside>
     </>

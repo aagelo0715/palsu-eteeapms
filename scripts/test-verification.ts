@@ -18,6 +18,8 @@ import {
   daysOverlap,
 } from "../lib/business-logic";
 import { Course, Schedule, SubjectAssessment, StudentSchedule, User, Program } from "../lib/types";
+import { generatePlaCompetencySuggestions } from "../lib/pla-mapper";
+import { recordAuditLog, getAuditLogsForRole, auditLogsToCsv, resetAuditLogs } from "../lib/audit-log";
 
 function runVerification() {
   console.log("=== 1. VERIFYING 5 OFFICIAL PALSU CURRICULA ===");
@@ -247,6 +249,66 @@ function runVerification() {
     }
   }
   console.log("PASS: Candidate student accounts are dynamically provisioned via ETEEAP Application intake.");
+
+  console.log("\n=== 8. VERIFYING RULE-BASED PLA COMPETENCY MAPPING ENGINE ===");
+  const hrmCourses = INITIAL_COURSES.filter((c) => c.programId === "prog_hrm");
+  const mockHrCandidate: User = {
+    id: "usr_pla_test",
+    name: "Test HR Supervisor",
+    email: "hr.supervisor@psu.palawan.edu.ph",
+    role: "STUDENT",
+    programId: "prog_hrm",
+    department: "Human Resource Management",
+    applicationData: {
+      yearsOfExperience: 7,
+      currentPosition: "Human Resource Supervisor",
+      duties: "Recruitment, payroll, compensation, employee training, organizational development, labor relations, and management operations.",
+    } as any,
+  };
+  const mockReqs = [
+    { id: "r1", studentId: mockHrCandidate.id, documentType: "COE_SERVICE_RECORD", documentName: "COE_7yrs_HR.pdf", fileUrl: "/uploads/coe.pdf", status: "APPROVED" as const, uploadedAt: new Date().toISOString() },
+    { id: "r2", studentId: mockHrCandidate.id, documentType: "PORTFOLIO_OF_EVIDENCE", documentName: "HR_Portfolio.pdf", fileUrl: "/uploads/port.pdf", status: "APPROVED" as const, uploadedAt: new Date().toISOString() },
+    { id: "r3", studentId: mockHrCandidate.id, documentType: "TRAININGS_SEMINARS", documentName: "Labor_Training.pdf", fileUrl: "/uploads/train.pdf", status: "APPROVED" as const, uploadedAt: new Date().toISOString() },
+  ];
+  const plaResult = generatePlaCompetencySuggestions(mockHrCandidate, hrmCourses, mockReqs, []);
+  const allJustificationsValid = plaResult.suggestions
+    .filter((s) => s.recommendedStatus === "CREDITED")
+    .every((s) => s.suggestedBasis.length >= 15);
+  if (plaResult.suggestedCreditedCount > 0 && plaResult.projectedCreditedUnits > 0 && allJustificationsValid) {
+    console.log(
+      `PASS: PLA Mapper matched ${plaResult.suggestedCreditedCount}/${hrmCourses.length} BSBA-HRM courses (${plaResult.projectedCreditedUnits} units) with valid >=15-char justifications.`
+    );
+  } else {
+    console.error("FAIL: PLA Competency Mapping Engine did not produce valid matches!");
+    process.exitCode = 1;
+  }
+
+  console.log("\n=== 9. VERIFYING IMMUTABLE RBAC AUDIT TRAIL & CSV EXPORT ===");
+  resetAuditLogs();
+  const entry = recordAuditLog({
+    actorId: "usr_teacher",
+    actor: "Prof. Assessor (TEACHER)",
+    actorRole: "TEACHER",
+    category: "ASSESSMENT",
+    action: "PLA_COMPETENCY_MAPPED",
+    targetId: mockHrCandidate.id,
+    details: "Mapped BSBA-HRM competencies for Test HR Supervisor.",
+    status: "SUCCESS",
+  });
+  const adminLogs = getAuditLogsForRole("usr_admin", "SYSTEM_ADMIN");
+  const studentLogs = getAuditLogsForRole(mockHrCandidate.id, "STUDENT");
+  const csv = auditLogsToCsv(adminLogs);
+  if (
+    entry.id &&
+    adminLogs.some((l) => l.id === entry.id) &&
+    studentLogs.some((l) => l.id === entry.id) &&
+    csv.includes("PLA_COMPETENCY_MAPPED")
+  ) {
+    console.log(`PASS: Immutable RBAC audit trail recorded & exported (${adminLogs.length} cohort entries, CSV verified).`);
+  } else {
+    console.error("FAIL: Audit trail verification failed!");
+    process.exitCode = 1;
+  }
 
   console.log("\n=== ALL QA INTEGRATION CHECKS COMPLETE ===");
 }

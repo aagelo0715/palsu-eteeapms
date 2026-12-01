@@ -1,5 +1,8 @@
+import { readJson, isSafeFileUrl, UPLOAD_MAX_BODY } from "@/lib/auth/http";
+import { requireRole, ALL_ROLES } from "@/lib/auth/rbac";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { recordAuditLog } from "@/lib/audit-log";
 import { ETEEAP_10_REQUIREMENTS } from "@/lib/business-logic";
 import { RequirementStatus, Role } from "@/lib/types";
 
@@ -12,15 +15,15 @@ interface RequirementUpdateItem {
 }
 
 export async function GET(req: Request) {
+  const auth = requireRole(req, ALL_ROLES);
+  if (auth instanceof Response) return auth;
   try {
     const { searchParams } = new URL(req.url);
     let studentId = searchParams.get("studentId") || undefined;
 
-    if (!studentId) {
-      const currentUser = await db.getCurrentUser();
-      if (currentUser && currentUser.role === "STUDENT") {
-        studentId = currentUser.id;
-      }
+    if (auth.role === "STUDENT") {
+      if (studentId && studentId !== auth.user.id) return NextResponse.json({ error: "Forbidden: you may only access your own records." }, { status: 403 });
+      studentId = auth.user.id;
     }
 
     const requirements = await db.getRequirements(studentId);
@@ -58,9 +61,20 @@ export async function GET(req: Request) {
 
 // Candidate uploads or resubmits a requirement document
 export async function POST(req: Request) {
+  const auth = requireRole(req, ["SYSTEM_ADMIN", "ETEEAP_DIRECTOR", "OFFICE_STAFF", "STUDENT"]);
+  if (auth instanceof Response) return auth;
   try {
-    const body = await req.json();
+    const parsed = await readJson(req, { maxBytes: UPLOAD_MAX_BODY, longKeys: ["fileUrl"] });
+    if (parsed instanceof Response) return parsed;
+    const body = parsed.body;
     const { studentId, documentType, documentName, fileUrl } = body;
+    if (typeof studentId !== "string" || typeof documentType !== "string" || typeof documentName !== "string" || documentName.length > 255) {
+      return NextResponse.json({ error: "studentId, documentType, and documentName are required (documentName max 255 chars)." }, { status: 400 });
+    }
+    if (!isSafeFileUrl(fileUrl)) {
+      return NextResponse.json({ error: "fileUrl must be an /uploads/ path or a PDF/image data URL." }, { status: 400 });
+    }
+    if (auth.role === "STUDENT" && studentId !== auth.user.id) return NextResponse.json({ error: "Forbidden: you may only access your own records." }, { status: 403 });
 
     if (!studentId || !documentType || !documentName) {
       return NextResponse.json(
@@ -85,6 +99,17 @@ export async function POST(req: Request) {
       fileUrl || `/uploads/${documentType.toLowerCase()}.pdf`
     );
 
+    recordAuditLog({
+      actorId: auth.user.id,
+      actor: `${auth.user.name} (${auth.role})`,
+      actorRole: auth.role,
+      category: "VERIFICATION",
+      action: "DOCUMENT_UPLOADED",
+      targetId: studentId,
+      details: `Uploaded ${documentType} (${documentName}) to ETEEAP digital repository.`,
+      status: "INFO",
+    });
+
     return NextResponse.json({
       success: true,
       requirement: item,
@@ -98,6 +123,8 @@ export async function POST(req: Request) {
 
 // Office Staff approves or rejects submitted documents
 export async function PATCH(req: Request) {
+  const auth = requireRole(req, ["SYSTEM_ADMIN", "ETEEAP_DIRECTOR", "OFFICE_STAFF"]);
+  if (auth instanceof Response) return auth;
   try {
     const actorRole = (req.headers.get("x-user-role") as Role) || "OFFICE_STAFF";
 
@@ -108,7 +135,9 @@ export async function PATCH(req: Request) {
       );
     }
 
-    const body = await req.json();
+    const parsed = await readJson(req);
+    if (parsed instanceof Response) return parsed;
+    const body = parsed.body;
     const updates: RequirementUpdateItem[] = Array.isArray(body.updates)
       ? body.updates
       : [{ id: body.id, status: body.status, remarks: body.remarks }];
@@ -151,6 +180,17 @@ export async function PATCH(req: Request) {
     if (results.length === 0 && errors.length > 0) {
       return NextResponse.json({ success: false, errors }, { status: 422 });
     }
+
+    recordAuditLog({
+      actorId: auth.user.id,
+      actor: `${auth.user.name} (${auth.role})`,
+      actorRole: auth.role,
+      category: "VERIFICATION",
+      action: "DOCUMENT_VERIFICATION_UPDATED",
+      targetId: results[0]?.studentId || null,
+      details: `Verified ${results.length} applicant requirement document(s) (${updates.map((u) => u.status).join(", ")}).`,
+      status: "SUCCESS",
+    });
 
     return NextResponse.json({
       success: true,
